@@ -352,7 +352,7 @@
       onError: (msg) => { $('#lobbyStatus').textContent = msg; $('#lobbyStatus').className = 'status err'; },
     });
   }
-  $('#btnCreateRoom').onclick = () => createRoom(false);
+  $('#btnCreateRoom').onclick = () => createRoom(true); // nasce pública (dá para trocar para privada na sala)
   $('#lobbyVis').onchange = () => setPublic($('#lobbyVis').value === 'public');
   $('#lobbyBots').onchange = () => { renderLobby(); broadcastLobby(); };
   function lobbyList() {

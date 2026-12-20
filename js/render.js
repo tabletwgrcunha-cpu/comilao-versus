@@ -1221,8 +1221,8 @@ const Render = (() => {
 
   // ---------- modo TV: troca do celular no estilo da tela de total
   // quem pegou o Comilão brilha com raios, quem foi pego treme; seta + celular indo até quem vai pegar o celular
-  function drawPhoneIcon(x, y, s, glow, t) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 3) * 0.05);
+  function drawPhoneIcon(x, y, s, glow, t, mapS, still) {
+    ctx.save(); ctx.translate(x, y); if (!still) ctx.rotate(Math.sin(t * 3) * 0.05);
     const w = s * 0.62, h = s;
     ctx.shadowColor = glow; ctx.shadowBlur = s * 0.3;
     ctx.fillStyle = '#2a2550'; roundRect(ctx, -w / 2, -h / 2, w, h, s * 0.1); ctx.fill();
@@ -1230,7 +1230,15 @@ const Render = (() => {
     ctx.lineWidth = Math.max(2, s * 0.035); ctx.strokeStyle = '#8b7bff'; ctx.stroke();
     const sg = ctx.createLinearGradient(0, -h / 2, 0, h / 2); sg.addColorStop(0, '#5fe0c8'); sg.addColorStop(1, '#2a7ab0');
     ctx.fillStyle = sg; roundRect(ctx, -w / 2 + s * 0.05, -h / 2 + s * 0.11, w - s * 0.1, h - s * 0.22, s * 0.04); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(-w / 2 + s * 0.05, -h / 2 + s * 0.11); ctx.lineTo(w * 0.1, -h / 2 + s * 0.11); ctx.lineTo(-w / 2 + s * 0.05, h * 0.05); ctx.fill();
+    if (mapS && mapS.maze) {
+      // a tela do celular já mostra o mapa do Comilão
+      const sx = -w / 2 + s * 0.05, sy = -h / 2 + s * 0.11, sw = w - s * 0.1, sh = h - s * 0.22;
+      ctx.fillStyle = '#000'; ctx.fillRect(sx, sy, sw, sh);
+      const m = mapS.maze, k = Math.min(sw / (m.w * TS), sh / (m.h * TS));
+      ctx.drawImage(mazeImage(m, mapS.mazeIndex), sx + (sw - m.w * TS * k) / 2, sy + (sh - m.h * TS * k) / 2, m.w * TS * k, m.h * TS * k);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(-w / 2 + s * 0.05, -h / 2 + s * 0.11); ctx.lineTo(w * 0.1, -h / 2 + s * 0.11); ctx.lineTo(-w / 2 + s * 0.05, h * 0.05); ctx.fill();
+    }
     ctx.fillStyle = '#111'; roundRect(ctx, -s * 0.08, -h / 2 + s * 0.035, s * 0.16, s * 0.035, s * 0.02); ctx.fill();
     ctx.fillStyle = '#8b7bff'; ctx.beginPath(); ctx.arc(0, h / 2 - s * 0.055, s * 0.03, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
@@ -1247,8 +1255,8 @@ const Render = (() => {
     roundRect(ctx, -s * 0.32, h / 2 + s * 0.05, s * 0.64, s * 0.08, s * 0.03); ctx.fill();
     ctx.restore();
   }
-  function bigArrow(x, y, s) {
-    ctx.save(); ctx.translate(x, y);
+  function bigArrow(x, y, s, ang) {
+    ctx.save(); ctx.translate(x, y); if (ang) ctx.rotate(ang);
     ctx.beginPath(); ctx.moveTo(-s, -s * 0.12); ctx.lineTo(s * 0.45, -s * 0.12); ctx.lineTo(s * 0.45, -s * 0.32); ctx.lineTo(s, 0);
     ctx.lineTo(s * 0.45, s * 0.32); ctx.lineTo(s * 0.45, s * 0.12); ctx.lineTo(-s, s * 0.12); ctx.closePath();
     const g = ctx.createLinearGradient(0, -s * 0.3, 0, s * 0.3); g.addColorStop(0, '#fff27a'); g.addColorStop(1, '#ff9a12');
@@ -1321,32 +1329,39 @@ const Render = (() => {
       } else rowCircle(S, i, p.x, p.y, r, 'ghost', t, 1);
       scoreBox(S, i, p.x, p.y, r, 1);
     });
-    // seta e celular indo até quem vai jogar no celular
+    // seta e celular saindo de quem estava com o Comilão e indo até quem pegou
     const k = ids.indexOf(to), target = G.at[Math.max(0, k)];
-    const rowY = Math.min(H - H * 0.17, target.y + r * 2.15);
-    const slide = Math.min(1, Math.max(0, (t - 0.5) / 0.6)), ease = 1 - Math.pow(1 - slide, 3);
+    const pk = prev != null ? ids.indexOf(prev) : -1, from = pk >= 0 ? G.at[pk] : null;
+    const devY = (p) => Math.min(H - H * 0.17, p.y + r * 2.15);
+    const rowY = devY(target);
+    const sx0 = from ? from.x : W * 0.06, sy0 = from ? devY(from) : rowY;
+    const slide = Math.min(1, Math.max(0, (t - 0.5) / 0.7)), ease = slide < 0.5 ? 2 * slide * slide : 1 - Math.pow(-2 * slide + 2, 2) / 2;
     const ps = Math.min(r * 0.75, H * 0.12);
-    if (slide > 0) {
-      const startX = W * 0.06;
-      let phx = startX + (target.x - startX) * ease;
-      if (dev === 'monitor') {
-        // monitor: chega em quem pegou o Comilão e depois sai de cena pela direita
-        const out = Math.max(0, (t - 1.6) / 0.7);
-        phx += out * out * (W - phx + ps * 2);
-        drawMonitor(phx, rowY, ps, PLAYER_COLORS[to], t);
-      } else if (dev === 'rotate') {
-        // celular: deitado, gira para ficar em pé e cresce virando a tela do Comilão
-        const rot = Math.min(1, Math.max(0, (t - 1.0) / 0.4));
-        const grow = Math.max(0, (t - 1.55) / 0.75), ge = grow * grow;
-        const gx = phx + (W / 2 - phx) * ge, gy = rowY + (H / 2 - rowY) * ge;
-        ctx.save(); ctx.translate(gx, gy); ctx.rotate(-Math.PI / 2 * (1 - rot)); ctx.scale(1 + ge * (H / ps), 1 + ge * (H / ps));
-        drawPhoneIcon(0, 0, ps, PLAYER_COLORS[to], t);
-        ctx.restore();
-        phx = -1e4;
-      } else drawPhoneIcon(phx, rowY, ps, PLAYER_COLORS[to], t);
-      const ax = W * 0.08 + ((t * 0.9) % 1) * Math.min(W * 0.06, Math.max(0, phx - ps - W * 0.16));
-      if (phx - ps > W * 0.14 && t < 1.6) bigArrow(ax + ps * 0.6, rowY, ps * 0.7);
+    let phx = sx0 + (target.x - sx0) * ease, phy = sy0 + (rowY - sy0) * ease;
+    const ang = Math.atan2(rowY - sy0, target.x - sx0);
+    // seta: entre a origem e o celular, apontando para onde ele vai
+    if (t > 0.35 && t < (dev === 'phone' ? 1e9 : 1.6) && Math.hypot(target.x - sx0, rowY - sy0) > ps) {
+      const pulse = (t * 1.2) % 1;
+      const ax = sx0 + (target.x - sx0) * (0.25 + 0.5 * pulse), ay = sy0 + (rowY - sy0) * (0.25 + 0.5 * pulse);
+      ctx.save(); ctx.globalAlpha *= Math.min(1, (t - 0.35) / 0.2) * (pulse < 0.85 ? 1 : (1 - pulse) / 0.15);
+      bigArrow(ax, ay - (Math.abs(rowY - sy0) < 1 ? ps * 0.9 : 0), ps * 0.6, ang);
+      ctx.restore();
     }
+    if (dev === 'monitor') {
+      // monitor: chega em quem pegou o Comilão e depois sai de cena pela direita
+      const out = Math.max(0, (t - 1.6) / 0.7);
+      phx += out * out * (W - phx + ps * 2);
+      drawMonitor(phx, phy, ps, PLAYER_COLORS[to], t);
+    } else if (dev === 'rotate') {
+      // celular: gira para ficar em pé e vai até o lugar da tela do Comilão, já mostrando o mapa
+      const rot = Math.min(1, Math.max(0, (t - 1.25) / 0.35));
+      const g = Math.min(1, Math.max(0, (t - 1.6) / 0.9)), ge = g < 0.5 ? 2 * g * g : 1 - Math.pow(-2 * g + 2, 2) / 2;
+      const T = phoneTarget(a.eater, ps);
+      const gx = phx + (T.x - phx) * ge, gy = phy + (T.y - phy) * ge, gs = ps + (T.s - ps) * ge;
+      ctx.save(); ctx.translate(gx, gy); ctx.rotate(-Math.PI / 2 * (1 - rot));
+      drawPhoneIcon(0, 0, gs, PLAYER_COLORS[to], t, rot >= 1 ? S : null, g > 0);
+      ctx.restore();
+    } else drawPhoneIcon(phx, phy, ps, PLAYER_COLORS[to], t);
     // texto piscando com sublinhado vermelho
     if (t > 0.9) {
       const fs = Math.max(10, Math.min(W / 42, H * 0.035));
@@ -1362,6 +1377,12 @@ const Render = (() => {
     }
     ctx.restore();
   }
+  // para onde o celular vai no versus local: o lugar da tela do Comilão (ou some pela esquerda)
+  function phoneTarget(er, ps) {
+    if (!er) return { x: -ps * 3, y: H / 2, s: ps * 1.5 };
+    const s = Math.min(er.h * 0.92, er.w * 0.92 / 0.62);
+    return { x: er.x + er.w / 2, y: er.y + er.h / 2, s };
+  }
   // depois do COMEÇAR: troca dos personagens, o círculo do novo Comilão sai e os fantasmas voam para os seus lugares
   const OUTRO = 1.9;
   function phoneOutro(S, a, t) {
@@ -1369,10 +1390,22 @@ const Render = (() => {
     const G = rowGeom(ids), r = G.r;
     const L = a.rect ? ghostLayout(S, a.rect) : { ghosts: [], circles: [] };
     if (a.morphed) t = Math.max(t, 0.13);
-    const bg = t < 0.8 ? 1 : Math.max(0, 1 - (t - 0.8) / 0.9);
+    const rotDev = a.dev === 'rotate';
+    const bg = rotDev ? Math.max(0, 1 - Math.max(0, t - 0.25) / 0.7) : t < 0.8 ? 1 : Math.max(0, 1 - (t - 0.8) / 0.9);
     ctx.save();
-    ctx.globalAlpha = bg; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = bg; ctx.fillStyle = '#000';
+    if (rotDev && a.eater) {
+      // a área da tela do Comilão aparece logo (o celular vira ela); o resto escurece e clareia
+      const e = a.eater; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(e.x + e.w, e.y, -e.w, e.h); ctx.clip('evenodd'); ctx.fillRect(0, 0, W, H); ctx.restore();
+    } else ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
+    if (rotDev) {
+      const ps = Math.min(r * 0.75, H * 0.12), T = phoneTarget(a.eater, ps);
+      const z = Math.min(1, t / 0.55);
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - z);
+      drawPhoneIcon(T.x, T.y, T.s * (1 + z * 0.6), PLAYER_COLORS[a.to], t, S, true);
+      ctx.restore();
+    }
     if (t < 0.8) goalBadge(S, W / 2, H * 0.02, G.top * 0.42);
     const flash = Math.max(0, 1 - Math.abs(t - 0.12) / 0.12);
     ids.forEach((i, k) => {
@@ -1550,7 +1583,7 @@ const Render = (() => {
   }
 
   // ---------- cena animada de troca entre TV e celular (modo TV)
-  let swapAnim = null, outroAnim = null, ghostRect = null;
+  let swapAnim = null, outroAnim = null, ghostRect = null, eaterRect = null;
   function roundRect(g, x, y, w, h, r) {
     g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
@@ -1929,18 +1962,21 @@ const Render = (() => {
     const hudH = Math.max(26, Math.min(40, H * 0.06));
     const L = layout.type;
     ghostRect = L === 'ghosts' ? full : null;
+    eaterRect = null;
     if (L === 'full') {
       const bottom = layout.bottom || 0;
       if (W >= H * 1.15) {
         // deitado: mapa à esquerda e painel com a meta e os jogadores à direita
         const pw = Math.min(W * 0.3, Math.max(H * 0.42, W - H * 1.1));
         eaterPanel(S, { x: W - pw, y: 0, w: pw, h: H }, layout, true);
-        fullView(S, { x: 0, y: 0, w: W - pw, h: H - bottom }, layout.retro);
+        eaterRect = { x: 0, y: 0, w: W - pw, h: H - bottom };
+        fullView(S, eaterRect, layout.retro);
       } else {
         // em pé (celular): faixa com a meta e os cartões em cima, mapa embaixo
         const ph = Math.min(H * 0.2, W * 0.4);
         eaterPanel(S, { x: 0, y: 0, w: W, h: ph }, layout, false);
-        fullView(S, { x: 0, y: ph, w: W, h: H - ph - bottom }, layout.retro);
+        eaterRect = { x: 0, y: ph, w: W, h: H - ph - bottom };
+        fullView(S, eaterRect, layout.retro);
       }
     } else if (L === 'ghosts') {
       ghostGrid(S, full, layout);
@@ -1949,14 +1985,16 @@ const Render = (() => {
       if (vertical) {
         const lw = Math.min(W * 0.45, (H - hudH) * (S.maze.w / S.maze.h));
         hud(S, { x: 0, y: 0, w: lw, h: hudH }, layout);
-        fullView(S, { x: 0, y: hudH, w: lw, h: H - hudH });
+        eaterRect = { x: 0, y: hudH, w: lw, h: H - hudH };
+        fullView(S, eaterRect);
         ctx.fillStyle = '#222'; ctx.fillRect(lw, 0, 3, H);
         ghostRect = { x: lw + 3, y: 0, w: W - lw - 3, h: H };
         ghostGrid(S, ghostRect, layout);
       } else {
         const th = H * 0.45;
         hud(S, { x: 0, y: 0, w: W, h: hudH }, layout);
-        fullView(S, { x: 0, y: hudH, w: W, h: th - hudH });
+        eaterRect = { x: 0, y: hudH, w: W, h: th - hudH };
+        fullView(S, eaterRect);
         ghostRect = { x: 0, y: th + 3, w: W, h: H - th - 3 };
         ghostGrid(S, ghostRect, layout);
       }
@@ -1968,9 +2006,10 @@ const Render = (() => {
       swapAnim.to = S.info.swapTo;
     } else if (S.phase === 'handoff' && S.info.swapTo != null) {
       if (!swapAnim || swapAnim.end) swapAnim = { start: now - Math.max(0, HANDOFF_TIME - S.phaseTimer), to: S.info.swapTo, prev: S.info.swapPrev, dev: S.info.hdev || 'rotate' };
+      swapAnim.eater = eaterRect;
     } else if (swapAnim && !swapAnim.end) {
       swapAnim.end = now;
-      if (S.phase === 'ready') outroAnim = { start: now, to: swapAnim.to, prev: swapAnim.prev, morphed: !!swapAnim.dev, rect: ghostRect };
+      if (S.phase === 'ready') outroAnim = { start: now, to: swapAnim.to, prev: swapAnim.prev, morphed: !!swapAnim.dev, dev: swapAnim.dev, rect: ghostRect, eater: eaterRect };
     }
     if (outroAnim && (now - outroAnim.start > OUTRO || S.phase === 'swap')) outroAnim = null;
     if (outroAnim) phoneOutro(S, outroAnim, now - outroAnim.start);
