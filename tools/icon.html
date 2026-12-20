@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>@font-face{font-family:'Press Start 2P';src:url(../fonts/PressStart2P-latin.woff2) format('woff2');} body{margin:0;background:#333}</style>
+</head><body>
+<canvas id="icon" width="512" height="512"></canvas>
+<canvas id="cover" width="630" height="500"></canvas>
+<script src="../js/maze.js"></script><script src="../js/input.js"></script><script src="../js/viewport.js"></script>
+<script src="../js/game.js"></script><script src="../js/render.js"></script>
+<script>
+// Gera o ícone e a capa com os personagens do jogo
+function bg(g, w, h, rad) {
+  g.save();
+  g.beginPath(); g.roundRect(0, 0, w, h, rad); g.clip();
+  const grd = g.createRadialGradient(w / 2, h * 0.45, 10, w / 2, h / 2, Math.max(w, h) * 0.75);
+  grd.addColorStop(0, '#3a1f8a'); grd.addColorStop(0.55, '#170c45'); grd.addColorStop(1, '#07031a');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  // paredes neon do labirinto ao fundo
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const lines = [[[0.08,0.16],[0.34,0.16],[0.34,0.3]], [[0.92,0.16],[0.66,0.16],[0.66,0.3]], [[0.08,0.84],[0.3,0.84]], [[0.92,0.84],[0.7,0.84]],
+                 [[0.08,0.3],[0.08,0.7]], [[0.92,0.3],[0.92,0.7]], [[0.44,0.92],[0.56,0.92]]];
+  for (const [lw, col] of [[w * 0.05, '#8b5cff'], [w * 0.05 - 7, '#1a0f3d']]) {
+    g.strokeStyle = col; g.lineWidth = lw; g.shadowColor = '#8b5cff'; g.shadowBlur = col === '#8b5cff' ? 18 : 0;
+    for (const L of lines) { g.beginPath(); L.forEach(([x, y], i) => i ? g.lineTo(x * w, y * h) : g.moveTo(x * w, y * h)); g.stroke(); }
+  }
+  g.shadowBlur = 0;
+  g.restore();
+}
+function chars(g, cx, cy, S, t) {
+  // trilha de bolinhas e superbolinha
+  g.fillStyle = '#ffe9c7';
+  for (let i = 1; i <= 3; i++) g.fillRect(cx + S * (0.3 + i * 0.15) - S * 0.025, cy - S * 0.025, S * 0.05, S * 0.05);
+  g.beginPath(); g.arc(cx + S * 0.9, cy, S * 0.065, 0, Math.PI * 2); g.fill();
+  // fantasmas espiando atrás
+  const gh = [[1, -0.66, -0.42, 4], [2, -0.74, 0.34, 4], [3, 0.42, 0.62, 1]];
+  for (const [p, dx, dy, dir] of gh) {
+    g.save(); g.translate(cx + dx * S, cy + dy * S); const k = (S * 0.2) / (TS * 0.46); g.scale(k, k);
+    Render.drawGhost(g, 0, 0, dir, PLAYER_COLORS[p], t + p, {}); g.restore();
+  }
+  // brilho atrás do comilão
+  const glow = g.createRadialGradient(cx, cy, S * 0.1, cx, cy, S * 0.62);
+  glow.addColorStop(0, '#ff3b3b66'); glow.addColorStop(1, '#ff3b3b00');
+  g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, S * 0.62, 0, Math.PI * 2); g.fill();
+  g.save(); g.translate(cx, cy); const k = (S * 0.33) / (TS * 0.47); g.scale(k, k);
+  Render.drawEater(g, 0, 0, 4, PLAYER_COLORS[0], t, null); g.restore();
+}
+function draw() {
+  const ic = document.getElementById('icon').getContext('2d');
+  bg(ic, 512, 512, 96);
+  chars(ic, 250, 246, 258, 0.055);
+  const cv = document.getElementById('cover').getContext('2d');
+  bg(cv, 630, 500, 0);
+  chars(cv, 290, 285, 205, 0.055);
+  cv.textAlign = 'center'; cv.textBaseline = 'middle';
+  const title = (txt, y, size) => {
+    cv.font = `${size}px "Press Start 2P"`;
+    cv.lineWidth = 10; cv.strokeStyle = '#000'; cv.strokeText(txt, 315, y);
+    const gr = cv.createLinearGradient(140, 0, 490, 0);
+    ['#ff3b3b', '#ff9f1c', '#ff79d6', '#3b8bff'].forEach((c, i) => gr.addColorStop(i / 3, c));
+    cv.fillStyle = gr; cv.shadowColor = '#8b5cff'; cv.shadowBlur = 16; cv.fillText(txt, 315, y); cv.shadowBlur = 0;
+  };
+  title('COMILÃO', 62, 46); title('VERSUS', 122, 46);
+  cv.font = '13px "Press Start 2P"'; cv.fillStyle = '#ffe066'; cv.fillText('1 CONTRA 3 · LOCAL · ONLINE · TV+CELULAR', 315, 470);
+  window.done = true;
+}
+document.fonts.load('20px "Press Start 2P"').then(draw);
+</script></body></html>

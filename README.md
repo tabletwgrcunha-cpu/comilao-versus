@@ -25,8 +25,13 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 2. Marque **"This file will be played in the browser"**.
 3. Tamanho sugerido do embed: **1280 × 720**, marque **Fullscreen button** e **Mobile friendly** (orientação: Default/automática).
    O QR Code abre o jogo direto no endereço do arquivo (html-classic.itch.zone/...), sem a página do itch.io em volta.
-4. Para o online e o modo celular funcionarem, os jogadores precisam de internet: a conexão é direta entre os
+4. Na página do projeto, use `icons/capa-itch-630x500.png` como **Cover image** (capa) e, se quiser,
+   `icons/icone-512.png` como imagem de destaque/screenshot.
+5. Para o online e o modo celular funcionarem, os jogadores precisam de internet: a conexão é direta entre os
    navegadores (WebRTC, biblioteca PeerJS) usando o servidor público gratuito de sinalização do PeerJS.
+
+## Ícone
+Os ícones ficam em `icons/` e são gerados por `tools/icon.html` (abra num servidor local e salve os canvas).
 
 ## Teste local
 Rode `python3 -m http.server` nesta pasta e abra http://localhost:8000.
