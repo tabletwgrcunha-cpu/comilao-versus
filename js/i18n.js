@@ -50,7 +50,7 @@ const I18N = (() => {
     <p>• The ghost that <b>catches the Chomper</b> steals its <b>1600 points</b> and <b>becomes the new Chomper</b>.</p>
     <p>• Clearing a maze gives the Chomper a <b>1600 bonus</b>. After each catch or cleared stage, a <b>total screen</b> shows everyone's points.</p>
     <p>• Ghosts can eat the <b>fruit</b> too: they get its points and <b>EAGLE EYE</b>, a much wider view until the round ends.</p>
-    <p>• 5 stages, each with its own look: Neon City, Enchanted Grove, Boiling Crater, Scorching Dunes and Frozen Peak. Each player <b>votes</b> for a stage (bots don't vote) and the game draws one from the votes.</p>
+    <p>• 6 stages, each with its own look: Neon City, Enchanted Grove, Wooden Pier, Haunted Graveyard, Old Mansion and Pillar Temple. Each player <b>votes</b> for a stage (bots don't vote) and the game draws one from the votes.</p>
     <p>• First to reach the <b>points goal</b> wins!</p>
     <p>• <b>Phone Mode:</b> the ghosts play on the TV/computer and the Chomper plays on the phone, like the old days of a handheld plugged into the console. Scan the TV's <b>QR Code</b> with the phone to connect. When someone becomes the Chomper, they grab the phone and press <b>START</b>.</p>
     <p>• <b>Bots never become Chomper</b> (option with 2+ players): if a bot catches the Chomper, a random human ghost becomes the Chomper and gets the 1600 points.</p>
@@ -88,7 +88,7 @@ const I18N = (() => {
   // textos usados pelo código: [inglês, português]; funções recebem parâmetros
   const D = {
     pname: [['Red', 'Blue', 'Pink', 'Orange'], ['Vermelho', 'Azul', 'Rosa', 'Laranja']],
-    mazes: [['Neon City', 'Enchanted Grove', 'Boiling Crater', 'Scorching Dunes', 'Frozen Peak'], ['Cidade Neon', 'Bosque Encantado', 'Cratera Fervente', 'Dunas Escaldantes', 'Pico Congelado']],
+    mazes: [['Neon City', 'Enchanted Grove', 'Wooden Pier', 'Haunted Graveyard', 'Old Mansion', 'Pillar Temple'], ['Cidade Neon', 'Bosque Encantado', 'Píer de Madeira', 'Cemitério Assombrado', 'Casarão Antigo', 'Templo dos Pilares']],
     eagle: ['EAGLE EYE', 'VISÃO DE ÁGUIA'],
     fruitUp: ['FRUIT!', 'FRUTA!'],
     lookTv: ['LOOK AT THE TV SCREEN!', 'OLHE PARA A TELA DA TV!'],

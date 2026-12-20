@@ -32,20 +32,21 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
   estiverem ocupadas, a sala ainda funciona pelo código, só não aparece na lista.
 
 ## Fases e ambientações
-São 5 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasmas e a sua música:
+São 6 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasmas e a sua música:
 
 | Fase | Tema |
 |---|---|
 | 🌃 **Cidade Neon** (*Neon City*) | neon |
 | 🌳 **Bosque Encantado** (*Enchanted Grove*) | caminhos de terra, cercas vivas e árvores |
-| 🌋 **Cratera Fervente** (*Boiling Crater*) | lava brilhando e brasas |
-| 🏜️ **Dunas Escaldantes** (*Scorching Dunes*) | arenito e cactos |
-| ❄️ **Pico Congelado** (*Frozen Peak*) | neve e pinheiros |
+| ⚓ **Píer de Madeira** (*Wooden Pier*) | tábuas, corrimão, água com marolas, postes e boias |
+| 🪦 **Cemitério Assombrado** (*Haunted Graveyard*) | muros de pedra com musgo, lápides, árvores secas e fogos-fátuos |
+| 🕯️ **Casarão Antigo** (*Old Mansion*) | tapete vermelho, paredes de madeira com dourado e castiçais |
+| 🏛️ **Templo dos Pilares** (*Pillar Temple*) | um campo de pilares de pedra soltos, faixas azuis brilhando e tochas |
 
 - **Votação:** cada pessoa vota numa fase (ou 🎲 aleatória). Os bots não votam. O jogo sorteia entre os votos:
   cada voto é um bilhete, então a fase mais votada tem mais chance. Online, clique nas fases na sala de espera;
   no versus local, cada jogador escolhe ao lado do seu controle; no modo moderno, escolha a fase na tela de um jogador.
-- No clássico as fases seguem a ordem, da Cidade Neon ao Pico Congelado.
+- No clássico as fases seguem a ordem, da Cidade Neon ao Templo dos Pilares.
 
 ## Telas
 - **Fantasmas:** cada fantasma num círculo com a sua visão 3D, a meta no topo, o placar à esquerda e, à direita,

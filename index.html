@@ -106,6 +106,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 .voteH { font-size: 11px; margin: 14px 0 6px; color: #ffe066; }
 .voteHint { font-size: 8px; color: #aab; line-height: 1.6; margin: 4px 0 8px; }
 .stageVote { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.stCard[data-st="-1"] { grid-column: 1 / -1; }
 .stCard { background: #0f0b28; border: 2px solid #2a2160; border-radius: 10px; padding: 7px 4px 6px; color: #fff; font-family: inherit; font-size: 8px; line-height: 1.4; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; }
 .stCard:hover { border-color: #5a4bb0; }
 .stCard.sel { border-color: #ffe066; box-shadow: 0 0 0 2px #ffe06655; background: #1d1640; }
@@ -286,7 +287,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <p>• O fantasma que <b>pegar o Comilão</b> rouba os <b>1600 pontos</b> dele e <b>vira o novo Comilão</b>.</p>
     <p>• Limpar o labirinto dá <b>1600 de brinde</b> ao Comilão. Depois de cada captura ou fase concluída aparece a <b>tela de total</b> com os pontos de todos.</p>
     <p>• Os fantasmas também comem a <b>fruta</b>: ganham os pontos e a <b>VISÃO DE ÁGUIA</b>, enxergando bem mais longe até o fim da rodada.</p>
-    <p>• 5 fases, cada uma com sua ambientação: Cidade Neon, Bosque Encantado, Cratera Fervente, Dunas Escaldantes e Pico Congelado. Cada jogador <b>vota</b> numa fase (bots não votam) e o jogo sorteia entre os votos.</p>
+    <p>• 6 fases, cada uma com sua ambientação: Cidade Neon, Bosque Encantado, Píer de Madeira, Cemitério Assombrado, Casarão Antigo e Templo dos Pilares. Cada jogador <b>vota</b> numa fase (bots não votam) e o jogo sorteia entre os votos.</p>
     <p>• Quem chegar primeiro à <b>meta de pontos</b> vence!</p>
     <p>• <b>Modo Celular:</b> os fantasmas jogam na TV/computador e o Comilão joga no celular, como nos velhos tempos do portátil ligado no console. Leia o <b>QR Code</b> da TV com o celular para conectar. Quando alguém vira Comilão, pega o celular e aperta <b>COMEÇAR</b>.</p>
     <p>• <b>Bots não viram Comilão</b> (opção com 2+ jogadores): se um bot pegar o Comilão, um jogador fantasma é sorteado para virar o Comilão e ganha os 1600 pontos.</p>

@@ -821,7 +821,7 @@
     if (!S || mode === 'menu') return 'menu';
     if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught' || S.phase === 'tally' || S.phase === 'handoff' || S.phase === 'roulette') return null;
     if (S.power > 0 && S.phase === 'play') return 'power';
-    return 'stage' + (Math.max(0, S.mazeIndex || 0) % 5);
+    return (MAZE_DEFS[S.mazeIndex] && MAZE_DEFS[S.mazeIndex].music) || 'stage0';
   }
 
   // fundo em pixels: raios girando na cor do jogador, com pontilhado de portátil
