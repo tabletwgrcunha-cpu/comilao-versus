@@ -335,6 +335,7 @@ class Game {
       if ((this.eaten === 70 || this.eaten === 170) && !this.fruit) {
         const f = Math.min(this.mode === 'classic' ? this.level - 1 : this.round, FRUITS.length - 1);
         this.fruit = { x: m.pac.x, y: m.pac.y, type: f, t: 9.5 };
+        this.emit({ k: 'fruitspawn', type: f });
       }
       if (this.remaining <= 0) {
         // passou de fase: o Comilão ganha 1600 de brinde

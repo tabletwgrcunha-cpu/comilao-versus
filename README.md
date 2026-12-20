@@ -47,6 +47,15 @@ São 5 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
   no versus local, cada jogador escolhe ao lado do seu controle; no modo moderno, escolha a fase na tela de um jogador.
 - No clássico as fases seguem a ordem, da Cidade Neon ao Pico Congelado.
 
+## Telas
+- **Fantasmas:** cada fantasma num círculo com a sua visão 3D, a meta no topo, o placar à esquerda e, à direita,
+  o contador de bolinhas e o radar (mostra os fantasmas, as bolinhas que sobram e a fruta, mas nunca o Comilão).
+  Quando uma fruta aparece, surge um aviso **FRUTA!** em cada círculo.
+- **Comilão:** mapa à esquerda e painel laranja à direita com a meta e um cartão por jogador. No celular em pé o
+  painel vira uma faixa em cima do mapa. No clássico o painel mostra nível, pontos e vidas.
+- **Total:** depois de cada captura, um círculo por jogador com GANHOU/PERDEU, os pontos e o que mudou na rodada.
+- **Vitória:** letras saltitantes, o vencedor pulando em cima dos outros e a lista com a pontuação de todos.
+
 ## Pontos, frutas e tela de total
 - Passou de fase? O Comilão ganha **1600 pontos de brinde**.
 - Depois de cada captura do Comilão e de cada fase concluída aparece a **tela de total**, com os pontos que cada

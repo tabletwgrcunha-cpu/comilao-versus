@@ -87,6 +87,10 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 30; background: #000d; border: 2px solid #8b5cff; border-radius: 10px; padding: 10px 14px; font-size: 10px; display: none; max-width: 90vw; text-align: center; line-height: 1.7; }
 .results .row { justify-content: flex-start; gap: 14px; font-size: 13px; }
 .results .row .sc { margin-left: auto; }
+#scr-results.vic { background: transparent !important; justify-content: flex-end; padding-bottom: 40px; pointer-events: none; }
+#scr-results.vic .panel { pointer-events: auto; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#scr-results.vic #resTitle, #scr-results.vic #resList { display: none; }
+#scr-results.vic .btn { width: auto; min-width: 200px; margin: 0; box-shadow: 0 4px 0 #0006; }
 .crown { color: #ffe066; }
 .qr { display: block; margin: 8px auto; width: min(220px, 50vw); height: auto; aspect-ratio: 1; image-rendering: pixelated; border-radius: 10px; background: #fff; visibility: hidden; }
 .qr.ready { visibility: visible; }

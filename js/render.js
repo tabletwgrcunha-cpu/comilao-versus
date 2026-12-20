@@ -1027,54 +1027,313 @@ const Render = (() => {
     ctx.restore();
   }
 
-  // ---------- tela de total (depois de pegar o Comilão ou passar de fase)
+  // texto em arco (letras seguindo uma curva por cima de um círculo)
+  function arcText(t, cx, cy, radius, size, c1, c2, edge) {
+    ctx.save();
+    ctx.font = `${size}px "Press Start 2P", monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const ws = [...t].map(ch => ctx.measureText(ch).width * 1.06);
+    const total = ws.reduce((a, b) => a + b, 0);
+    let ang = -total / radius / 2;
+    [...t].forEach((ch, i) => {
+      const a = ang + ws[i] / radius / 2;
+      ctx.save(); ctx.translate(cx + Math.sin(a) * radius, cy - Math.cos(a) * radius); ctx.rotate(a);
+      ctx.lineWidth = size * 0.4; ctx.strokeStyle = edge; ctx.strokeText(ch, 0, size * 0.06);
+      const gr = ctx.createLinearGradient(0, -size / 2, 0, size / 2); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+      ctx.fillStyle = gr; ctx.fillText(ch, 0, 0);
+      ctx.restore();
+      ang += ws[i] / radius;
+    });
+    ctx.restore();
+  }
+
+  // ---------- painel da tela do Comilão: meta no topo e um cartão por jogador
+  function playerCard(S, i, r, opts, fs) {
+    const pl = S.players[i], col = PLAYER_COLORS[i], none = pl.kind === 'none';
+    ctx.save();
+    const rad = Math.min(r.h, r.w) * 0.18;
+    ctx.fillStyle = '#fff'; roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.fill();
+    const b = Math.max(2, r.h * 0.05);
+    const gr = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    gr.addColorStop(0, none ? '#777' : shade(col, 0.12)); gr.addColorStop(1, none ? '#555' : shade(col, -0.18));
+    ctx.fillStyle = gr; roundRect(ctx, r.x + b, r.y + b, r.w - b * 2, r.h - b * 2, rad * 0.8); ctx.fill();
+    if (i === opts.me) { ctx.lineWidth = b * 1.5; ctx.strokeStyle = Math.floor(S.time * 3) % 2 ? '#ffe066' : '#fff'; roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.stroke(); }
+    // rótulo
+    ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.lineWidth = Math.max(2, fs * 0.3); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineJoin = 'round';
+    const label = pl.label ? pl.label.slice(0, 8) : tr('playerNum', i + 1) + (pl.kind === 'bot' ? '' : '');
+    ctx.strokeText(label, r.x + b * 3, r.y + b * 2.6); ctx.fillStyle = '#fff'; ctx.fillText(label, r.x + b * 3, r.y + b * 2.6);
+    if (pl.kind === 'bot') { ctx.textAlign = 'right'; ctx.font = `${fs * 0.7}px "Press Start 2P", monospace`; ctx.strokeText('BOT', r.x + r.w - b * 3, r.y + b * 2.8); ctx.fillText('BOT', r.x + r.w - b * 3, r.y + b * 2.8); }
+    // ícone e pontos
+    const ih = r.h - fs - b * 6, iy = r.y + fs + b * 4.2;
+    if (!none) {
+      ctx.save(); ctx.translate(r.x + b * 3 + ih * 0.55, iy + ih / 2); const sc = ih / 34; ctx.scale(sc, sc);
+      if (i === S.pac) drawEater(ctx, 0, 0, 4, col, S.time, null); else drawGhost(ctx, 0, 0, 4, col, S.time, {});
+      ctx.restore();
+    }
+    const sx = r.x + b * 3 + ih * 1.2, sw = r.x + r.w - b * 3 - sx;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(ctx, sx, iy, sw, ih, ih * 0.18); ctx.fill();
+    ctx.font = `${Math.min(ih * 0.5, sw / 6)}px "Press Start 2P", monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.fillText(none ? '—' : String(pl.score), sx + sw - ih * 0.25, iy + ih / 2 + 1);
+    ctx.restore();
+  }
+  function infoCard(S, label, r, fs, drawFn) {
+    ctx.save();
+    const rad = Math.min(r.h, r.w) * 0.18, b = Math.max(2, r.h * 0.05);
+    ctx.fillStyle = '#fff'; roundRect(ctx, r.x, r.y, r.w, r.h, rad); ctx.fill();
+    ctx.fillStyle = '#2a2160'; roundRect(ctx, r.x + b, r.y + b, r.w - b * 2, r.h - b * 2, rad * 0.8); ctx.fill();
+    ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#ffe066';
+    ctx.fillText(label, r.x + b * 3, r.y + b * 2.6);
+    const ih = r.h - fs - b * 6, iy = r.y + fs + b * 4.2;
+    drawFn({ x: r.x + b * 3, y: iy, w: r.w - b * 6, h: ih });
+    ctx.restore();
+  }
+  function eaterPanel(S, r, opts, vertical) {
+    ctx.save();
+    const gr = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0);
+    gr.addColorStop(0, '#ff8a12'); gr.addColorStop(1, '#ffb43a');
+    ctx.fillStyle = gr; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    for (let yy = r.y; yy < r.y + r.h; yy += 8) ctx.fillRect(r.x, yy, r.w, 3);
+    ctx.fillStyle = '#c45a00'; if (vertical) ctx.fillRect(r.x, r.y, 4, r.h); else ctx.fillRect(r.x, r.y + r.h - 4, r.w, 4);
+    const classic = S.mode === 'classic';
+    const ids = classic ? [] : [0, 1, 2, 3];
+    if (vertical) {
+      const s = Math.min(r.w * 0.11, r.h * 0.06);
+      if (classic) badge(tr('levelW'), S.level, r.x + r.w / 2, r.y + r.h * 0.015, s);
+      else goalBadge(S, r.x + r.w / 2, r.y + r.h * 0.015, s);
+      const top = r.y + s * 2.1 + r.h * 0.03, pad = r.w * 0.06;
+      const n = classic ? 2 : 4, gap = r.h * 0.02;
+      const ch = Math.min((r.y + r.h - top - pad - gap * (n - 1)) / n, r.w * 0.5);
+      const fs = Math.max(7, Math.min(16, ch * 0.16, r.w / 17));
+      for (let k = 0; k < n; k++) {
+        const rc = { x: r.x + pad, y: top + k * (ch + gap), w: r.w - pad * 2, h: ch };
+        if (!classic) playerCard(S, ids[k], rc, opts, fs);
+        else if (k === 0) infoCard(S, tr('scoreW'), rc, fs, (q) => { ctx.font = `${Math.min(q.h * 0.5, q.w / 7)}px "Press Start 2P", monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(String(S.players[0].score), q.x + q.w, q.y + q.h / 2); });
+        else infoCard(S, tr('livesW'), rc, fs, (q) => livesIcons(S, q));
+      }
+    } else {
+      // celular em pé: faixa em cima com a meta e os 4 cartões em 2x2
+      const pad = r.h * 0.05, bw = r.w * 0.22;
+      const s = Math.min(bw * 0.2, r.h * 0.2);
+      if (classic) badge(tr('levelW'), S.level, r.x + bw / 2 + pad, r.y + r.h / 2 - s * 0.95, s);
+      else goalBadge(S, r.x + bw / 2 + pad, r.y + r.h / 2 - s * 0.95, s);
+      const gx = r.x + bw + pad * 2, gw = r.x + r.w - pad - gx;
+      const cols = classic ? 1 : 2, rows = 2, gap = pad * 0.6;
+      const cw = (gw - gap * (cols - 1)) / cols, ch = (r.h - pad * 2 - gap) / rows;
+      const fs = Math.max(6, Math.min(12, ch * 0.2, cw / 14));
+      for (let k = 0; k < cols * rows; k++) {
+        const rc = { x: gx + (k % cols) * (cw + gap), y: r.y + pad + Math.floor(k / cols) * (ch + gap), w: cw, h: ch };
+        if (!classic) playerCard(S, ids[k], rc, opts, fs);
+        else if (k === 0) infoCard(S, tr('scoreW'), rc, fs, (q) => { ctx.font = `${Math.min(q.h * 0.6, q.w / 7)}px "Press Start 2P", monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(String(S.players[0].score), q.x + q.w, q.y + q.h / 2); });
+        else infoCard(S, tr('livesW'), rc, fs, (q) => livesIcons(S, q));
+      }
+    }
+    ctx.restore();
+  }
+  function livesIcons(S, q) {
+    const n = Math.min(S.lives, 6), sz = Math.min(q.h, q.w / 6.5);
+    for (let i = 0; i < n; i++) {
+      if (gfxStyle === 'pixel') {
+        const spr = Pix.eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(1, Math.floor(sz / spr.height));
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(spr, Math.round(q.x + i * sz * 1.05), Math.round(q.y + q.h / 2 - spr.height * k / 2), spr.width * k, spr.height * k); ctx.restore();
+      } else { ctx.save(); ctx.translate(q.x + sz / 2 + i * sz * 1.05, q.y + q.h / 2); const k = sz / 34; ctx.scale(k, k); drawEater(ctx, 0, 0, 4, PLAYER_COLORS[0], 0.05, null); ctx.restore(); }
+    }
+  }
+
+  // ---------- tela de total (depois de pegar o Comilão ou passar de fase): um círculo por jogador
   function tally(S) {
     const dur = TALLY_TIME, el = Math.max(0, dur - S.phaseTimer);
     const ids = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
     const gain = S.info.gain || [0, 0, 0, 0];
-    const k = Math.min(1, Math.max(0, (el - 0.5) / 1.3)); // contagem animada
+    const k = Math.min(1, Math.max(0, (el - 0.9) / 1.2)); // contagem animada
     const shown = (i) => Math.round(S.players[i].score - gain[i] * (1 - k));
-    const order = ids.slice().sort((a, b) => S.players[b].score - S.players[a].score);
-    const pw = Math.min(W * 0.92, 620), rowH = Math.max(30, Math.min(56, H * 0.075));
-    const fs = Math.max(9, Math.min(18, pw / 30));
-    const ph = rowH * (order.length + 2.6);
-    const px = (W - pw) / 2, py = (H - ph) / 2;
-    const a = Math.min(1, el / 0.3);
+    const clear = S.info.tk === 'clear';
+    const winner = clear ? S.pac : (S.info.newPac != null ? S.info.newPac : S.info.catcher);
+    const loser = clear ? null : S.pac;
+    const order = [winner].concat(ids.filter(i => i !== winner && i !== loser)).concat(loser != null ? [loser] : []).filter(i => i != null && ids.includes(i));
+    const a = Math.min(1, el / 0.35);
     ctx.save();
-    ctx.fillStyle = `rgba(0,0,0,${0.6 * a})`; ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = a;
-    ctx.translate(0, (1 - a) * 30);
-    ctx.fillStyle = '#0b0820'; roundRect(ctx, px, py, pw, ph, 14); ctx.fill();
-    ctx.lineWidth = 4; ctx.strokeStyle = S.info.tk === 'clear' ? '#7dffb0' : PLAYER_COLORS[S.info.catcher != null ? S.info.catcher : S.pac]; ctx.stroke();
-    const title = S.info.tk === 'clear' ? tr('tallyClear') : tr('tallyCaught');
-    textC(title, W / 2, py + rowH * 0.75, fs * 1.25, '#ffe066');
-    ctx.font = `${fs * 0.7}px "Press Start 2P", monospace`; ctx.fillStyle = '#888'; ctx.textAlign = 'center';
-    ctx.fillText(tr('goalN', S.target), W / 2, py + rowH * 1.4);
-    order.forEach((i, n) => {
-      const y = py + rowH * (n + 1.9);
-      const col = PLAYER_COLORS[i];
-      const slide = Math.min(1, Math.max(0, (el - 0.15 - n * 0.12) / 0.3));
-      ctx.save(); ctx.globalAlpha = a * slide; ctx.translate((1 - slide) * -40, 0);
-      ctx.fillStyle = '#ffffff0d'; roundRect(ctx, px + 12, y, pw - 24, rowH - 6, 8); ctx.fill();
-      ctx.save(); ctx.translate(px + 12 + rowH * 0.5, y + (rowH - 6) / 2); const sc = (rowH - 10) / 34; ctx.scale(sc, sc);
-      if (i === S.pac) drawEater(ctx, 0, 0, 4, col, 0.05, null); else drawGhost(ctx, 0, 0, 4, col, S.time, {});
+    ctx.globalAlpha = a; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const portrait = W < H * 0.9;
+    const n = order.length;
+    const cols = portrait ? Math.min(2, n) : n, rows = Math.ceil(n / cols);
+    const top = Math.min(H * 0.2, W * 0.16);
+    goalBadge(S, W / 2, H * 0.02, top * 0.42);
+    const cellW = W / cols, cellH = (H - top) / rows;
+    const r = Math.min(cellW * 0.36, cellH * 0.27);
+    order.forEach((i, idx) => {
+      const pl = S.players[i], bot = pl.kind === 'bot', col = PLAYER_COLORS[i];
+      const cx = cellW * (idx % cols + 0.5), cy = top + cellH * (Math.floor(idx / cols)) + cellH * 0.45;
+      const pop = Math.min(1, Math.max(0, (el - 0.1 - idx * 0.12) / 0.35));
+      const sc0 = pop < 1 ? 1 - Math.pow(1 - pop, 3) + Math.sin(pop * Math.PI) * 0.15 : 1;
+      ctx.save(); ctx.globalAlpha = a * Math.min(1, pop * 2); ctx.translate(cx, cy); ctx.scale(sc0, sc0);
+      const fill = bot ? '#8a8a8a' : col;
+      const gr = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+      gr.addColorStop(0, shade(fill, 0.25)); gr.addColorStop(1, shade(fill, -0.15));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = r * 0.07; ctx.strokeStyle = shade(fill, -0.45); ctx.stroke();
+      // personagem: quem ganhou pula, quem perdeu fica tonto
+      const isW = i === winner, isL = i === loser;
+      ctx.save();
+      const hop = isW ? -Math.abs(Math.sin(S.time * 7)) * r * 0.12 : 0;
+      ctx.translate(0, hop); const cs = r / 24; ctx.scale(cs, cs);
+      if (isW) ctx.rotate(Math.sin(S.time * 7) * 0.12);
+      if (isL) { ctx.rotate(Math.sin(S.time * 3) * 0.2); drawEater(ctx, 0, 0, 4, col, 0.08, null); }
+      else if (clear && isW) drawEater(ctx, 0, 0, 4, col, S.time, null);
+      else drawGhost(ctx, 0, 0, isW ? 4 : 2, bot ? '#d8d8d8' : col, S.time, {});
       ctx.restore();
-      ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      const cy = y + (rowH - 6) / 2 - fs * 0.25;
-      ctx.fillStyle = col; ctx.fillText(whoOf(S, i).slice(0, 10) + (S.players[i].kind === 'bot' ? ' BOT' : ''), px + 12 + rowH, cy);
-      ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText(String(shown(i)), px + pw - 24, cy);
+      if (isL) for (let st = 0; st < 3; st++) { // estrelinhas de tontura
+        const an = S.time * 4 + st * 2.1;
+        textC('*', Math.cos(an) * r * 0.55, -r * 0.62 + Math.sin(an) * r * 0.12, r * 0.18, '#ffe066');
+      }
+      const tag = bot ? 'BOT' : tr('P') + (i + 1);
+      ctx.font = `${r * 0.2}px "Press Start 2P", monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.lineWidth = r * 0.06; ctx.strokeStyle = '#000'; ctx.strokeText(tag, r * 0.98, r * 0.95); ctx.fillStyle = '#fff'; ctx.fillText(tag, r * 0.98, r * 0.95);
+      ctx.restore();
+      if (isW && pop >= 1) arcText(clear ? tr('clearW') : tr('winnerW'), cx, cy, r * 1.18, r * 0.3, '#fff27a', '#ff8a12', '#5a2200');
+      if (isL && pop >= 1) arcText(tr('loserW'), cx, cy, r * 1.18, r * 0.3, '#ffffff', '#4ab8ff', '#0a2a6a');
+      // caixa dos pontos e o ganho/perda da rodada
+      ctx.save(); ctx.globalAlpha = a * Math.min(1, pop * 2);
+      const bw = r * 1.9, bh = r * 0.42, by = cy + r * 1.12;
+      ctx.fillStyle = '#000'; roundRect(ctx, cx - bw / 2, by, bw, bh, bh * 0.35); ctx.fill();
+      ctx.lineWidth = Math.max(3, r * 0.05); ctx.strokeStyle = bot ? '#9a9a9a' : col; ctx.stroke();
+      ctx.font = `${bh * 0.5}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff'; ctx.fillText(String(shown(i)), cx, by + bh / 2 + 1);
       const gv = gain[i];
       if (gv) {
-        ctx.font = `${fs * 0.75}px "Press Start 2P", monospace`;
-        ctx.fillStyle = gv > 0 ? '#7dffb0' : '#ff6b6b';
-        ctx.fillText((gv > 0 ? '+' : '') + gv, px + pw - 24 - pw * 0.24, cy);
+        ctx.font = `${bh * 0.45}px "Press Start 2P", monospace`;
+        ctx.fillStyle = gv > 0 ? '#b8b8b8' : '#8a8a8a';
+        ctx.fillText((gv > 0 ? '+' : '') + gv, cx, by + bh * 1.6);
       }
-      // barra até a meta
-      const bx = px + 12 + rowH, bw = pw - 36 - rowH, by = y + rowH - 16;
-      ctx.fillStyle = '#222'; ctx.fillRect(bx, by, bw, 4);
-      ctx.fillStyle = col; ctx.fillRect(bx, by, bw * Math.min(1, shown(i) / S.target), 4);
       ctx.restore();
     });
+    ctx.restore();
+  }
+
+  // ---------- tela de vitória: letras saltitantes, o vencedor pulando em cima dos outros e a lista de pontos
+  function halftone(x, y, w, h, bg, dot, up) {
+    ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+    const s = Math.max(8, Math.min(w, 900) / 40);
+    ctx.fillStyle = dot;
+    for (let yy = 0; yy * s < h + s; yy++) {
+      const f = up ? 1 - yy * s / h : yy * s / h;
+      const rr = s * 0.48 * Math.max(0.08, Math.min(1, f * 1.25));
+      for (let xx = 0; xx * s < w + s; xx++) {
+        ctx.beginPath(); ctx.arc(x + xx * s + (yy % 2) * s / 2, y + yy * s, rr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  function crown(x, y, s) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#ffd21f'; ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = Math.max(2, s * 0.08); ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-s * 0.6, s * 0.35); ctx.lineTo(-s * 0.7, -s * 0.3); ctx.lineTo(-s * 0.3, s * 0.02); ctx.lineTo(0, -s * 0.5);
+    ctx.lineTo(s * 0.3, s * 0.02); ctx.lineTo(s * 0.7, -s * 0.3); ctx.lineTo(s * 0.6, s * 0.35); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff3b6b'; ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  let vicStart = null;
+  function victory(S, t) {
+    const win = S.info.winner;
+    const ids = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
+    const a = Math.min(1, t / 0.5);
+    ctx.save();
+    ctx.globalAlpha = a;
+    const wide = W > H * 1.15;
+    const art = wide ? { x: 0, y: 0, w: W * 0.5, h: H } : { x: 0, y: 0, w: W, h: H * 0.42 };
+    const list = wide ? { x: W * 0.5, y: 0, w: W * 0.5, h: H * 0.9 } : { x: 0, y: H * 0.43, w: W, h: H * 0.43 };
+    // fundo creme com faixas pontilhadas
+    ctx.fillStyle = '#fff4d8'; ctx.fillRect(0, 0, W, H);
+    const band = Math.min(art.h, art.w) * 0.1;
+    halftone(art.x, art.y, art.w, band, '#ffe8a6', '#ffbf2e', true);
+    halftone(art.x, art.y + art.h - band, art.w, band, '#ffe8a6', '#ffbf2e', false);
+    ctx.fillStyle = '#ffb21f'; ctx.fillRect(art.x, art.y + art.h - band * 0.25, art.w, band * 0.25);
+    if (wide) { ctx.fillStyle = '#ffb21f'; ctx.fillRect(list.x - 3, 0, 6, H); }
+    // confete
+    for (let i = 0; i < 40; i++) {
+      const hx = hash2(i, 3), hy = hash2(i, 5), hc = hash2(i, 9);
+      const cx = art.x + ((hx * art.w + Math.sin(t * 2 + i) * 20) % art.w), cy = art.y + ((hy * art.h + t * (60 + hc * 80)) % art.h);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 3 + i);
+      ctx.fillStyle = PLAYER_COLORS[ids[i % ids.length]]; ctx.fillRect(-4, -2, 8, 4); ctx.restore();
+    }
+    // letras saltitantes em arco
+    const word = tr('winnerBig');
+    const lc = ['#7ed957', '#ffd23a', '#5ec8ff', '#6fe0b0', '#ff8fb1', '#ffa94d', '#b58cff', '#ff6b6b'];
+    const ls = Math.min(art.w / (word.length + 1.5), art.h * 0.15);
+    [...word].forEach((ch, i) => {
+      const drop = Math.min(1, Math.max(0, (t - 0.3 - i * 0.08) / 0.4));
+      if (drop <= 0) return;
+      const off = i - (word.length - 1) / 2;
+      const lx = art.x + art.w / 2 + off * ls * 1.08;
+      const ly = art.y + band + ls * 0.9 + Math.pow(off / word.length, 2) * ls * 2.2 - Math.abs(Math.sin(t * 4 + i * 0.7)) * ls * 0.18 - (1 - drop) * art.h * 0.4;
+      ctx.save(); ctx.translate(lx, ly); ctx.rotate(off * 0.06 + Math.sin(t * 3 + i) * 0.06);
+      ctx.font = `${ls}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.fillStyle = 'rgba(90,60,0,0.25)'; ctx.fillText(ch, ls * 0.08, ls * 0.12);
+      ctx.lineWidth = ls * 0.28; ctx.strokeStyle = '#4a3a2a'; ctx.strokeText(ch, 0, 0);
+      ctx.fillStyle = lc[i % lc.length]; ctx.fillText(ch, 0, 0);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(-ls * 0.3, -ls * 0.38, ls * 0.25, ls * 0.12);
+      ctx.restore();
+    });
+    // vencedor pulando em cima dos outros (achatados e tontos)
+    const gy = art.y + art.h - band * 1.4, unit = Math.min(art.w, art.h * 0.9) / 240;
+    const losers = ids.filter(i => i !== win);
+    losers.forEach((i, k) => {
+      const lx = art.x + art.w / 2 + (k - (losers.length - 1) / 2) * 34 * unit;
+      ctx.save(); ctx.translate(lx, gy); ctx.scale(unit * 1.3, unit * 0.55); ctx.rotate((k - 1) * 0.15);
+      drawGhost(ctx, 0, -12, 2, PLAYER_COLORS[i], 0, {}); ctx.restore();
+      textC('@', lx, gy - 22 * unit + Math.sin(t * 5 + k) * 2, 8 * unit, '#fff', null);
+    });
+    const ph = Math.abs(Math.sin(t * 3.2));
+    const squash = ph < 0.25 ? 1 - (0.25 - ph) * 0.8 : 1;
+    const wy = gy - 26 * unit - ph * 36 * unit;
+    ctx.save(); ctx.translate(art.x + art.w / 2, wy); ctx.scale(unit * 2.2 / squash * 0.95, unit * 2.2 * squash);
+    if (win === S.pac) drawEater(ctx, 0, 0, 4, PLAYER_COLORS[win], S.time, null);
+    else drawGhost(ctx, 0, 0, 2, PLAYER_COLORS[win], S.time, {});
+    ctx.restore();
+    // lista de jogadores
+    const rows = ids.length, rh = Math.min(list.h * 0.8 / rows, list.w * 0.2);
+    const x0 = list.x + list.w * 0.05, rw = list.w * 0.9, y0 = list.y + (list.h - rh * rows) / 2;
+    const fs = Math.max(7, Math.min(16, rh * 0.18, rw / 34));
+    const k = Math.min(1, Math.max(0, (t - 1.2) / 1.4));
+    ids.forEach((i, n) => {
+      const pl = S.players[i], bot = pl.kind === 'bot', col = PLAYER_COLORS[i];
+      const slide = Math.min(1, Math.max(0, (t - 0.6 - n * 0.15) / 0.4));
+      const y = y0 + n * rh;
+      ctx.save(); ctx.globalAlpha = a * slide; ctx.translate((1 - slide) * list.w * 0.4, 0);
+      // ícone
+      const is = rh * 0.78, ix = x0, iy = y + rh * 0.11;
+      ctx.fillStyle = '#4a3fb5'; roundRect(ctx, ix, iy, is, is, is * 0.18); ctx.fill();
+      ctx.fillStyle = bot ? '#9a9a9a' : shade(col, -0.1); roundRect(ctx, ix + is * 0.08, iy + is * 0.08, is * 0.84, is * 0.84, is * 0.12); ctx.fill();
+      ctx.save(); ctx.translate(ix + is / 2, iy + is / 2); const cs = is / 40; ctx.scale(cs, cs);
+      if (i === win && win === S.pac) drawEater(ctx, 0, 0, 4, col, 0.08, null); else drawGhost(ctx, 0, 0, 2, bot ? '#d0d0d0' : col, 0, {});
+      ctx.restore();
+      if (i === win) crown(ix + is * 0.25, iy - is * 0.02, is * 0.4);
+      // textos e barras
+      const tx = ix + is + rw * 0.04, nw = rw * 0.5, sx = tx + nw + rw * 0.04, sw = x0 + rw - sx;
+      ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#6a5a8a'; ctx.font = `${Math.min(fs, nw / 13)}px "Press Start 2P", monospace`; ctx.fillText(tr('playerNum', i + 1), tx, y + rh * 0.08);
+      ctx.fillText(tr('scoreW'), sx, y + rh * 0.08);
+      const bh = rh * 0.42, bby = y + rh * 0.36;
+      ctx.fillStyle = '#c47a1e'; roundRect(ctx, tx, bby, nw, bh, bh * 0.2); ctx.fill();
+      ctx.fillStyle = bot ? '#e6c8d8' : shade(col, 0.45); roundRect(ctx, tx + 3, bby + 3, nw - 6, bh - 6, bh * 0.16); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+      for (let ly = bby + 6; ly < bby + bh - 4; ly += 4) { ctx.beginPath(); ctx.moveTo(tx + 6, ly); ctx.lineTo(tx + nw - 6, ly); ctx.stroke(); }
+      const nm = (pl.label || (bot ? 'BOT' : tr('userW'))).slice(0, 10);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${Math.min(bh * 0.42, fs * 1.2)}px "Press Start 2P", monospace`;
+      ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText(nm, tx + nw / 2, bby + bh / 2); ctx.fillStyle = '#2a2a3a'; ctx.fillText(nm, tx + nw / 2, bby + bh / 2);
+      ctx.fillStyle = '#c47a1e'; roundRect(ctx, sx, bby, sw, bh, bh * 0.2); ctx.fill();
+      ctx.fillStyle = '#fff04a'; roundRect(ctx, sx + 3, bby + 3, sw - 6, bh - 6, bh * 0.16); ctx.fill();
+      ctx.textAlign = 'right'; ctx.font = `${Math.min(bh * 0.5, fs * 1.5)}px "Press Start 2P", monospace`;
+      ctx.lineWidth = 5; ctx.strokeStyle = '#3a2a1a'; ctx.strokeText(String(Math.round(pl.score * k)), sx + sw - bh * 0.3, bby + bh / 2 + 1);
+      ctx.fillStyle = '#fff'; ctx.fillText(String(Math.round(pl.score * k)), sx + sw - bh * 0.3, bby + bh / 2 + 1);
+      ctx.restore();
+    });
+    // desfile no rodapé: fantasmas correndo atrás do Comilão
+    const fy = H - Math.min(H * 0.04, 22), fsz = Math.min(H * 0.035, 18) / 16;
+    const span = W + 300, px = (t * 120) % span - 150;
+    ctx.save(); ctx.translate(px, fy); ctx.scale(fsz, fsz); drawEater(ctx, 0, 0, 4, PLAYER_COLORS[win], S.time, null); ctx.restore();
+    losers.concat([win]).slice(0, 4).forEach((i, k2) => { ctx.save(); ctx.translate(px - (k2 + 1) * 34 * fsz, fy); ctx.scale(fsz, fsz); drawGhost(ctx, 0, 0, 4, PLAYER_COLORS[i], S.time, {}); ctx.restore(); });
     ctx.restore();
   }
 
@@ -1217,24 +1476,220 @@ const Render = (() => {
     textC(tr('emptySlot'), r.x + r.w / 2, r.y + r.h / 2, Math.max(9, Math.min(16, r.w / 24)), '#555');
     ctx.restore();
   }
+  // ---------- tela dos fantasmas no estilo "3 círculos": cada fantasma num círculo,
+  // placar à esquerda, meta no topo, contador de bolinhas e radar à direita
+  let bgTile = null, bgPat = null;
+  function bgPattern() {
+    if (bgPat) return bgPat;
+    bgTile = document.createElement('canvas'); bgTile.width = 360; bgTile.height = 360;
+    const g = bgTile.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 360, 360);
+    const cols = ['#ff3b3b', '#3b8bff', '#ff79d6', '#ff9f1c', '#3bd16f', '#ffe23b', '#9b5cff', '#2fe0e0'];
+    let n = 0;
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const px = x * 90 + 45 + (y % 2) * 30 - 15, py = y * 90 + 45;
+      g.save(); g.globalAlpha = 0.22; g.translate(px, py); g.rotate((hash2(x, y) - 0.5) * 0.8); g.scale(1.1, 1.1);
+      const c = cols[n++ % cols.length];
+      if ((x + y * 3) % 5 === 4) drawEater(g, 0, 0, 4, c, 0.1, null);
+      else drawGhost(g, 0, 0, 4, c, 0, {});
+      g.restore();
+    }
+    bgPat = ctx.createPattern(bgTile, 'repeat');
+    return bgPat;
+  }
+  // letras de fliperama: degradê com contorno grosso
+  function arcadeText(t, x, y, size, c1, c2, edge, align) {
+    ctx.save();
+    ctx.font = `${size}px "Press Start 2P", monospace`;
+    ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.42; ctx.strokeStyle = edge || '#3a1600'; ctx.strokeText(t, x, y + size * 0.08);
+    ctx.lineWidth = size * 0.3; ctx.strokeText(t, x, y);
+    const gr = ctx.createLinearGradient(0, y - size / 2, 0, y + size / 2);
+    gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+    ctx.fillStyle = gr; ctx.fillText(t, x, y);
+    ctx.restore();
+  }
+  // placa da meta no topo (rótulo + número numa caixa)
+  function goalBadge(S, cx, y, s) { badge(tr('goalW'), S.target, cx, y, s); }
+  function badge(label, value, cx, y, s) {
+    arcadeText(label, cx, y + s * 0.42, s * 0.62, '#ffe66b', '#ff9a1c');
+    ctx.save();
+    ctx.font = `${s * 0.55}px "Press Start 2P", monospace`;
+    const tw = Math.max(ctx.measureText(String(value)).width, s * 2) + s * 0.7;
+    const bx = cx - tw / 2, by = y + s * 0.82, bh = s * 0.95;
+    ctx.fillStyle = '#d42a1e'; roundRect(ctx, bx - s * 0.08, by - s * 0.08, tw + s * 0.16, bh + s * 0.16, s * 0.22); ctx.fill();
+    const gr = ctx.createLinearGradient(0, by, 0, by + bh); gr.addColorStop(0, '#ffb43a'); gr.addColorStop(1, '#ff7a12');
+    ctx.fillStyle = gr; roundRect(ctx, bx, by, tw, bh, s * 0.16); ctx.fill();
+    ctx.restore();
+    arcadeText(String(value), cx, by + bh / 2 + s * 0.04, s * 0.55, '#5a2a00', '#3a1600', '#ffd68a');
+  }
+  let fruitSeen = null; // quando a fruta apareceu (para o aviso piscar)
+  function circleView(S, c, p, tab) {
+    const e = S.ents[p], pl = S.players[p], bot = pl.kind === 'bot';
+    const rim = bot ? '#8d8d8d' : PLAYER_COLORS[p];
+    const scared = e.fright && S.power > 0;
+    const vis = (pac) => {
+      if (S.phase === 'caught' || S.phase === 'gameover') return true;
+      if (e.gs !== GS_ACTIVE && e.gs !== GS_LEAVING) return false;
+      const dx = wrapDx(pac.x - e.x, S.maze.w), dy = pac.y - e.y, vr = e.eagle ? VISION_EAGLE : VISION;
+      return dx * dx + dy * dy <= vr * vr;
+    };
+    const fs = Math.max(8, Math.min(18, c.r * 0.12));
+    ctx.save();
+    // aba com o nome, atrás do círculo
+    const ts = c.r * 0.66;
+    let tx, ty;
+    if (tab === 'r') { tx = c.x + c.r - ts; ty = c.y - c.r; }
+    else if (tab === 'c') { tx = c.x - ts * 0.75; ty = c.y - c.r - ts * 0.32; }
+    else { tx = c.x - c.r; ty = c.y - c.r; }
+    const tw = tab === 'c' ? ts * 1.5 : ts;
+    ctx.fillStyle = rim; roundRect(ctx, tx, ty, tw, ts, ts * 0.22); ctx.fill();
+    const label = bot ? 'BOT' : (pl.label ? pl.label.slice(0, 6) : tr('P') + (p + 1));
+    ctx.font = `${fs * 1.15}px "Press Start 2P", monospace`; ctx.textBaseline = 'top';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#000';
+    const lx = tab === 'r' ? tx + tw - fs * 0.5 : tab === 'c' ? tx + tw / 2 : tx + fs * 0.5;
+    ctx.textAlign = tab === 'r' ? 'right' : tab === 'c' ? 'center' : 'left';
+    ctx.strokeText(label, lx, ty + fs * 0.5); ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ty + fs * 0.5);
+    // visão 3D recortada no círculo
+    ctx.save();
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.clip();
+    world3D(S, { x: c.x - c.r, y: c.y - c.r, w: c.r * 2, h: c.r * 2 }, e, vis);
+    ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'center';
+    let topY = c.y - c.r * 0.72;
+    if (e.eagle) {
+      const t = tr('eagle'), bw = ctx.measureText(t).width + 14;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(c.x - bw / 2, topY - fs, bw, fs * 2);
+      ctx.textBaseline = 'middle'; ctx.fillStyle = Math.floor(S.time * 3) % 2 ? '#ffe066' : '#fff'; ctx.fillText(t, c.x, topY);
+      topY += fs * 2.4;
+    }
+    if (S.fruit && S.phase === 'play') {
+      // aviso: os fantasmas não enxergam o mapa todo, então avisamos que a fruta apareceu
+      const fresh = fruitSeen != null && S.time - fruitSeen < 2.5;
+      if (!fresh || Math.floor(S.time * 6) % 2 === 0) {
+        const t = tr('fruitUp'), bw = ctx.measureText(t).width + fs * 3.2;
+        ctx.fillStyle = 'rgba(80,0,40,0.75)'; roundRect(ctx, c.x - bw / 2, topY - fs * 1.1, bw, fs * 2.2, fs * 0.5); ctx.fill();
+        ctx.strokeStyle = '#ffb3e6'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.save(); ctx.translate(c.x - bw / 2 + fs * 1.3, topY); const k = fs / 11; ctx.scale(k, k); drawFruit(ctx, 0, 0, S.fruit.type, S.time); ctx.restore();
+        ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd6f0'; ctx.fillText(t, c.x + fs * 0.9, topY);
+      }
+    }
+    let status = '';
+    if (e.gs === GS_EYES || e.gs === GS_ENTER) status = tr('goingHome');
+    else if (e.gs === GS_HOUSE && S.phase === 'play') status = tr('leaving');
+    else if (scared) status = tr('run') + Math.ceil(S.power) + 's';
+    if (status) {
+      ctx.textBaseline = 'middle';
+      const bw = ctx.measureText(status).width + 16;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(c.x - bw / 2, c.y + c.r * 0.7 - fs, bw, fs * 2);
+      ctx.fillStyle = scared ? '#9db4ff' : '#ddd'; ctx.fillText(status, c.x, c.y + c.r * 0.7);
+    }
+    ctx.restore();
+    // aro
+    ctx.lineWidth = Math.max(4, c.r * 0.055);
+    ctx.strokeStyle = scared && Math.floor(S.time * 6) % 2 ? '#4a4aff' : rim;
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r - ctx.lineWidth * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  // placar: uma pílula por jogador
+  function scorePanel(S, r, opts) {
+    const ids = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
+    const gap = r.h * 0.04, rh = Math.min((r.h - gap * (ids.length - 1)) / ids.length, r.w * 0.24);
+    const fs = Math.max(8, Math.min(20, rh * 0.36, r.w / 15));
+    ids.forEach((i, k) => {
+      const pl = S.players[i], bot = pl.kind === 'bot', col = PLAYER_COLORS[i], isPac = i === S.pac;
+      const y = r.y + k * (rh + gap);
+      ctx.save();
+      ctx.fillStyle = isPac ? shade(col, -0.55) : '#1b1b1f';
+      roundRect(ctx, r.x, y, r.w, rh, rh * 0.32); ctx.fill();
+      ctx.lineWidth = Math.max(3, rh * 0.08); ctx.strokeStyle = bot ? '#8d8d8d' : col; ctx.stroke();
+      ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      const label = bot ? 'BOT' : (pl.label ? pl.label.slice(0, 5) : tr('P') + (i + 1));
+      ctx.fillStyle = bot ? '#bbb' : col; ctx.fillText(label, r.x + rh * 0.3, y + rh / 2);
+      const lw = ctx.measureText('MMMMM').width;
+      ctx.save(); ctx.translate(r.x + rh * 0.3 + lw + rh * 0.45, y + rh / 2); const sc = rh / 44; ctx.scale(sc, sc);
+      if (isPac) drawEater(ctx, 0, 0, 4, col, S.time, null); else drawGhost(ctx, 0, 0, 4, col, S.time, {});
+      ctx.restore();
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
+      ctx.fillText(String(pl.score), r.x + r.w - rh * 0.3, y + rh / 2 - (i === opts.me ? fs * 0.35 : 0));
+      if (i === opts.me) { ctx.font = `${fs * 0.55}px "Press Start 2P", monospace`; ctx.fillStyle = '#ffe066'; ctx.fillText(tr('youShort'), r.x + r.w - rh * 0.3, y + rh / 2 + fs * 0.6); }
+      ctx.restore();
+    });
+  }
+  // contador de bolinhas + radar (sem o Comilão; só fantasmas, bolinhas e a fruta)
+  function radarBox(S, r, opts) {
+    const m = S.maze;
+    let left = 0; for (let i = 0; i < S.dots.length; i++) if (S.dots[i]) left++;
+    const ph = Math.min(r.h * 0.2, r.w * 0.24), fs = Math.max(9, Math.min(26, ph * 0.55));
+    ctx.save();
+    ctx.fillStyle = '#000'; roundRect(ctx, r.x, r.y, r.w, ph, ph / 2); ctx.fill();
+    ctx.lineWidth = Math.max(3, ph * 0.1); ctx.strokeStyle = '#ffd21f'; ctx.stroke();
+    ctx.fillStyle = '#ffd21f'; ctx.beginPath(); ctx.arc(r.x + ph * 0.6, r.y + ph / 2, ph * 0.18, 0, Math.PI * 2); ctx.fill();
+    arcadeText(String(left), r.x + r.w / 2 + ph * 0.3, r.y + ph / 2, fs, '#ffcf3a', '#ff6a12', '#000');
+    const by = r.y + ph + r.h * 0.04, bh = r.y + r.h - by;
+    ctx.fillStyle = '#ffd21f'; roundRect(ctx, r.x, by, r.w, bh, Math.min(r.w, bh) * 0.08); ctx.fill();
+    const pad = Math.max(4, Math.min(r.w, bh) * 0.05);
+    ctx.fillStyle = '#0c1b8f'; roundRect(ctx, r.x + pad, by + pad, r.w - pad * 2, bh - pad * 2, Math.min(r.w, bh) * 0.05); ctx.fill();
+    const sc = Math.min((r.w - pad * 4) / m.w, (bh - pad * 4) / m.h);
+    const ox = r.x + (r.w - m.w * sc) / 2, oy = by + (bh - m.h * sc) / 2;
+    ctx.fillStyle = '#3a52d6';
+    for (let i = 0; i < S.dots.length; i++) {
+      const d = S.dots[i]; if (!d) continue;
+      const s2 = d === 2 ? sc * 0.7 : Math.max(1, sc * 0.28);
+      ctx.fillRect(ox + ((i % m.w) + 0.5) * sc - s2 / 2, oy + (((i / m.w) | 0) + 0.5) * sc - s2 / 2, s2, s2);
+    }
+    if (S.fruit) { ctx.save(); ctx.translate(ox + (S.fruit.x + 0.5) * sc, oy + (S.fruit.y + 0.5) * sc); const k = sc * 1.6 / TS; ctx.scale(k, k); drawFruit(ctx, 0, 0, S.fruit.type, S.time); ctx.restore(); }
+    S.ents.forEach((e, i) => {
+      if (e.role !== 'ghost') return;
+      const q = sc * 1.2;
+      ctx.fillStyle = e.gs === GS_EYES || e.gs === GS_ENTER ? '#fff' : e.fright && S.power > 0 ? '#4a4aff' : S.players[i].kind === 'bot' ? shade(PLAYER_COLORS[i], -0.15) : PLAYER_COLORS[i];
+      ctx.fillRect(ox + (e.x + 0.5) * sc - q / 2, oy + (e.y + 0.5) * sc - q / 2, q, q);
+    });
+    if (opts.showPac) { const p = S.ents[S.pac]; ctx.fillStyle = PLAYER_COLORS[S.pac]; ctx.beginPath(); ctx.arc(ox + (p.x + 0.5) * sc, oy + (p.y + 0.5) * sc, sc * 0.8, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
   function ghostGrid(S, rect, opts = {}) {
-    // só 2 jogadores (online sem bots): tela dividida em duas metades
-    const present = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
-    if (present.length === 2) {
-      const vert = rect.w >= rect.h;
-      present.forEach((i, k) => {
-        const r = vert ? { x: rect.x + k * rect.w / 2, y: rect.y, w: rect.w / 2, h: rect.h } : { x: rect.x, y: rect.y + k * rect.h / 2, w: rect.w, h: rect.h / 2 };
-        if (i === S.pac) radarView(S, r, opts); else ghostView(S, r, i);
-      });
-      return;
+    if (S.fruit && fruitSeen == null) fruitSeen = S.time; else if (!S.fruit) fruitSeen = null;
+    const { x, y, w, h } = rect;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.fillStyle = bgPattern(); ctx.save(); ctx.translate(x, y); ctx.fillRect(0, 0, w, h); ctx.restore();
+    const ghosts = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none' && i !== S.pac);
+    const n = ghosts.length;
+    let circles, panel, radar, badge;
+    if (w >= h * 1.05) {
+      if (n >= 3) {
+        const r = Math.min(h * 0.27, w * 0.2);
+        circles = [{ x: x + w * 0.215, y: y + h * 0.3, r, tab: 'l' }, { x: x + w * 0.785, y: y + h * 0.3, r, tab: 'r' }, { x: x + w * 0.5, y: y + h * 0.7, r, tab: 'c' }];
+      } else if (n === 2) {
+        const r = Math.min(h * 0.32, w * 0.21);
+        circles = [{ x: x + w * 0.26, y: y + h * 0.4, r, tab: 'l' }, { x: x + w * 0.74, y: y + h * 0.4, r, tab: 'r' }];
+      } else {
+        const r = Math.min(h * 0.4, w * 0.22);
+        circles = [{ x: x + w * 0.5, y: y + h * 0.52, r, tab: 'l' }];
+      }
+      panel = { x: x + w * 0.015, y: y + h * 0.58, w: w * 0.265, h: h * 0.39 };
+      radar = { x: x + w * 0.755, y: y + h * 0.6, w: w * 0.225, h: h * 0.37 };
+      badge = { x: x + w * 0.5, y: y + h * 0.012, s: Math.min(h * 0.075, w * 0.045) };
+    } else {
+      const r = Math.min(w * 0.27, h * 0.13);
+      const pos = n >= 3 ? [[0.3, 0.17, 'l'], [0.7, 0.36, 'r'], [0.3, 0.55, 'l']] : n === 2 ? [[0.32, 0.22, 'l'], [0.68, 0.48, 'r']] : [[0.5, 0.36, 'l']];
+      const rr = n === 1 ? Math.min(w * 0.42, h * 0.2) : r;
+      circles = pos.map(([a, b, t]) => ({ x: x + w * a, y: y + h * b, r: rr, tab: t }));
+      panel = { x: x + w * 0.02, y: y + h * 0.72, w: w * 0.55, h: h * 0.26 };
+      radar = { x: x + w * 0.6, y: y + h * 0.72, w: w * 0.38, h: h * 0.26 };
+      badge = { x: x + w * 0.77, y: y + h * 0.01, s: Math.min(w * 0.06, h * 0.035) };
     }
-    const hw = rect.w / 2, hh = rect.h / 2;
-    for (let i = 0; i < 4; i++) {
-      const r = { x: rect.x + (i % 2) * hw, y: rect.y + Math.floor(i / 2) * hh, w: hw, h: hh };
-      if (i === S.pac) radarView(S, r, opts);
-      else if (S.players[i].kind === 'none') emptyView(r);
-      else ghostView(S, r, i);
+    goalBadge(S, badge.x, badge.y, badge.s);
+    ghosts.forEach((i, k) => { if (circles[k]) circleView(S, circles[k], i, circles[k].tab); });
+    scorePanel(S, panel, opts);
+    radarBox(S, radar, opts);
+    if (S.power > 0 && S.phase === 'play') {
+      const fs = Math.max(9, badge.s * 0.4);
+      textC(`${tr('powerOn')} ${Math.ceil(S.power)}s`, radar.x + radar.w / 2, radar.y - fs * 1.2, fs, '#8ea0ff');
     }
+    ctx.restore();
   }
 
   function addFx(f) { fx.push(Object.assign({ t: 1.3, color: '#fff' }, f)); }
@@ -1249,8 +1704,17 @@ const Render = (() => {
     const L = layout.type;
     if (L === 'full') {
       const bottom = layout.bottom || 0;
-      hud(S, { x: 0, y: 0, w: W, h: hudH }, layout);
-      fullView(S, { x: 0, y: hudH, w: W, h: H - hudH - bottom }, layout.retro);
+      if (W >= H * 1.15) {
+        // deitado: mapa à esquerda e painel com a meta e os jogadores à direita
+        const pw = Math.min(W * 0.3, Math.max(H * 0.42, W - H * 1.1));
+        eaterPanel(S, { x: W - pw, y: 0, w: pw, h: H }, layout, true);
+        fullView(S, { x: 0, y: 0, w: W - pw, h: H - bottom }, layout.retro);
+      } else {
+        // em pé (celular): faixa com a meta e os cartões em cima, mapa embaixo
+        const ph = Math.min(H * 0.2, W * 0.4);
+        eaterPanel(S, { x: 0, y: 0, w: W, h: ph }, layout, false);
+        fullView(S, { x: 0, y: ph, w: W, h: H - ph - bottom }, layout.retro);
+      }
     } else if (L === 'ghosts') {
       ghostGrid(S, full, layout);
     } else if (L === 'split') {
@@ -1276,6 +1740,10 @@ const Render = (() => {
     } else if (swapAnim && !swapAnim.end) swapAnim.end = now;
     overlay(S, layout);
     if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.45)) swapScene(S, layout, swapAnim);
+    if (S.phase === 'gameover' && S.mode === 'versus' && S.info.winner != null) {
+      if (vicStart == null) vicStart = now;
+      if (now - vicStart > 1.0) victory(S, now - vicStart - 1.0);
+    } else vicStart = null;
   }
 
   return { stageIcon, setGfx, get gfx() { return gfxStyle; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };

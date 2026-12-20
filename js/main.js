@@ -700,7 +700,8 @@
           break;
         case 'tally': Sfx.click(); break;
         case 'life': Sfx.life(); break;
-        case 'gameover': Sfx.stopSiren(); Sfx.win(); setTimeout(showResults, 1400); break;
+        case 'gameover': Sfx.stopSiren(); Sfx.win(); setTimeout(showResults, S.mode === 'versus' && ev.p != null ? 5200 : 1400); break;
+        case 'fruitspawn': Sfx.life(); break;
       }
     }
   }
@@ -741,6 +742,9 @@
     resultsShown = true;
     Sfx.stopSiren();
     const list = $('#resList');
+    // versus com vencedor: a tela de vitória é desenhada no canvas; aqui ficam só os botões
+    const vic = S.mode === 'versus' && S.info.winner != null;
+    $('#scr-results').classList.toggle('vic', vic);
     if (S.mode === 'classic') {
       $('#resTitle').textContent = tr('gameOver');
       list.innerHTML = `<div class="row">${colorDot(0)}${tr('points')}<span class="sc">${S.players[0].score}</span></div><div class="row">${tr('level')}<span class="sc">${S.level}</span></div>`;
