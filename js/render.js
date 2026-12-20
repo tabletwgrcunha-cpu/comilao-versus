@@ -350,7 +350,7 @@ const Render = (() => {
       drawAt((px, py) => drawEater(ctx, px, py, pac.dir || pac.face || 4, PLAYER_COLORS[S.pac], moving ? S.time : 0.05, death), pac);
     }
     // efeitos
-    ctx.font = `${opt.pixel ? 30 : 16}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `16px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const f of fx) {
       const a = Math.min(1, f.t / 0.4);
       ctx.globalAlpha = a;
@@ -500,35 +500,84 @@ const Render = (() => {
     ctx.restore();
   }
 
-  // ---------- tela do Comilão: mapa inteiro pixelado, estilo portátil antigo
-  const PIX = 8; // pixels por casa na resolução baixa
-  let lowCv = null, lowCtx = null;
-  function fullView(S, rect) {
+  // ---------- tela do Comilão: mapa inteiro
+  // normal: os desenhos lisos de sempre; retro (celular do modo TV): sprites 8-bit
+  function fullView(S, rect, retro) {
+    if (retro) return fullView8(S, rect);
     const m = S.maze;
-    const ow = m.w * PIX, oh = m.h * PIX;
+    const scale = Math.min(rect.w / (m.w * TS), rect.h / (m.h * TS));
+    drawWorld(S, rect, { x: (m.w - 1) / 2, y: (m.h - 1) / 2 }, scale, { showPac: true, wrap: false });
+  }
+
+  const T8 = 8;
+  let lowCv = null, lowCtx = null;
+  function fullView8(S, rect) {
+    const m = S.maze;
+    const ow = m.w * T8, oh = m.h * T8;
     if (!lowCv) { lowCv = document.createElement('canvas'); lowCtx = lowCv.getContext('2d'); }
     if (lowCv.width !== ow || lowCv.height !== oh) { lowCv.width = ow; lowCv.height = oh; }
-    const main = ctx;
-    ctx = lowCtx;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = true;
-    drawWorld(S, { x: 0, y: 0, w: ow, h: oh }, { x: (m.w - 1) / 2, y: (m.h - 1) / 2 }, PIX / TS, { showPac: true, wrap: false, pixel: true });
-    ctx = main;
-    // amplia sem suavizar (pixels nítidos), em escala inteira quando cabe
-    let k = Math.min(rect.w / ow, rect.h / oh);
-    const kd = k * dpr;
-    if (kd >= 2) k = Math.floor(kd) / dpr;
-    const dw = ow * k, dh = oh * k, dx = rect.x + (rect.w - dw) / 2, dy = rect.y + (rect.h - dh) / 2;
-    ctx.save();
-    ctx.fillStyle = '#05040c'; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(lowCv, Math.round(dx), Math.round(dy), dw, dh);
-    // grade de LCD bem suave
-    if (k * dpr >= 3) {
-      ctx.fillStyle = 'rgba(0,0,0,0.16)';
-      for (let x = 0; x <= ow; x++) ctx.fillRect(Math.round(dx) + x * k, dy, 1 / dpr, dh);
-      for (let y = 0; y <= oh; y++) ctx.fillRect(dx, Math.round(dy) + y * k, dw, 1 / dpr);
+    const g = lowCtx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#000'; g.fillRect(0, 0, ow, oh);
+    const flashMaze = S.phase === 'cleared' && Math.floor(S.time * 5) % 2 === 0;
+    g.drawImage(Pix.mazeImg(m, flashMaze ? '#ffffff' : m.wall), 0, 0);
+    // bolinhas
+    const dotCol = '#ffcfb0';
+    g.fillStyle = dotCol;
+    const blink = Math.floor(S.time * 4) % 2 === 0;
+    const pel = Pix.pellet(dotCol);
+    for (let i = 0; i < S.dots.length; i++) {
+      const d = S.dots[i];
+      if (!d) continue;
+      const x = (i % m.w) * T8, y = ((i / m.w) | 0) * T8;
+      if (d === 1) g.fillRect(x + 3, y + 3, 2, 2);
+      else if (blink || S.phase !== 'play') g.drawImage(pel, x, y);
     }
+    const put = (spr, ex, ey, oy = 0) => {
+      const cx = Math.round((ex + 0.5) * T8), cy = Math.round((ey + 0.5) * T8);
+      const x = cx - (spr.width >> 1), y = cy - (spr.height >> 1) + oy;
+      g.drawImage(spr, x, y);
+      if (x < 0) g.drawImage(spr, x + ow, y);
+      if (x + spr.width > ow) g.drawImage(spr, x - ow, y);
+    };
+    if (S.fruit) put(Pix.fruit(S.fruit.type), S.fruit.x, S.fruit.y);
+    const anim = Math.floor(S.time * 8);
+    const flash = S.power > 0 && S.power < 2 && Math.floor(S.time * 6) % 2 === 0;
+    S.ents.forEach((e, i) => {
+      if (e.role !== 'ghost') return;
+      const eyes = e.gs === GS_EYES || e.gs === GS_ENTER;
+      const mode = eyes ? 'e' : e.fright ? (flash ? 'w' : 'f') : 'n';
+      put(Pix.ghost(PLAYER_COLORS[i], e.dir, anim, mode), e.x, e.y, -1);
+    });
+    const pac = S.ents[S.pac];
+    if (pac) {
+      const color = PLAYER_COLORS[S.pac];
+      if (S.phase === 'caught') {
+        const death = Math.min(1, Math.max(0, ((S.info.caughtDur || 1.8) - S.phaseTimer) / 1.8));
+        if (death < 0.85) put(Pix.eater(color, 1, 0, death / 0.85), pac.x, pac.y, -1);
+        else if (death < 1) put(Pix.burst(color, Math.min(2, Math.floor((death - 0.85) / 0.05))), pac.x, pac.y);
+      } else {
+        const moving = S.phase === 'play' && pac.dir !== 0;
+        const fr = moving ? Math.floor(S.time * 14) % 4 : 1;
+        put(Pix.eater(color, pac.dir || pac.face || 4, fr, null), pac.x, pac.y, -1);
+      }
+    }
+    for (const f of fx) {
+      if (f.t < 0.15 && Math.floor(f.t * 30) % 2) continue;
+      const y = (f.y + 0.5) * T8 - 4 - Math.floor((1.3 - f.t) * 6);
+      Pix.text(g, f.text, (f.x + 0.5) * T8, y, f.color);
+    }
+    // amplia sem suavizar, em escala inteira quando cabe bem
+    const kd = Math.min(rect.w / ow, rect.h / oh) * dpr;
+    const ki = Math.floor(kd);
+    const k = (ki >= 1 && ki / kd >= 0.8 ? ki : kd) / dpr;
+    const dw = ow * k, dh = oh * k;
+    const dx = Math.round((rect.x + (rect.w - dw) / 2) * dpr) / dpr, dy = Math.round((rect.y + (rect.h - dh) / 2) * dpr) / dpr;
+    ctx.save();
+    ctx.fillStyle = '#000'; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(lowCv, dx, dy, dw, dh);
     ctx.restore();
   }
 
@@ -880,7 +929,7 @@ const Render = (() => {
     if (L === 'full') {
       const bottom = layout.bottom || 0;
       hud(S, { x: 0, y: 0, w: W, h: hudH }, layout);
-      fullView(S, { x: 0, y: hudH, w: W, h: H - hudH - bottom });
+      fullView(S, { x: 0, y: hudH, w: W, h: H - hudH - bottom }, layout.retro);
     } else if (L === 'ghosts') {
       ghostGrid(S, full, layout);
     } else if (L === 'split') {

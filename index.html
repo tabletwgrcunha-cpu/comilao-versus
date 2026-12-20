@@ -18,23 +18,30 @@ canvas#game { position: absolute; inset: 0; display: block; }
 .opt input { width: 22px; height: 22px; accent-color: #ff9f1c; flex: none; }
 .opt span { font-size: 10px; line-height: 1.7; }
 .opt.off { opacity: .45; }
-#phoneTurn { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; padding: 20px; overflow-x: hidden; overflow-y: auto; }
-#phoneTurn.on { display: flex; animation: ptIn .5s cubic-bezier(.2,1.4,.4,1); }
-@keyframes ptIn { from { transform: scale(.6) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
-#phoneTurn .rays { position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg, #ffffff14 0 10deg, transparent 10deg 20deg); animation: spin 12s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-#phoneTurn > *:not(.rays) { position: relative; }
-#phoneTurn h3 { font-size: clamp(16px, 6vw, 30px); margin: 6px 0; text-shadow: 0 4px 0 #0008; line-height: 1.4; }
-#phoneTurn p { font-size: 11px; color: #fff; text-shadow: 0 2px 0 #0008; }
-#ptGo { font-family: inherit; font-size: clamp(18px, 6vw, 28px); padding: 22px 40px; margin-top: 18px; border-radius: 18px; border: 4px solid #fff; color: #fff; background: #0006; cursor: pointer; animation: pulse 1s ease-in-out infinite; box-shadow: 0 6px 0 #0007; }
-#ptGo:active { transform: translateY(4px); box-shadow: 0 2px 0 #0007; }
-#ptGo[disabled] { animation: none; opacity: .6; }
-@keyframes pulse { 50% { transform: scale(1.08); } }
-#phoneIdle { position: absolute; inset: 0; z-index: 19; display: none; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; padding: 20px; background: #05030fd9; overflow-y: auto; }
-#phoneIdle.on { display: flex; animation: ptIn .5s cubic-bezier(.2,1.4,.4,1); }
-#phoneIdle h3 { font-size: clamp(14px, 5vw, 24px); line-height: 1.5; margin: 8px 0; }
-#phoneIdle p { font-size: 11px; line-height: 1.9; }
+#phoneTurn { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; padding: 20px; overflow-x: hidden; overflow-y: auto; background: #000; }
+#phoneTurn.on, #phoneIdle.on { display: flex; animation: pxIn .45s steps(5, end); }
+@keyframes pxIn { 0% { clip-path: inset(50% 50%); } 100% { clip-path: inset(0 0); } }
+.pxbg { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+#phoneTurn > *:not(.pxbg), #phoneIdle > *:not(.pxbg) { position: relative; }
+#phoneTurn h3 { font-size: clamp(16px, 6vw, 28px); margin: 6px 0; text-shadow: 4px 4px 0 #000; line-height: 1.4; }
+#phoneTurn p { font-size: 11px; color: #fff; text-shadow: 2px 2px 0 #000; line-height: 1.8; }
+.pxcv { image-rendering: pixelated; image-rendering: crisp-edges; width: min(78vw, 384px); height: auto; }
+.pxbtn { font-family: inherit; color: #fff; cursor: pointer; border: 0; border-radius: 0; background: #e8202a; text-shadow: 3px 3px 0 #000;
+  box-shadow: 0 -4px 0 0 #000, 0 4px 0 0 #000, -4px 0 0 0 #000, 4px 0 0 0 #000, inset -4px -4px 0 0 #0006, inset 4px 4px 0 0 #fff6, 0 12px 0 0 #0008; }
+#ptGo { font-size: clamp(18px, 6vw, 26px); padding: 20px 30px; margin-top: 22px; animation: pxPulse .8s steps(1, end) infinite; }
+#ptGo:active { transform: translateY(6px); box-shadow: 0 -4px 0 0 #000, 0 4px 0 0 #000, -4px 0 0 0 #000, 4px 0 0 0 #000, inset 4px 4px 0 0 #0006, 0 4px 0 0 #0008; }
+#ptGo[disabled] { animation: none; filter: grayscale(.7); }
+@keyframes pxPulse { 50% { transform: translateY(-4px); } }
+#phoneIdle { position: absolute; inset: 0; z-index: 19; display: none; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; padding: 20px; background: #000; overflow-y: auto; }
+#phoneIdle h3 { font-size: clamp(14px, 5vw, 22px); line-height: 1.6; margin: 10px 0; text-shadow: 3px 3px 0 #000; }
+#phoneIdle p { font-size: 11px; line-height: 1.9; text-shadow: 2px 2px 0 #000; }
 #phoneIdle .small { font-size: 9px; color: #aab; }
+/* celular do modo TV: tudo com cara de portátil 8-bit */
+body.retro .btn, body.retro #hudBtns button { border-radius: 0; border: 0; background: #2a2a6e; box-shadow: 0 -3px 0 0 #000, 0 3px 0 0 #000, -3px 0 0 0 #000, 3px 0 0 0 #000, inset -3px -3px 0 0 #0007, inset 3px 3px 0 0 #fff5; transition: none; text-shadow: 2px 2px 0 #000; }
+body.retro .btn:active, body.retro #hudBtns button:active { transform: translateY(3px); }
+body.retro #dpad div { border-radius: 0; border: 0; background: #ffffff22; box-shadow: inset -4px -4px 0 #0006, inset 4px 4px 0 #fff3, 0 0 0 3px #000; }
+body.retro #dpad div.on { background: #ffffff66; }
+body.retro #toast { border-radius: 0; border: 0; box-shadow: 0 0 0 3px #000, inset 0 0 0 3px #fff; }
 .rotbtn { display: none; }
 .touch .rotbtn { display: inline-block; }
 .screen { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; overflow-y: auto; padding: 18px; touch-action: pan-y;
@@ -236,7 +243,8 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 
 <!-- CELULAR: bot é o Comilão, celular fica livre (modo TV) -->
 <div id="phoneIdle">
-  <canvas id="piCanvas" width="220" height="150"></canvas>
+  <canvas class="pxbg" id="piBg"></canvas>
+  <canvas id="piCanvas" class="pxcv" width="96" height="56"></canvas>
   <h3 id="piName">O BOT VAI SER O COMILÃO</h3>
   <p>Não precisa do celular agora.<br>Pode deixar ele de lado e assistir!</p>
   <p class="small">Quando um jogador virar o Comilão, o celular vibra e avisa.</p>
@@ -244,12 +252,12 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 
 <!-- CELULAR: tela de vez do Comilão (modo TV) -->
 <div id="phoneTurn">
-  <div class="rays"></div>
+  <canvas class="pxbg" id="ptBg"></canvas>
   <p id="ptFrom"></p>
-  <canvas id="ptCanvas" width="220" height="160"></canvas>
+  <canvas id="ptCanvas" class="pxcv" width="96" height="56"></canvas>
   <h3 id="ptName">JOGADOR 1</h3>
   <p>VOCÊ VIROU O COMILÃO!<br>Segure o celular em pé e coma tudo.</p>
-  <button id="ptGo">▶ COMEÇAR</button>
+  <button id="ptGo" class="pxbtn">▶ COMEÇAR</button>
   <button class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
 </div>
 </div>
@@ -261,6 +269,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 <script src="js/input.js"></script>
 <script src="js/viewport.js"></script>
 <script src="js/game.js"></script>
+<script src="js/pixel.js"></script>
 <script src="js/render.js"></script>
 <script src="js/net.js"></script>
 <script src="js/main.js"></script>

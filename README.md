@@ -12,7 +12,7 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
   - Um humano é o Comilão e há outros humanos: tela dividida — mapa inteiro à esquerda, visões dos fantasmas à direita.
 - **Um jogador**: *Clássico* (sempre Comilão, com vidas, níveis e mapa inteiro) ou *Moderno* (versus contra 3 bots).
 - **Online**: crie uma sala e passe o código de 4 letras. O Comilão vê o mapa inteiro; fantasma vê só as telinhas dos fantasmas.
-- **Modo Celular**: os fantasmas jogam na TV/computador (visão 3D) e o Comilão joga no celular (mapa inteiro pixelado, em pé).
+- **Modo Celular**: os fantasmas jogam na TV/computador (visão 3D) e o Comilão joga no celular (mapa inteiro com sprites 8-bit, em pé, com cara de portátil).
   Leia o QR Code da TV com a câmera do celular e ele entra sozinho (ou digite o código em "Entrar com código").
   Sempre que alguém vira Comilão, aparece uma animação de troca e a partida só continua quando essa pessoa aperta COMEÇAR no celular.
   Se o celular desconectar, dá para reconectar com o mesmo código ou apertar ENTER na TV para continuar sem ele.
@@ -24,7 +24,7 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 - Músicas chiptune originais, sintetizadas no próprio jogo (sem arquivos de áudio): uma de menu, quatro de fase
   (mudam a cada fase/labirinto) e uma tensa enquanto a superbolinha está ativa. O celular do modo TV não toca música.
   A tecla **M** (ou o menu de pausa) liga/desliga o som.
-- Tela do Comilão: mapa inteiro pixelado, estilo portátil. Telas dos fantasmas: câmera 3D inclinada, com o Comilão
+- Tela do Comilão: mapa inteiro com os desenhos lisos; no celular do modo TV, tudo vira sprite 8-bit (mapa, personagens, telas e botões). Telas dos fantasmas: câmera 3D inclinada, com o Comilão
   e os fantasmas desenhados com volume (frente, lado e costas conforme a direção).
 
 ## Publicar no itch.io

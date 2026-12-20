@@ -442,7 +442,7 @@
     const touchBottom = (Input.isTouch && Render.H > Render.W * 1.15) ? 230 : 0;
     if (mode === 'client') {
       if (myRole === 'phone') {
-        return { type: 'full', me: S.players[S.pac].kind === 'human' ? S.pac : null, bottom: touchBottom };
+        return { type: 'full', me: S.players[S.pac].kind === 'human' ? S.pac : null, bottom: touchBottom, retro: true };
       }
       return S.pac === mySlot ? { type: 'full', me: mySlot, bottom: touchBottom } : { type: 'ghosts', me: mySlot };
     }
@@ -537,7 +537,40 @@
     return 'stage' + ((S.round || 0) % 4);
   }
 
-    // tela "sua vez" no celular do modo TV
+  // fundo em pixels: raios girando na cor do jogador, com pontilhado de portátil
+  function pxBackground(cv, color, t, rays) {
+    const r = cv.getBoundingClientRect();
+    const w = Math.max(16, Math.round(r.width / 6)), h = Math.max(16, Math.round(r.height / 6));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv._img = null; }
+    const g = cv.getContext('2d');
+    if (!cv._img) cv._img = g.createImageData(w, h);
+    const img = cv._img, d = img.data;
+    const n = parseInt(color.slice(1), 16), base = [n >> 16, (n >> 8) & 255, n & 255];
+    const cx = w / 2, cy = h * 0.4, maxd = Math.hypot(w, h) * 0.6;
+    const rot = Math.floor(t * 8) / 8 * 0.35;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+      let band = Math.min(3, Math.floor(Math.hypot(dx, dy) / maxd * 4)); // 0 perto .. 3 longe
+      let f = [0.62, 0.42, 0.26, 0.14][band];
+      if (rays) {
+        const a = (Math.atan2(dy, dx) + rot + Math.PI * 4) % (Math.PI / 6);
+        if (a < Math.PI / 12) f *= 1.45;
+      }
+      if (band > 0 && ((x + y) & 1) && band % 2 === 1) f *= 0.75; // pontilhado
+      const i = (y * w + x) * 4;
+      d[i] = base[0] * f; d[i + 1] = base[1] * f; d[i + 2] = base[2] * f; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  function pxScene(c) {
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, c.width, c.height);
+    return g;
+  }
+  const blit = (g, spr, x, y) => g.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height / 2));
+
+  // tela "sua vez" no celular do modo TV
   let ptShownFor = null;
   let piShownFor = null;
   function updatePhoneIdle(now) {
@@ -547,23 +580,24 @@
     const p = S.pac;
     if (piShownFor !== p) {
       piShownFor = p;
-      $('#piName').innerHTML = `🤖 O BOT <span style="color:${PLAYER_COLORS[p]}">J${p + 1}</span> VAI SER O COMILÃO`;
+      $('#piName').innerHTML = `O BOT <span style="color:${PLAYER_COLORS[p]}">J${p + 1}</span> VAI SER O COMILÃO`;
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
     }
-    const c = $('#piCanvas'), g = c.getContext('2d'), t = now / 1000;
-    g.clearRect(0, 0, c.width, c.height);
-    // celular "descansando" com zzz e o comilão-bot andando
-    g.save(); g.translate(c.width / 2, c.height / 2 + 10);
-    g.rotate(-0.25 + Math.sin(t * 1.5) * 0.04);
-    g.fillStyle = '#1a1a26'; g.strokeStyle = '#777'; g.lineWidth = 3;
-    g.beginPath(); g.roundRect ? g.roundRect(-30, -50, 60, 100, 10) : g.rect(-30, -50, 60, 100); g.fill(); g.stroke();
-    g.fillStyle = '#0a0620'; g.fillRect(-24, -40, 48, 78);
-    g.restore();
-    g.fillStyle = '#ccd'; g.font = '14px "Press Start 2P", monospace';
-    for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3) % 1; g.globalAlpha = 1 - k; g.fillText('z', c.width / 2 + 34 + k * 30, c.height / 2 - 20 - k * 40 - i * 4); }
-    g.globalAlpha = 1;
-    g.save(); const x = ((t * 50) % (c.width + 60)) - 30; g.translate(x, c.height - 18); g.scale(1.1, 1.1);
-    Render.drawEater(g, 0, 0, 4, PLAYER_COLORS[p], t, null); g.restore();
+    const t = now / 1000;
+    pxBackground($('#piBg'), '#3a3a8a', t, false);
+    const c = $('#piCanvas'), g = pxScene(c);
+    // celular dormindo com "z" subindo
+    blit(g, Pix.phone(Math.floor(t * 2) % 2 ? '#0c1a10' : '#10241a'), 22, 22);
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 0.5 + i / 3) % 1;
+      if (k < 0.85) Pix.text(g, 'z', 36 + k * 18, 14 - k * 14, '#ffffff');
+    }
+    // comilão-bot andando e comendo bolinhas no chão
+    const W = c.width, span = W + 24, x = (t * 30) % span - 12, y = 46;
+    g.fillStyle = '#ffcfb0';
+    for (let dx = 4; dx < W; dx += 8) if (dx > x + 2 || dx < x - span + W) g.fillRect(dx, y - 1, 2, 2);
+    blit(g, Pix.eater(PLAYER_COLORS[p], 4, Math.floor(t * 12) % 4, null), x, y);
+    blit(g, Pix.ghost(PLAYER_COLORS[(p + 1) % 4], 4, Math.floor(t * 6), 'n'), x - 26, y);
   }
 
   function updatePhoneTurn(now) {
@@ -571,22 +605,49 @@
     const el = $('#phoneTurn');
     const want = mode === 'client' && myRole === 'phone' && S && S.phase === 'swap' && S.info.swapTo != null;
     if (!want) { if (ptShownFor != null) { el.classList.remove('on'); ptShownFor = null; } return; }
-    const to = S.info.swapTo;
+    const to = S.info.swapTo, from = S.info.swapFrom;
     if (ptShownFor !== to) {
       ptShownFor = to;
-      el.style.background = `radial-gradient(circle at 50% 40%, ${PLAYER_COLORS[to]}, #000 120%)`;
+      el._t0 = now;
       $('#ptName').textContent = `JOGADOR ${to + 1} (${PLAYER_NAMES[to].toUpperCase()})`;
-      const f = S.info.swapFrom;
-      $('#ptFrom').textContent = f != null ? `J${f + 1} passou o celular para você!` : 'Primeiro Comilão da partida!';
+      $('#ptFrom').textContent = from != null ? `J${from + 1} passou o celular para você!` : 'Primeiro Comilão da partida!';
       $('#ptGo').disabled = false; $('#ptGo').textContent = '▶ COMEÇAR';
+      $('#ptGo').style.background = PLAYER_COLORS[to];
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
       Input.resetTouch();
     }
-    const c = $('#ptCanvas'), g = c.getContext('2d'), t = now / 1000;
-    g.clearRect(0, 0, c.width, c.height);
-    g.save(); g.translate(c.width / 2, c.height / 2 + Math.sin(t * 3) * 6); g.scale(3.2, 3.2);
-    Render.drawEater(g, 0, 0, Math.floor(t / 1.2) % 2 ? 4 : 3, PLAYER_COLORS[to], t, null);
-    g.restore();
+    const t = now / 1000, tt = (now - (el._t0 || now)) / 1000;
+    pxBackground($('#ptBg'), PLAYER_COLORS[to], t, true);
+    const c = $('#ptCanvas'), g = pxScene(c);
+    const col = PLAYER_COLORS[to], W = c.width, gy = 34;
+    // animação de entregar o celular: o fantasma (quem pegou) joga o celular para o novo Comilão
+    const cyc = tt % 3.2;
+    const ex = from != null ? 70 : W / 2;
+    const hop = cyc > 1.3 ? Math.abs(Math.sin((cyc - 1.3) * 7)) * 5 : 0;
+    if (from != null) {
+      const gx = 22;
+      blit(g, Pix.ghost(PLAYER_COLORS[from], 4, Math.floor(t * 6), 'n'), gx, gy);
+      let px, py;
+      if (cyc < 0.4) { px = gx + 10; py = gy - 2; }
+      else if (cyc < 1.3) { const k = (cyc - 0.4) / 0.9; px = gx + 10 + (ex - gx - 16) * k; py = gy - 2 - Math.sin(k * Math.PI) * 26; }
+      else { px = ex - 6; py = gy - 14 - hop; }
+      blit(g, Pix.phone(Math.floor(t * 4) % 2 ? '#3dff8a' : '#1fbf60'), px, py);
+    } else {
+      blit(g, Pix.phone(Math.floor(t * 4) % 2 ? '#3dff8a' : '#1fbf60'), ex, gy - 20 - hop);
+    }
+    const look = from != null && cyc < 1.3 ? 3 : (Math.floor(t / 1.2) % 2 ? 4 : 3);
+    blit(g, Pix.eater(col, look, Math.floor(t * 10) % 4, null), ex, gy + 6 - hop);
+    // estrelinhas quando pega o celular
+    if (cyc > 1.3 && cyc < 2.4) {
+      const k = Math.floor((cyc - 1.3) * 10);
+      g.fillStyle = '#fff';
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3, r = 8 + k * 2;
+        g.fillRect(Math.round(ex - 6 + Math.cos(a) * r), Math.round(gy - 14 + Math.sin(a) * r), 2, 2);
+      }
+    }
+    g.fillStyle = '#ffcfb0';
+    for (let dx = 4; dx < W; dx += 8) g.fillRect(dx, 52, 2, 2);
   }
   $('#ptGo').onclick = () => {
     Sfx.unlock(); Sfx.click();
@@ -621,6 +682,7 @@
       }
     } else acc = 0;
     updatePhoneTurn(now);
+    if (document.body.classList.contains('retro') !== (myRole === 'phone')) document.body.classList.toggle('retro', myRole === 'phone');
     if (mode === 'client' && S) {
       S.time += dt; interpolate(dt); sendInput(now);
       if (lastSnapRecv && now - lastSnapRecv > 6000 && !resultsShown) { cleanupAll(); show('scr-title'); toast('Conexão perdida com o anfitrião.', 4000); }
