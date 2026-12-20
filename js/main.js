@@ -490,12 +490,13 @@
     if (scanning) return;
     scanning = true;
     $('#pubList').innerHTML = `<div class="status">${tr('scanningList')}</div>`;
-    Net.scan((rooms) => {
+    Net.scan((rooms, hidden) => {
       scanning = false;
       if (!$('#scr-online').classList.contains('on')) return;
       rooms.sort((a, b) => (a.started - b.started) || (b.n - a.n));
-      if (!rooms.length) { $('#pubList').innerHTML = `<div class="status">${tr('noRooms')}</div>`; return; }
-      $('#pubList').innerHTML = '';
+      const hid = hidden ? `<div class="status err">${tr('roomsHidden', hidden)}</div>` : '';
+      if (!rooms.length) { $('#pubList').innerHTML = hid || `<div class="status">${tr('noRooms')}</div>`; return; }
+      $('#pubList').innerHTML = hid;
       rooms.forEach(r => {
         const row = document.createElement('div'); row.className = 'row';
         row.innerHTML = `<span style="text-align:left;line-height:1.9">${esc(r.name ? tr('roomOf', r.name) : r.code)}<br><span style="color:#aab">${r.code} · ${r.n}/4</span></span>`;

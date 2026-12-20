@@ -57,7 +57,26 @@ const Net = (() => {
   function makePeer(id) {
     if (useBC) return new BCPeer(id);
     if (typeof Peer === 'undefined') throw new Error(tr('netLib'));
-    return id ? new Peer(id, { debug: 1 }) : new Peer({ debug: 1 });
+    return id ? new Peer(id, peerOpts()) : new Peer(peerOpts());
+  }
+  // servidores STUN/TURN: STUN descobre o endereço público; TURN retransmite quando as redes
+  // (4G com NAT da operadora, roteadores restritos) não deixam os jogadores se ligarem direto.
+  // Inclui TURN por TCP/443, que passa pela maioria dos bloqueios.
+  function peerOpts() {
+    return { debug: 1, config: { iceServers: [
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+      { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+      { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+    ], sdpSemantics: 'unified-plan' } };
+  }
+  // avisa quando a ligação WebRTC falha de vez (sala existe, mas a rede bloqueou)
+  function watchIce(conn, onFail) {
+    let n = 0;
+    const iv = setInterval(() => {
+      const pc = conn.peerConnection;
+      if (pc) { clearInterval(iv); pc.addEventListener('iceconnectionstatechange', () => { if (pc.iceConnectionState === 'failed') onFail(); }); }
+      else if (++n > 100) clearInterval(iv);
+    }, 100);
   }
 
   // ---------- anfitrião
@@ -95,15 +114,20 @@ const Net = (() => {
     let peer, conn, closed = false;
     code = (code || '').trim().toUpperCase();
     try { peer = makePeer(null); } catch (e) { setTimeout(() => cb.onError && cb.onError(e.message), 0); return { send() {}, close() {} }; }
-    const timeout = setTimeout(() => { if (!conn || !conn.open) cb.onError && cb.onError(tr('netNotFoundCode', code)); }, 15000);
+    let signaled = false, failed = false;
+    const fail = (msg) => { if (failed || (conn && conn.open)) return; failed = true; clearTimeout(timeout); cb.onError && cb.onError(msg); };
+    // sem resposta do servidor = sala não existe; com resposta mas sem ligar = rede bloqueou
+    const timeout = setTimeout(() => fail(signaled ? tr('netNoLink') : tr('netNotFoundCode', code)), 20000);
     peer.on('open', () => {
       conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+      setTimeout(() => { if (!failed) signaled = true; }, 4000);
+      watchIce(conn, () => fail(tr('netNoLink')));
       conn.on('open', () => { clearTimeout(timeout); cb.onOpen && cb.onOpen(); });
       conn.on('data', (d) => cb.onData && cb.onData(d));
       conn.on('close', () => { if (!closed) cb.onClose && cb.onClose(); });
       conn.on('error', (e) => cb.onError && cb.onError(describe(e)));
     });
-    peer.on('error', (err) => { clearTimeout(timeout); cb.onError && cb.onError(describe(err)); });
+    peer.on('error', (err) => fail(describe(err)));
     return {
       send(msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) {} },
       close() { closed = true; try { conn && conn.close(); } catch (e) {} try { peer.destroy(); } catch (e) {} },
@@ -133,17 +157,20 @@ const Net = (() => {
   function scan(done) {
     let peer, finished = false, pending = PUB_N;
     const rooms = [];
-    const finish = () => { if (finished) return; finished = true; try { peer.destroy(); } catch (e) {} done(rooms); };
+    const missing = new Set();
+    const finish = () => { if (finished) return; finished = true; try { peer.destroy(); } catch (e) {} done(rooms, missing.size); };
     try { peer = makePeer(null); } catch (e) { setTimeout(() => done([]), 0); return; }
-    const timer = setTimeout(finish, 6000);
+    const timer = setTimeout(finish, 9000);
     const one = () => { if (--pending <= 0) { clearTimeout(timer); setTimeout(finish, 50); } };
     peer.on('open', () => {
       for (let k = 0; k < PUB_N; k++) {
         const conn = peer.connect(PREFIX + 'pub-' + k, { reliable: true, serialization: 'json' });
         let got = false;
-        conn.on('data', (d) => { if (got || !d || d.t !== 'info') return; got = true; rooms.push(d); one(); try { conn.close(); } catch (e) {} });
+        const id = PREFIX + 'pub-' + k;
+        missing.add(id);   // fica como "existe mas não respondeu" até chegar a info ou o servidor dizer que não existe
+        conn.on('data', (d) => { if (got || !d || d.t !== 'info') return; got = true; missing.delete(id); rooms.push(d); one(); try { conn.close(); } catch (e) {} });
         conn.on('error', () => { if (!got) { got = true; one(); } });
-        conn._pubDone = () => { if (!got) { got = true; one(); } };
+        conn._pubDone = () => { missing.delete(id); if (!got) { got = true; one(); } };
         (peer._pubConns = peer._pubConns || {})[PREFIX + 'pub-' + k] = conn;
       }
     });

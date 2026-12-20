@@ -214,6 +214,8 @@ const I18N = (() => {
     netLib: ['The network library did not load.', 'Biblioteca de rede não carregou.'],
     netNotFoundCode: [(c) => `Could not find room ${c}.`, (c) => `Não foi possível encontrar a sala ${c}.`],
     netErr: ['Network error.', 'Erro de rede.'],
+    netNoLink: ['The room exists, but your network blocked the connection. Try another Wi-Fi or mobile data, or both players on the same Wi-Fi.', 'A sala existe, mas a rede bloqueou a conexão. Tente outro Wi-Fi ou os dados móveis, ou os dois jogadores no mesmo Wi-Fi.'],
+    roomsHidden: [(n) => `${n} room(s) found, but your network could not reach them. Try another network, or join with the code.`, (n) => `${n} sala(s) encontrada(s), mas a rede não conseguiu alcançá-las. Tente outra rede ou entre pelo código.`],
     netNoRoom: ['Room not found. Check the code.', 'Sala não encontrada. Confira o código.'],
     netServer: ['No connection to the room server. Check your internet.', 'Sem conexão com o servidor de salas. Verifique a internet.'],
     netBrowser: ['Your browser does not support online play (WebRTC).', 'Seu navegador não suporta jogo online (WebRTC).'],
