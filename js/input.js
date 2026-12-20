@@ -81,7 +81,7 @@ const Input = (() => {
     el.addEventListener('touchmove', (e) => {
       if (!active) return;
       const t = e.changedTouches[0];
-      const dx = t.clientX - sx, dy = t.clientY - sy;
+      const [dx, dy] = (typeof Viewport !== 'undefined') ? Viewport.toLogical(t.clientX - sx, t.clientY - sy) : [t.clientX - sx, t.clientY - sy];
       if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
         touchDir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 3 : 4) : (dy < 0 ? 1 : 2);
         sx = t.clientX; sy = t.clientY;

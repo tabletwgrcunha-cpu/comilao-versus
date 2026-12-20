@@ -31,8 +31,11 @@ class Game {
     this.level = 1; this.lives = 3; this.nextLife = 10000;
     this.modeTimer = 0; this.modeIdx = 0; this.scatter = true;
     this.loadMaze(this.mazeOrder[0]);
+    // opção: bots nunca viram Comilão (precisa de pelo menos 2 humanos)
+    this.noBotPac = this.mode === 'versus' && !!cfg.noBotPac && this.humans().length >= 2;
     if (this.mode === 'versus') {
-      this.pac = cfg.pacStart != null ? cfg.pacStart : Math.floor(Math.random() * 4);
+      const pool = this.noBotPac ? this.humans() : [0, 1, 2, 3];
+      this.pac = cfg.pacStart != null ? cfg.pacStart : pool[Math.floor(Math.random() * pool.length)];
       this.players[this.pac].score += PAC_BONUS;
       this.emit({ k: 'pacstart', p: this.pac });
     } else {
@@ -41,6 +44,24 @@ class Game {
     this.resetPositions();
     this.setPhase('ready', 2.4);
     this.emit({ k: 'start' });
+    // modo TV: se o primeiro Comilão é humano, espera ele pegar o celular e apertar COMEÇAR
+    if (this.phoneMode && this.players[this.pac].kind === 'human') this.waitPhone(null, this.pac);
+  }
+
+  humans() { return this.players.filter(p => p.kind === 'human').map(p => p.i); }
+
+  waitPhone(from, to) {
+    this.info.swapFrom = from; this.info.swapTo = to;
+    this.setPhase('swap', 0);
+    this.emit({ k: 'swap', p: to, from });
+  }
+
+  // chamado quando a pessoa do celular aperta COMEÇAR
+  go() {
+    if (this.phase !== 'swap') return;
+    this.info.swapTo = null;
+    this.setPhase('ready', 2.0);
+    this.emit({ k: 'go', p: this.pac });
   }
 
   emit(ev) { this.events.push(ev); }
@@ -99,7 +120,10 @@ class Game {
   update(dt) {
     this.time += dt;
     switch (this.phase) {
-      case 'ready': case 'swap':
+      case 'swap':
+        this.idleGhosts(dt);
+        break;
+      case 'ready':
         this.phaseTimer -= dt;
         this.idleGhosts(dt);
         if (this.phaseTimer <= 0) this.setPhase('play');
@@ -335,15 +359,23 @@ class Game {
       } else {
         this.info.catcher = g.i;
         this.info.prevPac = this.pac;
+        let newPac = g.i, drawn = false;
+        // bot pegou e a opção está ligada: sorteia um jogador humano que era fantasma
+        if (this.noBotPac && this.players[g.i].kind === 'bot') {
+          const pool = this.humans().filter(i => i !== this.pac);
+          if (pool.length) { newPac = pool[Math.floor(Math.random() * pool.length)]; drawn = true; }
+        }
+        this.info.newPac = newPac; this.info.drawn = drawn;
         if (this.mode === 'versus') {
           const give = Math.min(PAC_BONUS, this.players[this.pac].score);
           this.players[this.pac].score -= give;
-          this.players[g.i].score += PAC_BONUS;
-          this.emit({ k: 'caught', p: this.pac, by: g.i, x: pac.x, y: pac.y, pts: PAC_BONUS });
+          this.players[newPac].score += PAC_BONUS;
+          this.emit({ k: 'caught', p: this.pac, by: g.i, to: newPac, drawn, x: pac.x, y: pac.y, pts: PAC_BONUS });
         } else {
-          this.emit({ k: 'caught', p: this.pac, by: g.i, x: pac.x, y: pac.y });
+          this.emit({ k: 'caught', p: this.pac, by: g.i, to: g.i, x: pac.x, y: pac.y });
         }
-        this.setPhase('caught', 1.8);
+        this.info.caughtDur = drawn ? 3.4 : 1.8;
+        this.setPhase('caught', this.info.caughtDur);
         return;
       }
     }
@@ -352,13 +384,12 @@ class Game {
   afterCatch() {
     if (this.mode === 'versus') {
       if (this.checkWin()) return;
-      const prev = this.pac, next = this.info.catcher;
+      const prev = this.pac, next = this.info.newPac != null ? this.info.newPac : this.info.catcher;
       this.pac = next;
       this.resetPositions();
-      const needSwap = this.phoneMode && this.players[next].kind === 'human';
-      this.info.swapTo = needSwap ? next : null;
-      if (needSwap) { this.setPhase('swap', 3.6); this.emit({ k: 'swap', p: next, from: prev }); }
-      else { this.setPhase('ready', 2.0); this.emit({ k: 'newpac', p: next, from: prev }); }
+      this.info.drawn = false;
+      if (this.phoneMode && this.players[next].kind === 'human') this.waitPhone(this.players[prev].kind === 'human' ? prev : null, next);
+      else { this.info.swapTo = null; this.setPhase('ready', 2.0); this.emit({ k: 'newpac', p: next, from: prev }); }
     } else {
       this.lives--;
       if (this.lives <= 0) { this.setPhase('gameover'); this.info.winner = null; this.emit({ k: 'gameover' }); return; }

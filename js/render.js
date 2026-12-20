@@ -7,11 +7,11 @@ const Render = (() => {
 
   function init(canvas) {
     cv = canvas; ctx = cv.getContext('2d');
-    resize(); window.addEventListener('resize', resize);
+    resize(); window.addEventListener('resize', resize); Viewport.onChange(resize);
   }
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth; H = window.innerHeight;
+    W = Viewport.w; H = Viewport.h;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
   }
@@ -220,12 +220,12 @@ const Render = (() => {
     });
     const pac = S.ents[S.pac];
     if (pac && (opt.showPac === true || (opt.showPac && opt.showPac(pac)))) {
-      const death = S.phase === 'caught' ? (1.8 - S.phaseTimer) / 1.8 : null;
+      const death = S.phase === 'caught' ? Math.min(1, Math.max(0, ((S.info.caughtDur || 1.8) - S.phaseTimer) / 1.8)) : null;
       const moving = S.phase === 'play' && pac.dir !== 0;
       drawAt((px, py) => drawEater(ctx, px, py, pac.dir || pac.face || 4, PLAYER_COLORS[S.pac], moving ? S.time : 0.05, death), pac);
     }
     // efeitos
-    ctx.font = 'bold 16px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `${opt.pixel ? 30 : 16}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const f of fx) {
       const a = Math.min(1, f.t / 0.4);
       ctx.globalAlpha = a;
@@ -239,34 +239,174 @@ const Render = (() => {
     ctx.restore();
   }
 
-  function fullView(S, rect) {
+  function world3D(S, rect, eye, visPac) {
     const m = S.maze;
-    const scale = Math.min(rect.w / (m.w * TS), rect.h / (m.h * TS));
-    drawWorld(S, rect, { x: (m.w - 1) / 2, y: (m.h - 1) / 2 }, scale, { showPac: true, wrap: false });
+    const A = 0.92, sinA = Math.sin(A), cosA = Math.cos(A);
+    const DIST = 8.5, WALLH = 0.8;
+    const F = DIST * Math.min(rect.w, rect.h * 1.7) / 10.5;
+    const cx = rect.x + rect.w / 2, cy = rect.y + rect.h * 0.62;
+    const camX = eye.x, camY = Math.max(3, Math.min(m.h - 3, eye.y));
+    const proj = (dx, dy, z) => {
+      const depth = DIST - dy * sinA - z * cosA;
+      if (depth < 0.6) return null;
+      const k = F / depth;
+      return { x: cx + dx * k, y: cy + (dy * cosA - z * sinA) * k, k };
+    };
+    const quad = (pts, color) => {
+      if (pts.some(q => !q)) return;
+      ctx.fillStyle = color; ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath(); ctx.fill();
+    };
+    const light = (wx, wy) => {
+      const dx = wrapDx(wx - eye.x, m.w), dy = wy - eye.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d < VISION * 0.7) return 1;
+      return Math.max(0.13, 1 - (d - VISION * 0.7) / (VISION * 0.45));
+    };
+    const isW = (x, y) => m.tile(x, y) === T_WALL;
+    const flashMaze = S.phase === 'cleared' && Math.floor(S.time * 5) % 2 === 0;
+    const cTop = flashMaze ? '#ffffff' : m.wall, cFront = shade(m.wall, -0.5), cSide = shade(m.wall, -0.32);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
+    // céu/fundo
+    const bg = ctx.createLinearGradient(0, rect.y, 0, rect.y + rect.h);
+    bg.addColorStop(0, '#000'); bg.addColorStop(1, '#0b0820');
+    ctx.fillStyle = bg; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    const x0 = Math.floor(camX) - 17, x1 = Math.ceil(camX) + 17;
+    const y0 = Math.max(0, Math.floor(camY) - 18), y1 = Math.min(m.h - 1, Math.ceil(camY) + 6);
+    const ox = camX, oy = camY;
+    // chão
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (isW(tx, ty)) continue;
+      const dx = tx - ox, dy = ty - oy;
+      ctx.globalAlpha = light(tx, ty);
+      quad([proj(dx - 0.5, dy - 0.5, 0), proj(dx + 0.5, dy - 0.5, 0), proj(dx + 0.5, dy + 0.5, 0), proj(dx - 0.5, dy + 0.5, 0)],
+        ((tx + ty) & 1) ? '#120e2c' : '#0e0b24');
+    }
+    // personagens por linha
+    const flash = S.power > 0 && S.power < 2 && Math.floor(S.time * 6) % 2 === 0;
+    const sprites = [];
+    S.ents.forEach((e, i) => {
+      if (e.role === 'pac') { if (!visPac(e)) return; }
+      sprites.push({ e, i, row: Math.round(e.y), y: e.y });
+    });
+    if (S.fruit) sprites.push({ fruit: S.fruit, row: S.fruit.y, y: S.fruit.y });
+    sprites.sort((a, b) => a.y - b.y);
+    const drawSprite = (sp) => {
+      const o = sp.e || sp.fruit;
+      const dx = wrapDx(o.x - ox, m.w), dy = o.y - oy;
+      const base = proj(dx, dy, 0), mid = proj(dx, dy, 0.45);
+      if (!base || !mid) return;
+      ctx.globalAlpha = sp.e && sp.i === eye.i ? 1 : light(o.x, o.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath(); ctx.ellipse(base.x, base.y, base.k * 0.38, base.k * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(mid.x, mid.y); const sc = mid.k / TS; ctx.scale(sc, sc);
+      if (sp.fruit) drawFruit(ctx, 0, 0, sp.fruit.type, S.time);
+      else if (sp.e.role === 'pac') {
+        const death = S.phase === 'caught' ? Math.min(1, Math.max(0, ((S.info.caughtDur || 1.8) - S.phaseTimer) / 1.8)) : null;
+        drawEater(ctx, 0, 0, sp.e.dir || sp.e.face || 4, PLAYER_COLORS[S.pac], S.phase === 'play' ? S.time : 0.05, death);
+      } else drawGhost(ctx, 0, 0, sp.e.dir, PLAYER_COLORS[sp.i], S.time, { fright: sp.e.fright, flash, eyes: sp.e.gs === GS_EYES || sp.e.gs === GS_ENTER });
+      ctx.restore();
+    };
+    let si = 0;
+    for (let ty = y0; ty <= y1; ty++) {
+      // bolinhas da linha
+      for (let tx = x0; tx <= x1; tx++) {
+        const d = S.dots[m.idx(tx, ty)];
+        if (!d) continue;
+        const dx = tx - ox, dy = ty - oy;
+        ctx.globalAlpha = light(tx, ty);
+        if (d === 1) {
+          const q = proj(dx, dy, 0.12); if (!q) continue;
+          ctx.fillStyle = m.dotColor; const r = q.k * 0.09; ctx.fillRect(q.x - r, q.y - r, r * 2, r * 2);
+        } else {
+          const q = proj(dx, dy, 0.3 + Math.sin(S.time * 4 + tx) * 0.08); if (!q) continue;
+          const g = ctx.createRadialGradient(q.x - q.k * 0.08, q.y - q.k * 0.08, 1, q.x, q.y, q.k * 0.24);
+          g.addColorStop(0, '#fff'); g.addColorStop(1, m.dotColor);
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, q.k * 0.22, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // personagens que estão atrás desta linha de paredes
+      while (si < sprites.length && sprites[si].y < ty + 0.5) drawSprite(sprites[si++]);
+      // paredes da linha, de fora para dentro
+      const xs = [];
+      for (let tx = x0; tx <= x1; tx++) if (isW(tx, ty)) xs.push(tx);
+      xs.sort((a, b) => Math.abs(b - ox) - Math.abs(a - ox));
+      for (const tx of xs) {
+        const dx = tx - ox, dy = ty - oy;
+        ctx.globalAlpha = light(tx, ty);
+        if (dx + 0.5 < 0 && !isW(tx + 1, ty)) quad([proj(dx + 0.5, dy - 0.5, 0), proj(dx + 0.5, dy + 0.5, 0), proj(dx + 0.5, dy + 0.5, WALLH), proj(dx + 0.5, dy - 0.5, WALLH)], cSide);
+        if (dx - 0.5 > 0 && !isW(tx - 1, ty)) quad([proj(dx - 0.5, dy - 0.5, 0), proj(dx - 0.5, dy + 0.5, 0), proj(dx - 0.5, dy + 0.5, WALLH), proj(dx - 0.5, dy - 0.5, WALLH)], cSide);
+        if (!isW(tx, ty + 1)) quad([proj(dx - 0.5, dy + 0.5, 0), proj(dx + 0.5, dy + 0.5, 0), proj(dx + 0.5, dy + 0.5, WALLH), proj(dx - 0.5, dy + 0.5, WALLH)], cFront);
+        quad([proj(dx - 0.52, dy - 0.52, WALLH), proj(dx + 0.52, dy - 0.52, WALLH), proj(dx + 0.52, dy + 0.52, WALLH), proj(dx - 0.52, dy + 0.52, WALLH)], cTop);
+        if (m.door && m.door.y === ty + 1 && m.door.x === tx) {} // porta desenhada abaixo
+      }
+      // porta da casa
+      if (m.door.y === ty) {
+        const dx = wrapDx(m.door.x - ox, m.w), dy = ty - oy;
+        ctx.globalAlpha = light(m.door.x, ty);
+        quad([proj(dx - 0.5, dy, 0), proj(dx + 0.5, dy, 0), proj(dx + 0.5, dy, 0.25), proj(dx - 0.5, dy, 0.25)], '#ffb3e6');
+      }
+    }
+    while (si < sprites.length) drawSprite(sprites[si++]);
+    ctx.globalAlpha = 1;
+    // pontuações flutuantes
+    for (const f of fx) {
+      const q = proj(wrapDx(f.x - ox, m.w), f.y - oy, 1.2 + (1.3 - f.t) * 0.8);
+      if (!q) continue;
+      ctx.globalAlpha = Math.min(1, f.t / 0.4);
+      textC(f.text, q.x, q.y, Math.max(9, q.k * 0.4), f.color);
+    }
+    ctx.globalAlpha = 1;
+    // vinheta
+    const vg = ctx.createRadialGradient(cx, cy, Math.min(rect.w, rect.h) * 0.3, cx, cy, Math.max(rect.w, rect.h) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+    ctx.fillStyle = vg; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.restore();
   }
 
+  // ---------- tela do Comilão: mapa inteiro pixelado, estilo portátil antigo
+  const PIX = 8; // pixels por casa na resolução baixa
+  let lowCv = null, lowCtx = null;
+  function fullView(S, rect) {
+    const m = S.maze;
+    const ow = m.w * PIX, oh = m.h * PIX;
+    if (!lowCv) { lowCv = document.createElement('canvas'); lowCtx = lowCv.getContext('2d'); }
+    if (lowCv.width !== ow || lowCv.height !== oh) { lowCv.width = ow; lowCv.height = oh; }
+    const main = ctx;
+    ctx = lowCtx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    drawWorld(S, { x: 0, y: 0, w: ow, h: oh }, { x: (m.w - 1) / 2, y: (m.h - 1) / 2 }, PIX / TS, { showPac: true, wrap: false, pixel: true });
+    ctx = main;
+    // amplia sem suavizar (pixels nítidos), em escala inteira quando cabe
+    let k = Math.min(rect.w / ow, rect.h / oh);
+    const kd = k * dpr;
+    if (kd >= 2) k = Math.floor(kd) / dpr;
+    const dw = ow * k, dh = oh * k, dx = rect.x + (rect.w - dw) / 2, dy = rect.y + (rect.h - dh) / 2;
+    ctx.save();
+    ctx.fillStyle = '#05040c'; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(lowCv, Math.round(dx), Math.round(dy), dw, dh);
+    // grade de LCD bem suave
+    if (k * dpr >= 3) {
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      for (let x = 0; x <= ow; x++) ctx.fillRect(Math.round(dx) + x * k, dy, 1 / dpr, dh);
+      for (let y = 0; y <= oh; y++) ctx.fillRect(dx, Math.round(dy) + y * k, dw, 1 / dpr);
+    }
+    ctx.restore();
+  }
+
+  // ---------- tela dos fantasmas: câmera 3D inclinada atrás do fantasma
   function ghostView(S, rect, p) {
     const m = S.maze, e = S.ents[p];
-    const tiles = 12.5;
-    const scale = Math.min(rect.w, rect.h * 1.25) / (tiles * TS);
-    const cam = { x: e.x, y: Math.max(4, Math.min(m.h - 5, e.y)) };
     const vis = (pac) => {
       if (S.phase === 'caught' || S.phase === 'gameover') return true;
       if (e.gs !== GS_ACTIVE && e.gs !== GS_LEAVING) return false;
       const dx = wrapDx(pac.x - e.x, m.w), dy = pac.y - e.y;
       return dx * dx + dy * dy <= VISION * VISION;
     };
-    drawWorld(S, rect, cam, scale, { showPac: vis, wrap: true });
-    // neblina
-    ctx.save();
-    ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
-    const sx = rect.x + rect.w / 2 + (e.x - cam.x) * TS * scale;
-    const sy = rect.y + rect.h / 2 + (e.y - cam.y) * TS * scale;
-    const R = VISION * TS * scale;
-    const grd = ctx.createRadialGradient(sx, sy, R * 0.72, sx, sy, R * 1.05);
-    grd.addColorStop(0, 'rgba(2,2,10,0)'); grd.addColorStop(1, 'rgba(2,2,10,0.86)');
-    ctx.fillStyle = grd; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-    ctx.restore();
+    world3D(S, rect, e, vis);
     // moldura e rótulo
     const col = PLAYER_COLORS[p];
     const pl = S.players[p];
@@ -406,13 +546,25 @@ const Render = (() => {
       msgs.push({ t: 'PRONTO!', c: '#ffe066', s: 1.3 });
       if (S.mode === 'versus') msgs.push({ t: `COMILÃO: JOGADOR ${S.pac + 1}`, c: pcol, s: 0.8 });
     } else if (S.phase === 'swap') {
-      const p = S.info.swapTo;
-      msgs.push({ t: '📱 PASSE O CELULAR!', c: '#fff', s: 1.2 });
-      msgs.push({ t: `JOGADOR ${p + 1} (${PLAYER_NAMES[p].toUpperCase()}) VIROU O COMILÃO`, c: PLAYER_COLORS[p], s: 0.8 });
-      msgs.push({ t: `${Math.ceil(S.phaseTimer)}`, c: '#ffe066', s: 1.4 });
+      // no celular a tela de troca é feita em HTML; na TV, pela cena animada
     } else if (S.phase === 'caught') {
       const c = S.info.catcher;
-      if (S.mode === 'versus' && c != null) {
+      if (S.mode === 'versus' && c != null && S.info.drawn) {
+        const dur = S.info.caughtDur || 3.4, el = dur - S.phaseTimer;
+        const pool = S.players.map((p, i) => i).filter(i => S.players[i].kind === 'human' && i !== S.pac);
+        msgs.push({ t: `J${c + 1} (BOT) PEGOU O COMILÃO!`, c: PLAYER_COLORS[c], s: 0.9 });
+        msgs.push({ t: '🎲 SORTEIO DO NOVO COMILÃO', c: '#ffe066', s: 0.7 });
+        if (el < 2.2 && pool.length > 1) {
+          const k = Math.floor(14 * el - 2.6 * el * el) % pool.length;
+          const i = pool[(k + pool.length) % pool.length];
+          msgs.push({ t: `J${i + 1}`, c: PLAYER_COLORS[i], s: 1.6 });
+        } else {
+          const n = S.info.newPac;
+          const blink = Math.floor(el * 6) % 2 === 0;
+          msgs.push({ t: `J${n + 1} VIRA O COMILÃO!`, c: blink ? PLAYER_COLORS[n] : '#fff', s: 1.1 });
+          msgs.push({ t: `+${PAC_BONUS} PARA J${n + 1}`, c: '#fff', s: 0.8 });
+        }
+      } else if (S.mode === 'versus' && c != null) {
         msgs.push({ t: `J${c + 1} PEGOU O COMILÃO!`, c: PLAYER_COLORS[c], s: 1.1 });
         msgs.push({ t: `+${PAC_BONUS}`, c: '#fff', s: 0.9 });
       } else msgs.push({ t: 'PEGO!', c: '#ff5555', s: 1.2 });
@@ -437,6 +589,136 @@ const Render = (() => {
       ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeText(m.t, W / 2, y);
       ctx.fillStyle = m.c; ctx.fillText(m.t, W / 2, y);
       y += fs * 0.9;
+    }
+    ctx.restore();
+  }
+
+  // ---------- cena animada de troca entre TV e celular (modo TV)
+  let swapAnim = null;
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function textC(t, x, y, size, color, glow) {
+    ctx.font = `${size}px "Press Start 2P", monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = Math.max(3, size / 4); ctx.strokeStyle = '#000'; ctx.strokeText(t, x, y);
+    if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = size; }
+    ctx.fillStyle = color; ctx.fillText(t, x, y); ctx.shadowBlur = 0;
+  }
+  function swapScene(S, layout, a) {
+    const now = performance.now() / 1000, t = now - a.start;
+    const to = a.to, from = a.from, col = PLAYER_COLORS[to];
+    // abertura/fechamento em círculo
+    let rad = Math.hypot(W, H);
+    if (a.end) rad *= Math.max(0, 1 - (now - a.end) / 0.45);
+    else rad *= Math.min(1, t / 0.55) ** 2;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.max(1, rad), 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#06030f'; ctx.fillRect(0, 0, W, H);
+    // raios girando
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(t * 0.25);
+    for (let i = 0; i < 18; i++) {
+      ctx.rotate(Math.PI * 2 / 18);
+      ctx.fillStyle = i % 2 ? col + '18' : '#ffffff06';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.hypot(W, H), -90); ctx.lineTo(Math.hypot(W, H), 90); ctx.fill();
+    }
+    ctx.restore();
+    const glow = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.6);
+    glow.addColorStop(0, col + '40'); glow.addColorStop(1, '#0000');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+    const portrait = W < H;
+    const u = Math.min(W, H) / (portrait ? 7.5 : 9);
+    const tv = portrait ? { x: W / 2, y: H * 0.36 } : { x: W * 0.28, y: H * 0.53 };
+    const ph = portrait ? { x: W / 2, y: H * 0.68 } : { x: W * 0.72, y: H * 0.53 };
+    // TV
+    const tw = u * 3.8, th = u * 2.5;
+    ctx.fillStyle = '#2a2a3a'; ctx.fillRect(tv.x - u * 0.15, tv.y + th / 2, u * 0.3, u * 0.5);
+    ctx.fillRect(tv.x - u * 0.8, tv.y + th / 2 + u * 0.45, u * 1.6, u * 0.15);
+    roundRect(ctx, tv.x - tw / 2, tv.y - th / 2, tw, th, u * 0.2); ctx.fillStyle = '#1b1b28'; ctx.fill();
+    ctx.strokeStyle = '#5a5a7a'; ctx.lineWidth = 3; ctx.stroke();
+    roundRect(ctx, tv.x - tw / 2 + u * 0.15, tv.y - th / 2 + u * 0.15, tw - u * 0.3, th - u * 0.3, u * 0.1);
+    const sg = ctx.createLinearGradient(0, tv.y - th / 2, 0, tv.y + th / 2);
+    sg.addColorStop(0, '#16124a'); sg.addColorStop(1, '#070418'); ctx.fillStyle = sg; ctx.fill();
+    const ghosts = [0, 1, 2, 3].filter(i => i !== to);
+    const gs = (u * 0.42) / (TS * 0.46);
+    ghosts.forEach((gi, k) => {
+      ctx.save();
+      ctx.translate(tv.x + (k - 1) * u * 1.0, tv.y + Math.sin(now * 4 + k) * u * 0.08); ctx.scale(gs, gs);
+      drawGhost(ctx, 0, 0, k === 0 ? 4 : k === 2 ? 3 : 2, PLAYER_COLORS[gi], now, {});
+      ctx.restore();
+    });
+    textC('TV', tv.x, tv.y - th / 2 - u * 0.35, Math.max(10, u * 0.22), '#aab');
+    // celular
+    const pw = u * 1.55, phh = u * 2.9, pulse = 0.5 + 0.5 * Math.sin(now * 5);
+    ctx.save();
+    ctx.translate(ph.x, ph.y); ctx.rotate(Math.sin(now * 2.2) * 0.06);
+    ctx.shadowColor = col; ctx.shadowBlur = 20 + pulse * 25;
+    roundRect(ctx, -pw / 2, -phh / 2, pw, phh, u * 0.22); ctx.fillStyle = '#111'; ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.stroke();
+    roundRect(ctx, -pw / 2 + u * 0.1, -phh / 2 + u * 0.25, pw - u * 0.2, phh - u * 0.5, u * 0.08);
+    ctx.fillStyle = '#0a0620'; ctx.fill();
+    ctx.save(); const es = (u * 0.5) / (TS * 0.47); ctx.translate(0, -u * 0.35); ctx.scale(es, es);
+    drawEater(ctx, 0, 0, 4, col, now, null); ctx.restore();
+    roundRect(ctx, -pw * 0.36, u * 0.55, pw * 0.72, u * 0.42, u * 0.1);
+    ctx.fillStyle = pulse > 0.5 ? col : shade(col, -0.3); ctx.fill();
+    textC('COMEÇAR', 0, u * 0.76, Math.max(6, u * 0.11), '#fff');
+    ctx.restore();
+    textC('CELULAR', ph.x, ph.y - phh / 2 - u * 0.35, Math.max(10, u * 0.22), '#aab');
+    // brilhos ao redor do celular
+    for (let i = 0; i < 10; i++) {
+      const ang = i / 10 * Math.PI * 2 + now * 0.6, rr = u * (1.9 + 0.2 * Math.sin(now * 3 + i));
+      const sz = u * 0.07 * (0.5 + 0.5 * Math.sin(now * 6 + i * 2));
+      ctx.fillStyle = i % 2 ? '#fff' : col;
+      ctx.save(); ctx.translate(ph.x + Math.cos(ang) * rr * 0.75, ph.y + Math.sin(ang) * rr); ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-sz, -sz, sz * 2, sz * 2); ctx.restore();
+    }
+    // jogadores trocando de lugar em arco
+    const P = 2.4, p = (t % P) / P, e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    const arc = (A, B, up, k) => {
+      const cx = (A.x + B.x) / 2 + (portrait ? (up ? -u * 2.6 : u * 2.6) : 0);
+      const cy = (A.y + B.y) / 2 + (portrait ? 0 : (up ? -u * 2.6 : u * 2.6));
+      const x = (1 - k) * (1 - k) * A.x + 2 * (1 - k) * k * cx + k * k * B.x;
+      const y = (1 - k) * (1 - k) * A.y + 2 * (1 - k) * k * cy + k * k * B.y;
+      return { x, y };
+    };
+    const trail = (A, B, up, c) => {
+      for (let i = 0; i <= 24; i++) {
+        const q = arc(A, B, up, i / 24);
+        ctx.fillStyle = c + '55'; ctx.beginPath(); ctx.arc(q.x, q.y, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+    const tvEdge = portrait ? { x: tv.x, y: tv.y + th / 2 } : { x: tv.x + tw / 2, y: tv.y };
+    const phEdge = portrait ? { x: ph.x, y: ph.y - phh / 2 } : { x: ph.x - pw / 2, y: ph.y };
+    trail(tvEdge, phEdge, true, col);
+    const s1 = arc(tvEdge, phEdge, true, e);
+    ctx.save(); ctx.translate(s1.x, s1.y);
+    const sc = (u * 0.38) / (TS * 0.46);
+    ctx.scale(sc, sc);
+    if (e < 0.5) drawGhost(ctx, 0, 0, 4, col, now, {}); else drawEater(ctx, 0, 0, 4, col, now, null);
+    ctx.restore();
+    textC(`J${to + 1}`, s1.x, s1.y - u * 0.55, Math.max(9, u * 0.2), col);
+    if (from != null) {
+      const fc = PLAYER_COLORS[from];
+      trail(phEdge, tvEdge, false, fc);
+      const s2 = arc(phEdge, tvEdge, false, e);
+      ctx.save(); ctx.translate(s2.x, s2.y); ctx.scale(sc, sc);
+      if (e < 0.5) drawEater(ctx, 0, 0, 3, fc, now, null); else drawGhost(ctx, 0, 0, 3, fc, now, {});
+      ctx.restore();
+      textC(`J${from + 1}`, s2.x, s2.y + u * 0.6, Math.max(9, u * 0.2), fc);
+    }
+    // textos
+    const big = Math.max(14, Math.min(W / 18, u * 0.5));
+    textC(a.first ? 'PEGUE O CELULAR!' : 'TROCA DE CELULAR!', W / 2, H * 0.1, big * (1 + 0.04 * Math.sin(now * 4)), '#fff', col);
+    textC(`JOGADOR ${to + 1} (${PLAYER_NAMES[to].toUpperCase()}) VIRA O COMILÃO`, W / 2, H * 0.1 + big * 1.4, big * 0.5, col);
+    const bottomY = portrait ? H * 0.9 : H * 0.86;
+    if (layout.noPhone) {
+      textC('CELULAR DESCONECTADO!', W / 2, bottomY, big * 0.5, '#ff6b6b');
+      textC('CONECTE DE NOVO OU APERTE ENTER PARA JOGAR AQUI', W / 2, bottomY + big * 0.8, big * 0.36, '#ffb3b3');
+    } else {
+      textC(`J${to + 1}: PEGUE O CELULAR E APERTE COMEÇAR`, W / 2, bottomY, big * 0.46, pulse > 0.3 ? '#ffe066' : '#c9a800');
+      if (from != null) textC(`J${from + 1}: VOLTE PARA O SEU CONTROLE`, W / 2, bottomY + big * 0.8, big * 0.38, PLAYER_COLORS[from]);
     }
     ctx.restore();
   }
@@ -481,7 +763,14 @@ const Render = (() => {
         ghostGrid(S, { x: 0, y: th + 3, w: W, h: H - th - 3 }, layout);
       }
     }
+    // cena de troca do modo TV (não aparece no celular, que tem sua própria tela)
+    const now = performance.now() / 1000;
+    if (S.phase === 'swap' && S.info.swapTo != null && layout.type !== 'full') {
+      if (!swapAnim || swapAnim.end) swapAnim = { start: now, to: S.info.swapTo, from: S.info.swapFrom, first: S.info.swapFrom == null };
+      swapAnim.to = S.info.swapTo;
+    } else if (swapAnim && !swapAnim.end) swapAnim.end = now;
     overlay(S, layout);
+    if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.45)) swapScene(S, layout, swapAnim);
   }
 
   return { init, frame, addFx, drawEater, drawGhost, get W() { return W; }, get H() { return H; } };

@@ -12,13 +12,19 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
   - Um humano é o Comilão e há outros humanos: tela dividida — mapa inteiro à esquerda, visões dos fantasmas à direita.
 - **Um jogador**: *Clássico* (sempre Comilão, com vidas, níveis e mapa inteiro) ou *Moderno* (versus contra 3 bots).
 - **Online**: crie uma sala e passe o código de 4 letras. O Comilão vê o mapa inteiro; fantasma vê só as telinhas dos fantasmas.
-- **Modo Celular**: os fantasmas jogam na TV/computador e o Comilão joga no celular (abra o jogo no celular → "Entrar com código").
-  Quando outra pessoa vira Comilão, aparece "PASSE O CELULAR!".
+- **Modo Celular**: os fantasmas jogam na TV/computador (visão 3D) e o Comilão joga no celular (mapa inteiro pixelado, em pé).
+  Leia o QR Code da TV com a câmera do celular e ele entra sozinho (ou digite o código em "Entrar com código").
+  Sempre que alguém vira Comilão, aparece uma animação de troca e a partida só continua quando essa pessoa aperta COMEÇAR no celular.
+  Se o celular desconectar, dá para reconectar com o mesmo código ou apertar ENTER na TV para continuar sem ele.
+- **Opção "Bots não viram Comilão"** (local, online e modo celular, com 2+ jogadores): o primeiro Comilão é sorteado só entre
+  os jogadores; se um bot pegar o Comilão, um jogador fantasma é sorteado, vira o Comilão e recebe os 1600 pontos.
+- No celular, se a tela ficar deitada (por exemplo, dentro da página do itch.io), toque em **↻ GIRAR TELA**.
 
 ## Publicar no itch.io
 1. Envie o arquivo `comilao-versus-itch.zip` em *Upload new project* → *Kind of project: HTML*.
 2. Marque **"This file will be played in the browser"**.
-3. Tamanho sugerido do embed: **1280 × 720**, marque **Fullscreen button** e **Mobile friendly** (orientação: automática).
+3. Tamanho sugerido do embed: **1280 × 720**, marque **Fullscreen button** e **Mobile friendly** (orientação: Default/automática).
+   O QR Code abre o jogo direto no endereço do arquivo (html-classic.itch.zone/...), sem a página do itch.io em volta.
 4. Para o online e o modo celular funcionarem, os jogadores precisam de internet: a conexão é direta entre os
    navegadores (WebRTC, biblioteca PeerJS) usando o servidor público gratuito de sinalização do PeerJS.
 
@@ -26,4 +32,4 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 Rode `python3 -m http.server` nesta pasta e abra http://localhost:8000.
 Adicione `?bc=1` à URL para testar online/modo celular entre abas do mesmo navegador sem internet.
 
-Créditos: código, personagens, labirintos e sons originais. Fonte Press Start 2P (SIL OFL). PeerJS (MIT).
+Créditos: código, personagens, labirintos e sons originais. Fonte Press Start 2P (SIL OFL). PeerJS (MIT). qrcode-generator de Kazuhiko Arase (MIT).

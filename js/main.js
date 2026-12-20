@@ -5,6 +5,8 @@
   Render.init(canvas);
   Input.setupTouch(canvas);
   Input.setupDpad($('#dpad'));
+  if (Input.isTouch) document.body.classList.add('touch');
+  document.querySelectorAll('[data-rotate]').forEach(b => b.addEventListener('click', () => { Sfx.click(); Viewport.toggle(); }));
 
   // modo: menu | local | classic | host | client
   let mode = 'menu';
@@ -31,6 +33,24 @@
     const d = document;
     if (!d.fullscreenElement) (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || (() => {})).call(d.documentElement);
     else (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  }
+  // QR Code com o link que já entra na sala
+  function joinUrl(code) {
+    const u = location.href.split('#')[0].split('?')[0];
+    return u + '?sala=' + code + (Net.useBC ? '&bc=1' : '');
+  }
+  function drawQR(canvasSel, code) {
+    const c = $(canvasSel);
+    try {
+      const qr = qrcode(0, 'M'); qr.addData(joinUrl(code)); qr.make();
+      const n = qr.getModuleCount(), q = 2, cell = Math.floor(c.width / (n + q * 2));
+      const off = Math.floor((c.width - cell * (n + q * 2)) / 2);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = '#000';
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect(off + (x + q) * cell, off + (y + q) * cell, cell, cell);
+      c.classList.add('ready');
+    } catch (e) { c.classList.remove('ready'); }
   }
   const colorDot = (i) => `<span class="dot" style="background:${PLAYER_COLORS[i]}"></span>`;
 
@@ -94,7 +114,13 @@
     }
     return false;
   }
+  function setOpt(id, humans) {
+    const ok = humans >= 2;
+    $('#' + id).disabled = !ok;
+    $('#' + id + 'Row').classList.toggle('off', !ok);
+  }
   function checkLocal() {
+    setOpt('localNoBot', localSlots.filter(s => s.type === 'local').length);
     let w = '';
     if (deviceConflict(localSlots)) w = 'Dois jogadores estão usando as mesmas teclas/controle!';
     if (phoneMode && !phoneConn) w = w || 'Conecte o celular para começar.';
@@ -109,10 +135,10 @@
     renderLocalSlots();
     show('scr-local');
     if (phone) {
-      $('#phoneCode').textContent = '····';
+      $('#phoneCode').textContent = '····'; $('#phoneQR').classList.remove('ready');
       $('#phoneStatus').textContent = 'Criando sala...'; $('#phoneStatus').className = 'status';
       hostNet = Net.host({
-        onReady: (code) => { $('#phoneCode').textContent = code; $('#phoneStatus').textContent = 'Aguardando o celular...'; },
+        onReady: (code) => { $('#phoneCode').textContent = code; drawQR('#phoneQR', code); $('#phoneStatus').textContent = 'Aguardando o celular...'; },
         onData: (conn, m) => {
           if (m.t === 'hello') {
             if (phoneConn && phoneConn !== conn) { hostNet.send(conn, { t: 'full', why: 'Já tem um celular conectado.' }); return; }
@@ -123,6 +149,7 @@
             if (game) hostNet.send(conn, startMsg(-1, 'phone'));
             toast('📱 Celular conectado!');
           } else if (m.t === 'in' && conn === phoneConn) phoneDir = m.d | 0;
+          else if (m.t === 'go' && conn === phoneConn && game) game.go();
         },
         onLeave: (conn) => {
           if (conn === phoneConn) {
@@ -145,6 +172,7 @@
     slots = localSlots.map(s => Object.assign({}, s));
     startGame('local', {
       mode: 'versus', target: +$('#localTarget').value, phoneMode,
+      noBotPac: $('#localNoBot').checked && !$('#localNoBot').disabled,
       players: slots.map(s => ({ kind: s.type === 'bot' ? 'bot' : 'human' })),
       mazeOrder: mz >= 0 ? [mz] : shuffled([0, 1, 2]),
     });
@@ -168,12 +196,12 @@
     Sfx.unlock(); cleanupAll();
     phoneMode = false;
     slots = [{ type: 'local', device: 'any' }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
-    $('#lobbyCode').textContent = '····';
+    $('#lobbyCode').textContent = '····'; $('#lobbyQR').classList.remove('ready');
     $('#lobbyStatus').textContent = 'Criando sala...'; $('#lobbyStatus').className = 'status';
     renderLobby();
     show('scr-lobby');
     hostNet = Net.host({
-      onReady: (code) => { $('#lobbyCode').textContent = code; $('#lobbyStatus').textContent = 'Sala aberta! Esperando jogadores...'; broadcastLobby(); },
+      onReady: (code) => { $('#lobbyCode').textContent = code; drawQR('#lobbyQR', code); $('#lobbyStatus').textContent = 'Sala aberta! Esperando jogadores...'; broadcastLobby(); },
       onData: (conn, m) => {
         if (m.t === 'hello') {
           if (game) { hostNet.send(conn, { t: 'full', why: 'A partida já começou. Espere a próxima!' }); return; }
@@ -206,13 +234,17 @@
       return `<div class="row"><span class="tag" style="color:${PLAYER_COLORS[i]}">${colorDot(i)}J${i + 1}${i === me ? ' (VOCÊ)' : ''}</span><span style="font-size:10px">${what}</span></div>`;
     }).join('');
   }
-  function renderLobby() { $('#lobbySlots').innerHTML = slotRowsHtml(lobbyList(), 0); }
+  function renderLobby() {
+    $('#lobbySlots').innerHTML = slotRowsHtml(lobbyList(), 0);
+    setOpt('lobbyNoBot', slots.filter(s => s.type !== 'bot').length);
+  }
   function broadcastLobby() { if (hostNet) hostNet.broadcast({ t: 'lobby', slots: lobbyList() }); }
   $('#btnLeaveLobby').onclick = () => { cleanupAll(); show('scr-title'); };
   $('#btnStartOnline').onclick = () => {
     Sfx.unlock();
     startGame('host', {
       mode: 'versus', target: +$('#lobbyTarget').value,
+      noBotPac: $('#lobbyNoBot').checked && !$('#lobbyNoBot').disabled,
       players: slots.map(s => ({ kind: s.type === 'bot' ? 'bot' : 'human' })),
       mazeOrder: shuffled([0, 1, 2]),
     });
@@ -230,6 +262,7 @@
     const code = $('#joinCode').value.trim().toUpperCase();
     if (code.length !== 4) { $('#onlineStatus').textContent = 'O código tem 4 letras.'; $('#onlineStatus').className = 'status err'; return; }
     cleanupAll();
+    if (Input.isTouch) { try { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); } catch (e) {} }
     myRole = null; mySlot = -1;
     $('#waitTitle').textContent = 'CONECTANDO...';
     $('#waitStatus').textContent = `Procurando a sala ${code}...`; $('#waitStatus').className = 'status';
@@ -249,6 +282,7 @@
       case 'welcome':
         myRole = m.role; mySlot = m.slot != null ? m.slot : -1;
         if (myRole === 'phone') {
+          Viewport.portrait();
           $('#waitTitle').innerHTML = '📱 CELULAR CONECTADO!';
           $('#waitStatus').textContent = 'Quando você for o Comilão, este celular é o seu controle. Aguardando a TV começar...';
         } else {
@@ -297,7 +331,7 @@
     S.phase = o.ph; S.phaseTimer = o.pt; S.pac = o.pac; S.power = o.pw; S.powerMax = o.pm;
     S.level = o.lv; S.lives = o.li; S.round = o.rd; S.target = o.tg;
     S.fruit = o.fr ? { x: o.fr[0], y: o.fr[1], type: o.fr[2] } : null;
-    S.info = { catcher: o.inf.c, winner: o.inf.w, swapTo: o.inf.s };
+    S.info = { catcher: o.inf.c, winner: o.inf.w, swapTo: o.inf.s, swapFrom: o.inf.f, newPac: o.inf.n, drawn: !!o.inf.d, caughtDur: o.inf.cd };
     o.sc.forEach((v, i) => S.players[i].score = v);
     o.kd.forEach((v, i) => S.players[i].kind = v ? 'human' : 'bot');
     const w = S.maze.w;
@@ -367,7 +401,7 @@
       e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0]),
       sc: g.players.map(p => p.score), kd: g.players.map(p => p.kind === 'bot' ? 0 : 1),
       fr: g.fruit ? [g.fruit.x, g.fruit.y, g.fruit.type] : 0,
-      inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo },
+      inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo, f: g.info.swapFrom, n: g.info.newPac, d: g.info.drawn ? 1 : 0, cd: g.info.caughtDur },
       ev: pendingEv,
     };
     if (g.dotsRev !== lastRev) { o.d = Array.from(g.dots).join(''); lastRev = g.dotsRev; }
@@ -383,7 +417,7 @@
         case 'fruit': Sfx.fruit(); Render.addFx({ x: ev.x, y: ev.y, text: String(ev.pts), color: '#ffb3e6' }); break;
         case 'caught':
           Sfx.caught();
-          if (S.mode === 'versus') Render.addFx({ x: ev.x, y: ev.y, text: '+' + (ev.pts || PAC_BONUS), color: PLAYER_COLORS[ev.by] });
+          if (S.mode === 'versus') Render.addFx({ x: ev.x, y: ev.y, text: '+' + (ev.pts || PAC_BONUS), color: PLAYER_COLORS[ev.to != null ? ev.to : ev.by] });
           if (navigator.vibrate && (myRole === 'phone' || mySlot === ev.p)) navigator.vibrate(300);
           break;
         case 'swap':
@@ -395,6 +429,7 @@
           if (mode === 'client' && myRole === 'player' && ev.p === mySlot) toast('VOCÊ É O COMILÃO! COMA TUDO!');
           break;
         case 'start': Sfx.start(); break;
+        case 'go': Sfx.click(); Sfx.life(); break;
         case 'clear': Sfx.clear(); break;
         case 'life': Sfx.life(); break;
         case 'gameover': Sfx.stopSiren(); Sfx.win(); setTimeout(showResults, 1400); break;
@@ -415,7 +450,7 @@
     }
     if (mode === 'classic') return { type: 'full', bottom: touchBottom };
     if (mode === 'host') return S.pac === 0 ? { type: 'full', me: 0, bottom: touchBottom } : { type: 'ghosts', me: 0 };
-    if (phoneMode) return { type: 'ghosts' };
+    if (phoneMode) return { type: 'ghosts', noPhone: !phoneConn };
     const humans = slots.filter(s => s.type === 'local').length;
     const pacHuman = slots[S.pac].type === 'local';
     if (humans === 0) return { type: 'split' };
@@ -458,6 +493,7 @@
     if (mode === 'host') {
       cfgLast.players = slots.map(s => ({ kind: s.type === 'bot' ? 'bot' : 'human' }));
       cfgLast.mazeOrder = shuffled([0, 1, 2]);
+      cfgLast.noBotPac = $('#lobbyNoBot').checked && slots.filter(s => s.type !== 'bot').length >= 2;
     }
     startGame(mode, cfgLast);
   };
@@ -482,6 +518,7 @@
       if ($('#scr-pause').classList.contains('on')) closePause(); else openPause();
     } else if (e.code === 'KeyM') { Sfx.toggleMute(); toast(Sfx.muted ? 'Som desligado' : 'Som ligado', 1200); }
     else if (e.code === 'KeyF') fullscreen();
+    else if (e.code === 'Enter' && game && phoneMode && !phoneConn && game.phase === 'swap') game.go();
     Sfx.unlock();
   });
   let gpStartPrev = false;
@@ -491,6 +528,36 @@
     if (pressed && !gpStartPrev) { if ($('#scr-pause').classList.contains('on')) closePause(); else openPause(); }
     gpStartPrev = pressed;
   }
+
+  // tela "sua vez" no celular do modo TV
+  let ptShownFor = null;
+  function updatePhoneTurn(now) {
+    const el = $('#phoneTurn');
+    const want = mode === 'client' && myRole === 'phone' && S && S.phase === 'swap' && S.info.swapTo != null;
+    if (!want) { if (ptShownFor != null) { el.classList.remove('on'); ptShownFor = null; } return; }
+    const to = S.info.swapTo;
+    if (ptShownFor !== to) {
+      ptShownFor = to;
+      el.style.background = `radial-gradient(circle at 50% 40%, ${PLAYER_COLORS[to]}, #000 120%)`;
+      $('#ptName').textContent = `JOGADOR ${to + 1} (${PLAYER_NAMES[to].toUpperCase()})`;
+      const f = S.info.swapFrom;
+      $('#ptFrom').textContent = f != null ? `J${f + 1} passou o celular para você!` : 'Primeiro Comilão da partida!';
+      $('#ptGo').disabled = false; $('#ptGo').textContent = '▶ COMEÇAR';
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+      Input.resetTouch();
+    }
+    const c = $('#ptCanvas'), g = c.getContext('2d'), t = now / 1000;
+    g.clearRect(0, 0, c.width, c.height);
+    g.save(); g.translate(c.width / 2, c.height / 2 + Math.sin(t * 3) * 6); g.scale(3.2, 3.2);
+    Render.drawEater(g, 0, 0, Math.floor(t / 1.2) % 2 ? 4 : 3, PLAYER_COLORS[to], t, null);
+    g.restore();
+  }
+  $('#ptGo').onclick = () => {
+    Sfx.unlock(); Sfx.click();
+    if (clientNet) clientNet.send({ t: 'go' });
+    $('#ptGo').disabled = true; $('#ptGo').textContent = 'COMEÇANDO...';
+    if (navigator.vibrate) navigator.vibrate(60);
+  };
 
   function cleanupAll() {
     if (hostNet) { try { hostNet.broadcast({ t: 'end' }); } catch (e) {} const h = hostNet; hostNet = null; setTimeout(() => h.close(), 150); }
@@ -517,6 +584,7 @@
         if (now - lastSnap > 33) { hostNet.broadcast(snapshot()); lastSnap = now; pendingEv = []; }
       }
     } else acc = 0;
+    updatePhoneTurn(now);
     if (mode === 'client' && S) {
       S.time += dt; interpolate(dt); sendInput(now);
       if (lastSnapRecv && now - lastSnapRecv > 6000 && !resultsShown) { cleanupAll(); show('scr-title'); toast('Conexão perdida com o anfitrião.', 4000); }
@@ -528,6 +596,13 @@
   requestAnimationFrame(loop);
 
   window.addEventListener('beforeunload', () => { if (hostNet) try { hostNet.broadcast({ t: 'end' }); } catch (e) {} });
+
+  // aberto pelo QR Code: entra direto na sala
+  const salaParam = new URLSearchParams(location.search).get('sala');
+  if (salaParam && /^[A-Z0-9]{4}$/i.test(salaParam)) {
+    $('#joinCode').value = salaParam.toUpperCase();
+    setTimeout(() => $('#btnJoin').click(), 150);
+  }
 
   // depuração/testes automáticos
   window.__cv = { get game() { return game; }, get S() { return S; }, get mode() { return mode; }, startGame, get slots() { return slots; }, set slots(v) { slots = v; } };
