@@ -1152,7 +1152,7 @@ const Render = (() => {
     const clear = S.info.tk === 'clear';
     const winner = clear ? S.pac : (S.info.newPac != null ? S.info.newPac : S.info.catcher);
     const loser = clear ? null : S.pac;
-    const order = [winner].concat(ids.filter(i => i !== winner && i !== loser)).concat(loser != null ? [loser] : []).filter(i => i != null && ids.includes(i));
+    const order = ids; // sempre na ordem dos jogadores: J1, J2, J3, J4
     const a = Math.min(1, el / 0.35);
     ctx.save();
     ctx.globalAlpha = a; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -1169,9 +1169,9 @@ const Render = (() => {
       const pop = Math.min(1, Math.max(0, (el - 0.1 - idx * 0.12) / 0.35));
       const sc0 = pop < 1 ? 1 - Math.pow(1 - pop, 3) + Math.sin(pop * Math.PI) * 0.15 : 1;
       ctx.save(); ctx.globalAlpha = a * Math.min(1, pop * 2); ctx.translate(cx, cy); ctx.scale(sc0, sc0);
-      const fill = bot ? '#8a8a8a' : col;
+      const fill = col;
       const gr = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
-      gr.addColorStop(0, shade(fill, 0.25)); gr.addColorStop(1, shade(fill, -0.15));
+      gr.addColorStop(0, shade(fill, 0.6)); gr.addColorStop(1, shade(fill, 0.22));
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
       ctx.lineWidth = r * 0.07; ctx.strokeStyle = shade(fill, -0.45); ctx.stroke();
       // personagem: quem ganhou pula, quem perdeu fica tonto
@@ -1182,13 +1182,13 @@ const Render = (() => {
       if (isW) ctx.rotate(Math.sin(S.time * 7) * 0.12);
       if (isL) { ctx.rotate(Math.sin(S.time * 3) * 0.2); drawEater(ctx, 0, 0, 4, col, 0.08, null); }
       else if (clear && isW) drawEater(ctx, 0, 0, 4, col, S.time, null);
-      else drawGhost(ctx, 0, 0, isW ? 4 : 2, bot ? '#d8d8d8' : col, S.time, {});
+      else drawGhost(ctx, 0, 0, isW ? 4 : 2, col, S.time, {});
       ctx.restore();
       if (isL) for (let st = 0; st < 3; st++) { // estrelinhas de tontura
         const an = S.time * 4 + st * 2.1;
         textC('*', Math.cos(an) * r * 0.55, -r * 0.62 + Math.sin(an) * r * 0.12, r * 0.18, '#ffe066');
       }
-      const tag = bot ? 'BOT' : tr('P') + (i + 1);
+      const tag = tr('P') + (i + 1) + (bot ? ' BOT' : '');
       ctx.font = `${r * 0.2}px "Press Start 2P", monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
       ctx.lineWidth = r * 0.06; ctx.strokeStyle = '#000'; ctx.strokeText(tag, r * 0.98, r * 0.95); ctx.fillStyle = '#fff'; ctx.fillText(tag, r * 0.98, r * 0.95);
       ctx.restore();
@@ -1198,7 +1198,7 @@ const Render = (() => {
       ctx.save(); ctx.globalAlpha = a * Math.min(1, pop * 2);
       const bw = r * 1.9, bh = r * 0.42, by = cy + r * 1.12;
       ctx.fillStyle = '#000'; roundRect(ctx, cx - bw / 2, by, bw, bh, bh * 0.35); ctx.fill();
-      ctx.lineWidth = Math.max(3, r * 0.05); ctx.strokeStyle = bot ? '#9a9a9a' : col; ctx.stroke();
+      ctx.lineWidth = Math.max(3, r * 0.05); ctx.strokeStyle = col; ctx.stroke();
       ctx.font = `${bh * 0.5}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#fff'; ctx.fillText(String(shown(i)), cx, by + bh / 2 + 1);
       const gv = gain[i];
@@ -1304,9 +1304,9 @@ const Render = (() => {
       // ícone
       const is = rh * 0.78, ix = x0, iy = y + rh * 0.11;
       ctx.fillStyle = '#4a3fb5'; roundRect(ctx, ix, iy, is, is, is * 0.18); ctx.fill();
-      ctx.fillStyle = bot ? '#9a9a9a' : shade(col, -0.1); roundRect(ctx, ix + is * 0.08, iy + is * 0.08, is * 0.84, is * 0.84, is * 0.12); ctx.fill();
+      ctx.fillStyle = shade(col, -0.1); roundRect(ctx, ix + is * 0.08, iy + is * 0.08, is * 0.84, is * 0.84, is * 0.12); ctx.fill();
       ctx.save(); ctx.translate(ix + is / 2, iy + is / 2); const cs = is / 40; ctx.scale(cs, cs);
-      if (i === win && win === S.pac) drawEater(ctx, 0, 0, 4, col, 0.08, null); else drawGhost(ctx, 0, 0, 2, bot ? '#d0d0d0' : col, 0, {});
+      if (i === win && win === S.pac) drawEater(ctx, 0, 0, 4, col, 0.08, null); else drawGhost(ctx, 0, 0, 2, col, 0, {});
       ctx.restore();
       if (i === win) crown(ix + is * 0.25, iy - is * 0.02, is * 0.4);
       // textos e barras
@@ -1316,7 +1316,7 @@ const Render = (() => {
       ctx.fillText(tr('scoreW'), sx, y + rh * 0.08);
       const bh = rh * 0.42, bby = y + rh * 0.36;
       ctx.fillStyle = '#c47a1e'; roundRect(ctx, tx, bby, nw, bh, bh * 0.2); ctx.fill();
-      ctx.fillStyle = bot ? '#e6c8d8' : shade(col, 0.45); roundRect(ctx, tx + 3, bby + 3, nw - 6, bh - 6, bh * 0.16); ctx.fill();
+      ctx.fillStyle = shade(col, 0.45); roundRect(ctx, tx + 3, bby + 3, nw - 6, bh - 6, bh * 0.16); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
       for (let ly = bby + 6; ly < bby + bh - 4; ly += 4) { ctx.beginPath(); ctx.moveTo(tx + 6, ly); ctx.lineTo(tx + nw - 6, ly); ctx.stroke(); }
       const nm = (pl.label || (bot ? 'BOT' : tr('userW'))).slice(0, 10);
@@ -1526,7 +1526,7 @@ const Render = (() => {
   let fruitSeen = null; // quando a fruta apareceu (para o aviso piscar)
   function circleView(S, c, p, tab) {
     const e = S.ents[p], pl = S.players[p], bot = pl.kind === 'bot';
-    const rim = bot ? '#8d8d8d' : PLAYER_COLORS[p];
+    const rim = PLAYER_COLORS[p];
     const scared = e.fright && S.power > 0;
     const vis = (pac) => {
       if (S.phase === 'caught' || S.phase === 'gameover') return true;
@@ -1537,19 +1537,23 @@ const Render = (() => {
     const fs = Math.max(8, Math.min(18, c.r * 0.12));
     ctx.save();
     // aba com o nome, atrás do círculo
+    const label = pl.label ? pl.label.slice(0, 6) : tr('P') + (p + 1) + (bot ? ' BOT' : '');
+    ctx.font = `${fs * 1.15}px "Press Start 2P", monospace`;
+    const lwid = ctx.measureText(label).width;
     const ts = c.r * 0.66;
     let tx, ty;
     if (tab === 'r') { tx = c.x + c.r - ts; ty = c.y - c.r; }
     else if (tab === 'c') { tx = c.x - ts * 0.75; ty = c.y - c.r - ts * 0.32; }
     else { tx = c.x - c.r; ty = c.y - c.r; }
-    const tw = tab === 'c' ? ts * 1.5 : ts;
+    const tw = Math.max(tab === 'c' ? ts * 1.5 : ts, lwid + fs * (tab === 'c' ? 2 : 1.2));
+    if (tab === 'r') tx = c.x + c.r - tw;
+    else if (tab === 'c') tx = c.x - tw / 2;
     ctx.fillStyle = rim; roundRect(ctx, tx, ty, tw, ts, ts * 0.22); ctx.fill();
-    const label = bot ? 'BOT' : (pl.label ? pl.label.slice(0, 6) : tr('P') + (p + 1));
-    ctx.font = `${fs * 1.15}px "Press Start 2P", monospace`; ctx.textBaseline = 'top';
+    ctx.textBaseline = 'top';
     ctx.lineWidth = 4; ctx.strokeStyle = '#000';
     const lx = tab === 'r' ? tx + tw - fs * 0.5 : tab === 'c' ? tx + tw / 2 : tx + fs * 0.5;
     ctx.textAlign = tab === 'r' ? 'right' : tab === 'c' ? 'center' : 'left';
-    ctx.strokeText(label, lx, ty + fs * 0.5); ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ty + fs * 0.5);
+    const tabAlign = ctx.textAlign;
     // visão 3D recortada no círculo
     ctx.save();
     ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.clip();
@@ -1590,6 +1594,10 @@ const Render = (() => {
     ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.stroke();
     ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath(); ctx.arc(c.x, c.y, c.r - ctx.lineWidth * 2, 0, Math.PI * 2); ctx.stroke();
+    // nome da aba por cima de tudo
+    ctx.font = `${fs * 1.15}px "Press Start 2P", monospace`; ctx.textBaseline = 'top'; ctx.textAlign = tabAlign;
+    ctx.lineWidth = 4; ctx.strokeStyle = '#000';
+    ctx.strokeText(label, lx, ty + fs * 0.5); ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ty + fs * 0.5);
     ctx.restore();
   }
   // placar: uma pílula por jogador
@@ -1603,10 +1611,10 @@ const Render = (() => {
       ctx.save();
       ctx.fillStyle = isPac ? shade(col, -0.55) : '#1b1b1f';
       roundRect(ctx, r.x, y, r.w, rh, rh * 0.32); ctx.fill();
-      ctx.lineWidth = Math.max(3, rh * 0.08); ctx.strokeStyle = bot ? '#8d8d8d' : col; ctx.stroke();
+      ctx.lineWidth = Math.max(3, rh * 0.08); ctx.strokeStyle = col; ctx.stroke();
       ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       const label = bot ? 'BOT' : (pl.label ? pl.label.slice(0, 5) : tr('P') + (i + 1));
-      ctx.fillStyle = bot ? '#bbb' : col; ctx.fillText(label, r.x + rh * 0.3, y + rh / 2);
+      ctx.fillStyle = col; ctx.fillText(label, r.x + rh * 0.3, y + rh / 2);
       const lw = ctx.measureText('MMMMM').width;
       ctx.save(); ctx.translate(r.x + rh * 0.3 + lw + rh * 0.45, y + rh / 2); const sc = rh / 44; ctx.scale(sc, sc);
       if (isPac) drawEater(ctx, 0, 0, 4, col, S.time, null); else drawGhost(ctx, 0, 0, 4, col, S.time, {});
@@ -1643,7 +1651,7 @@ const Render = (() => {
     S.ents.forEach((e, i) => {
       if (e.role !== 'ghost') return;
       const q = sc * 1.2;
-      ctx.fillStyle = e.gs === GS_EYES || e.gs === GS_ENTER ? '#fff' : e.fright && S.power > 0 ? '#4a4aff' : S.players[i].kind === 'bot' ? shade(PLAYER_COLORS[i], -0.15) : PLAYER_COLORS[i];
+      ctx.fillStyle = e.gs === GS_EYES || e.gs === GS_ENTER ? '#fff' : e.fright && S.power > 0 ? '#4a4aff' : PLAYER_COLORS[i];
       ctx.fillRect(ox + (e.x + 0.5) * sc - q / 2, oy + (e.y + 0.5) * sc - q / 2, q, q);
     });
     if (opts.showPac) { const p = S.ents[S.pac]; ctx.fillStyle = PLAYER_COLORS[S.pac]; ctx.beginPath(); ctx.arc(ox + (p.x + 0.5) * sc, oy + (p.y + 0.5) * sc, sc * 0.8, 0, Math.PI * 2); ctx.fill(); }
