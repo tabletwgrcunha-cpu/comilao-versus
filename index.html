@@ -99,6 +99,18 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 .colorPick button.taken::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #000a; }
 .pubH { font-size: 12px; margin: 18px 0 6px; color: #9fd; }
 #pubList .row { font-size: 10px; }
+.voteH { font-size: 11px; margin: 14px 0 6px; color: #ffe066; }
+.voteHint { font-size: 8px; color: #aab; line-height: 1.6; margin: 4px 0 8px; }
+.stageVote { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.stCard { background: #0f0b28; border: 2px solid #2a2160; border-radius: 10px; padding: 7px 4px 6px; color: #fff; font-family: inherit; font-size: 8px; line-height: 1.4; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; }
+.stCard:hover { border-color: #5a4bb0; }
+.stCard.sel { border-color: #ffe066; box-shadow: 0 0 0 2px #ffe06655; background: #1d1640; }
+.stCard.ro { cursor: default; }
+.stCard canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+.stCard .stDice { font-size: 28px; height: 40px; line-height: 40px; }
+.stCard .stV { min-height: 9px; display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+.stCard .stV i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px #000; }
+#slots .row .voteSel { max-width: 40%; }
 #pubList .row button { flex: none; }
 .chatBox { margin: 10px 0; text-align: left; }
 .chatLog { height: 110px; overflow-y: auto; background: #0008; border: 2px solid #2a2160; border-radius: 10px; padding: 8px; font-size: 9px; line-height: 1.8; word-break: break-word; }
@@ -145,6 +157,8 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <button class="btn" id="btnModern" data-i18n="modern">MODERNO (VERSUS COM BOTS)<br><span style="font-size:9px;color:#ccc">Comilão sorteado; pegue o comilão para virar ele</span></button>
     <div class="row"><span data-i18n="goal" class="tag">META</span>
       <select id="soloTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
+    <h3 class="voteH" data-i18n="stageModern">FASE (MODO MODERNO)</h3>
+    <div class="stageVote" id="soloVotes"></div>
     <div class="row"><span data-i18n="control" class="tag">CONTROLE</span><span data-i18n="controlDesc" style="font-size:9px;color:#aab">Setas / WASD / Controle / Deslizar</span></div>
     <button data-i18n="back" class="btn small" data-go="title">◀ VOLTAR</button>
   </div>
@@ -163,12 +177,13 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
       <p data-i18n="phoneNote" style="font-size:9px;color:#aab">Os fantasmas jogam aqui na TV/computador. Quem for o Comilão pega o celular!</p>
     </div>
     <div id="slots"></div>
-    <div class="grid2">
+    <div>
       <div class="row"><span data-i18n="goal" class="tag">META</span>
         <select id="localTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
-      <div class="row"><span data-i18n="maze" class="tag">LABIRINTO</span>
-        <select id="localMaze"><option data-i18n="rotation" value="-1">Rodízio</option></select></div>
     </div>
+    <h3 class="voteH" data-i18n="stageVote">VOTAÇÃO DA FASE</h3>
+    <div class="stageVote" id="localVotes"></div>
+    <p class="voteHint" data-i18n="voteHintLocal">Cada jogador escolhe a fase ao lado do seu controle. Bots não votam. A fase é sorteada entre os votos.</p>
     <label class="row opt" id="localNoBotRow"><input type="checkbox" id="localNoBot"><span data-i18n="nobot">🎲 BOTS NÃO VIRAM COMILÃO<br><span style="color:#aab;font-size:8px">Se um bot pegar o comilão, sorteia um jogador fantasma. Precisa de 2+ jogadores.</span></span></label>
     <div class="status err" id="localWarn"></div>
     <button data-i18n="start" class="btn warm" id="btnStartLocal">▶ COMEÇAR</button>
@@ -211,6 +226,9 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
       <div class="row"><span class="tag" data-i18n="goal">META</span>
         <select id="lobbyTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
     </div>
+    <h3 class="voteH" data-i18n="stageVote">VOTAÇÃO DA FASE</h3>
+    <div class="stageVote" id="lobbyVotes"></div>
+    <p class="voteHint" data-i18n="voteHint">Clique numa fase para votar. Bots não votam. A fase é sorteada entre os votos.</p>
     <label class="row opt" id="lobbyBotsRow"><input type="checkbox" id="lobbyBots" checked><span data-i18n="bots">🤖 COMPLETAR VAGAS COM BOTS<br><span style="color:#aab;font-size:8px">Desligado: só jogam pessoas (mínimo 2 jogadores).</span></span></label>
     <label class="row opt" id="lobbyNoBotRow"><input type="checkbox" id="lobbyNoBot"><span data-i18n="nobot">🎲 BOTS NÃO VIRAM COMILÃO<br><span style="color:#aab;font-size:8px">Se um bot pegar o comilão, sorteia um jogador fantasma. Precisa de 2+ jogadores.</span></span></label>
     <div class="status err" id="lobbyWarn"></div>
@@ -227,6 +245,9 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <div class="status" id="waitStatus"></div>
     <div id="waitSlots"></div>
     <div class="row colrow" id="waitColor"><span class="tag" data-i18n="color">COR</span><div class="colorPick" data-pick></div></div>
+    <div id="waitVoteBox" style="display:none"><h3 class="voteH" data-i18n="stageVote">VOTAÇÃO DA FASE</h3>
+    <div class="stageVote" id="waitVotes"></div>
+    <p class="voteHint" data-i18n="voteHint">Clique numa fase para votar. Bots não votam. A fase é sorteada entre os votos.</p></div>
     <div class="chatBox"><div class="chatLog" data-chatlog></div><div class="chatRow"><input type="text" class="chatIn" maxlength="80" placeholder="Mensagem..." data-i18n-ph="chatPh" autocomplete="off"><button class="btn small chatSend">➤</button></div></div>
     <button data-i18n="rotate" class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
     <button data-i18n="leave" class="btn small" id="btnLeaveWait">◀ SAIR</button>
@@ -257,6 +278,9 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <p>• O <b>Comilão vê o labirinto inteiro</b>. Os <b>fantasmas só enxergam ao redor de si</b> (cada um na sua telinha). Fique de olho no radar: bolinhas sumindo mostram onde o comilão está!</p>
     <p>• Bolinha = 10, superbolinha = 50 (deixa os fantasmas assustados), fantasmas = 200/400/800/1600, frutas dão bônus.</p>
     <p>• O fantasma que <b>pegar o Comilão</b> rouba os <b>1600 pontos</b> dele e <b>vira o novo Comilão</b>.</p>
+    <p>• Limpar o labirinto dá <b>1600 de brinde</b> ao Comilão. Depois de cada captura ou fase concluída aparece a <b>tela de total</b> com os pontos de todos.</p>
+    <p>• Os fantasmas também comem a <b>fruta</b>: ganham os pontos e a <b>VISÃO DE ÁGUIA</b>, enxergando bem mais longe até o fim da rodada.</p>
+    <p>• 5 fases, cada uma com sua ambientação: Cidade Neon, Bosque Encantado, Cratera Fervente, Dunas Escaldantes e Pico Congelado. Cada jogador <b>vota</b> numa fase (bots não votam) e o jogo sorteia entre os votos.</p>
     <p>• Quem chegar primeiro à <b>meta de pontos</b> vence!</p>
     <p>• <b>Modo Celular:</b> os fantasmas jogam na TV/computador e o Comilão joga no celular, como nos velhos tempos do portátil ligado no console. Leia o <b>QR Code</b> da TV com o celular para conectar. Quando alguém vira Comilão, pega o celular e aperta <b>COMEÇAR</b>.</p>
     <p>• <b>Bots não viram Comilão</b> (opção com 2+ jogadores): se um bot pegar o Comilão, um jogador fantasma é sorteado para virar o Comilão e ganha os 1600 pontos.</p>

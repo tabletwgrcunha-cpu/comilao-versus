@@ -29,6 +29,10 @@ const I18N = (() => {
     phoneNote: 'The ghosts play here on the TV/computer. Whoever is the Chomper grabs the phone!',
     maze: 'MAZE',
     rotation: 'Rotation',
+    stageVote: 'STAGE VOTE',
+    stageModern: 'STAGE (MODERN MODE)',
+    voteHint: 'Click a stage to vote. Bots do not vote. The stage is drawn from the votes.',
+    voteHintLocal: 'Each player picks a stage next to their controller. Bots do not vote. The stage is drawn from the votes.',
     nobot: '🎲 BOTS NEVER BECOME CHOMPER<br><span style="color:#aab;font-size:8px">If a bot catches the chomper, a random human ghost becomes it. Needs 2+ players.</span>',
     start: '▶ START',
     onlineP: 'Create a room and share the code with your friends. Empty spots become bots.',
@@ -44,6 +48,9 @@ const I18N = (() => {
     <p>• The <b>Chomper sees the whole maze</b>. <b>Ghosts only see around themselves</b> (each in their own little screen). Watch the radar: disappearing dots show where the chomper is!</p>
     <p>• Dot = 10, power dot = 50 (scares the ghosts), ghosts = 200/400/800/1600, fruits give a bonus.</p>
     <p>• The ghost that <b>catches the Chomper</b> steals its <b>1600 points</b> and <b>becomes the new Chomper</b>.</p>
+    <p>• Clearing a maze gives the Chomper a <b>1600 bonus</b>. After each catch or cleared stage, a <b>total screen</b> shows everyone's points.</p>
+    <p>• Ghosts can eat the <b>fruit</b> too: they get its points and <b>EAGLE EYE</b>, a much wider view until the round ends.</p>
+    <p>• 5 stages, each with its own look: Neon City, Enchanted Grove, Boiling Crater, Scorching Dunes and Frozen Peak. Each player <b>votes</b> for a stage (bots don't vote) and the game draws one from the votes.</p>
     <p>• First to reach the <b>points goal</b> wins!</p>
     <p>• <b>Phone Mode:</b> the ghosts play on the TV/computer and the Chomper plays on the phone, like the old days of a handheld plugged into the console. Scan the TV's <b>QR Code</b> with the phone to connect. When someone becomes the Chomper, they grab the phone and press <b>START</b>.</p>
     <p>• <b>Bots never become Chomper</b> (option with 2+ players): if a bot catches the Chomper, a random human ghost becomes the Chomper and gets the 1600 points.</p>
@@ -78,7 +85,17 @@ const I18N = (() => {
   // textos usados pelo código: [inglês, português]; funções recebem parâmetros
   const D = {
     pname: [['Red', 'Blue', 'Pink', 'Orange'], ['Vermelho', 'Azul', 'Rosa', 'Laranja']],
-    mazes: [['Purple Neon', 'Teal Garden', 'Golden Furnace'], ['Neon Roxo', 'Jardim Verde-Água', 'Fornalha Dourada']],
+    mazes: [['Neon City', 'Enchanted Grove', 'Boiling Crater', 'Scorching Dunes', 'Frozen Peak'], ['Cidade Neon', 'Bosque Encantado', 'Cratera Fervente', 'Dunas Escaldantes', 'Pico Congelado']],
+    eagle: ['EAGLE EYE', 'VISÃO DE ÁGUIA'],
+    eagleGot: [(n) => `${n} ate the fruit: EAGLE EYE!`, (n) => `${n} comeu a fruta: VISÃO DE ÁGUIA!`],
+    clearBonus: [(p, n) => `+${p} ${n}`, (p, n) => `+${p} ${n}`],
+    tallyClear: ['STAGE CLEAR!', 'FASE CONCLUIDA!'],
+    tallyCaught: ['TOTAL', 'TOTAL'],
+    stageVote: ['STAGE VOTE', 'VOTAÇÃO DA FASE'],
+    voteHint: ['Click a stage to vote. Bots do not vote. The stage is drawn from the votes.', 'Clique numa fase para votar. Bots não votam. A fase é sorteada entre os votos.'],
+    voteRandom: ['Random', 'Aleatória'],
+    votesN: [(n) => n === 1 ? '1 vote' : `${n} votes`, (n) => n === 1 ? '1 voto' : `${n} votos`],
+    stageDrawn: [(n) => `STAGE: ${n}`, (n) => `FASE: ${n}`],
     title: ['Chomper Versus', 'Comilão Versus'],
     on: ['ON', 'LIGADO'], off: ['OFF', 'DESLIGADO'],
     soundBtn: [(on) => 'SOUND: ' + (on ? 'ON' : 'OFF'), (on) => 'SOM: ' + (on ? 'LIGADO' : 'DESLIGADO')],

@@ -5,7 +5,7 @@ const T_PATH = 0, T_WALL = 1, T_DOOR = 2, T_HOUSE = 3;
 
 const MAZE_DEFS = [
   {
-    name: 'Neon Roxo',
+    name: 'Neon City', theme: 4, icon: '🌃',
     wall: '#8b5cff', wallDark: '#1a0f3d', dot: '#ffe9c7',
     rows: [
       '###########################',
@@ -37,8 +37,8 @@ const MAZE_DEFS = [
     ],
   },
   {
-    name: 'Jardim Verde-Água',
-    wall: '#19d3b0', wallDark: '#06302a', dot: '#fff3d1',
+    name: 'Enchanted Grove', theme: 0, icon: '🌳',
+    wall: '#3fcf5a', wallDark: '#0b3014', dot: '#fff3d1',
     rows: [
       '###########################',
       '#.....#.............#.....#',
@@ -69,9 +69,73 @@ const MAZE_DEFS = [
     ],
   },
   {
-    name: 'Fornalha Dourada',
-    wall: '#ffb703', wallDark: '#3a2600', dot: '#fff8e1',
+    name: 'Boiling Crater', theme: 2, icon: '🌋',
+    wall: '#ff5a1f', wallDark: '#3a0e00', dot: '#fff8e1',
     rows: null, // gerado a partir de metade espelhada (ver abaixo)
+  },
+  {
+    name: 'Scorching Dunes', theme: 1, icon: '🏜️',
+    wall: '#e8a64a', wallDark: '#3a2408', dot: '#fff8e1',
+    half: [
+      '##############',
+      '#o............',
+      '#.###.##.####.',
+      '#.#.......#...',
+      '#.#.#####.#.##',
+      '#...#...#.#...',
+      '###.#.#.#.###.',
+      '#.....#.......',
+      '#.###.###.###.',
+      '#.#...........',
+      '#.#.####.#.##-',
+      '#.#.####.#.#GG',
+      '  ..####.#.#GG',
+      '###.#....#.###',
+      '#.....##.#...P',
+      '#.###.##.#.###',
+      '#...#.........',
+      '###.#.#.###.#.',
+      '#o..#.#...#...',
+      '#.###.###.#.##',
+      '#.......#.....',
+      '#.#.###.####.#',
+      '#.#...#......#',
+      '#.###.#.####.#',
+      '#.............',
+      '##############',
+    ],
+  },
+  {
+    name: 'Frozen Peak', theme: 3, icon: '❄️',
+    wall: '#7fd8ff', wallDark: '#0a2a3d', dot: '#ffffff',
+    half: [
+      '##############',
+      '#......#......',
+      '#o##.#.#.####.',
+      '#....#...#....',
+      '##.#.###.#.##.',
+      '#..#.....#....',
+      '#.####.#.###.#',
+      '#......#.....#',
+      '###.##.###.#.#',
+      '#......#......',
+      '#.##.#.#.#.##-',
+      '#.#..#...#.#GG',
+      '  ..##.#.#.#GG',
+      '#.#.##.#.#.###',
+      '#.#....#.....P',
+      '#.####.#.#####',
+      '#o.....#......',
+      '###.#.###.#.#.',
+      '#...#.....#...',
+      '#.###.###.###.',
+      '#.....#.......',
+      '#.###.#.#.####',
+      '#...#...#.....',
+      '#.#.#.###.###.',
+      '#.............',
+      '##############',
+    ],
   },
 ];
 
@@ -105,8 +169,11 @@ const MAZE_DEFS = [
     '#.............',
     '##############',
   ];
-  MAZE_DEFS[2].rows = half.map(s => s + s.slice(0, 13).split('').reverse().join(''));
+  MAZE_DEFS[2].half = half;
+  // metades espelhadas (coluna 13 = centro)
+  for (const d of MAZE_DEFS) if (d.half) d.rows = d.half.map(s => s + s.slice(0, 13).split('').reverse().join(''));
 })();
+const N_STAGES = MAZE_DEFS.length;
 
 function parseMaze(def) {
   const rows = def.rows;
@@ -132,7 +199,7 @@ function parseMaze(def) {
     }
   }
   const m = {
-    name: def.name, wall: def.wall, wallDark: def.wallDark, dotColor: def.dot,
+    name: def.name, theme: def.theme, icon: def.icon, wall: def.wall, wallDark: def.wallDark, dotColor: def.dot,
     w, h, tiles, dots0, pac, door, house, total,
     houseY: door.y + 1.5,
   };

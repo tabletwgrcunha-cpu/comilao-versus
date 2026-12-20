@@ -31,10 +31,28 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 - As salas públicas usam 12 "mesas" no serviço gratuito do PeerJS (sem servidor próprio): se todas
   estiverem ocupadas, a sala ainda funciona pelo código, só não aparece na lista.
 
-## Ambientações (telas 3D dos fantasmas)
-- Cada fase tem um tema: **Jardim** (caminhos de terra, cercas vivas e árvores), **Deserto** (arenito e cactos),
-  **Vulcão** (lava brilhando e brasas), **Gelo** (neve e pinheiros) e **Neon**.
-- No versus cada partida começa num tema sorteado e troca a cada labirinto limpo; no clássico começa pelo Jardim.
+## Fases e ambientações
+São 5 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasmas e a sua música:
+
+| Fase | Tema |
+|---|---|
+| 🌃 **Cidade Neon** (*Neon City*) | neon |
+| 🌳 **Bosque Encantado** (*Enchanted Grove*) | caminhos de terra, cercas vivas e árvores |
+| 🌋 **Cratera Fervente** (*Boiling Crater*) | lava brilhando e brasas |
+| 🏜️ **Dunas Escaldantes** (*Scorching Dunes*) | arenito e cactos |
+| ❄️ **Pico Congelado** (*Frozen Peak*) | neve e pinheiros |
+
+- **Votação:** cada pessoa vota numa fase (ou 🎲 aleatória). Os bots não votam. O jogo sorteia entre os votos:
+  cada voto é um bilhete, então a fase mais votada tem mais chance. Online, clique nas fases na sala de espera;
+  no versus local, cada jogador escolhe ao lado do seu controle; no modo moderno, escolha a fase na tela de um jogador.
+- No clássico as fases seguem a ordem, da Cidade Neon ao Pico Congelado.
+
+## Pontos, frutas e tela de total
+- Passou de fase? O Comilão ganha **1600 pontos de brinde**.
+- Depois de cada captura do Comilão e de cada fase concluída aparece a **tela de total**, com os pontos que cada
+  um ganhou ou perdeu na rodada e o total até a meta.
+- No versus os **fantasmas também comem a fruta**: quem pegar ganha os pontos e a **visão de águia**
+  (enxerga bem mais longe na sua tela 3D) até o fim da rodada. Só o fantasma que comeu ganha a visão.
 
 ## Gráficos
 - Em **⚙️ CONFIGURAÇÕES → GRÁFICOS** dá para escolher a tela do Comilão: **Normal** (desenhos lisos) ou
@@ -47,8 +65,8 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 - Também dá para trocar no menu de pausa (botão 🌐).
 
 ## Música e gráficos
-- Músicas chiptune originais, sintetizadas no próprio jogo (sem arquivos de áudio): uma de menu, quatro de fase
-  (mudam a cada fase/labirinto) e uma tensa enquanto a superbolinha está ativa. O celular do modo TV não toca música.
+- Músicas chiptune originais, sintetizadas no próprio jogo (sem arquivos de áudio): uma de menu, uma para cada uma das cinco
+  fases e uma tensa enquanto a superbolinha está ativa. O celular do modo TV não toca música.
   A tecla **M** (ou o menu de pausa) liga/desliga o som.
 - Tela do Comilão: mapa inteiro com os desenhos lisos; no celular do modo TV, tudo vira sprite 8-bit (mapa, personagens, telas e botões). Telas dos fantasmas: câmera 3D inclinada, com o Comilão
   e os fantasmas desenhados com volume (frente, lado e costas conforme a direção).

@@ -10,6 +10,8 @@ function whoOf(S, i) { const l = S && S.players && S.players[i] && S.players[i].
 const GS_HOUSE = 0, GS_LEAVING = 1, GS_ACTIVE = 2, GS_EYES = 3, GS_ENTER = 4;
 const PAC_BONUS = 1600;
 const VISION = 5.5; // raio de visão dos fantasmas (em casas)
+const VISION_EAGLE = 10; // visão de águia: fantasma que comeu a fruta enxerga bem mais longe
+const TALLY_TIME = 4.2; // tela de total depois de pegar o Comilão / passar de fase
 const FRUITS = [
   { name: 'Cereja', pts: 100 }, { name: 'Morango', pts: 300 }, { name: 'Laranja', pts: 500 },
   { name: 'Maçã', pts: 700 }, { name: 'Uva', pts: 1000 }, { name: 'Melancia', pts: 2000 },
@@ -18,17 +20,16 @@ const FRUITS = [
 function wrapDx(dx, w) { if (dx > w / 2) dx -= w; else if (dx < -w / 2) dx += w; return dx; }
 
 class Game {
-  get theme() { return (this.themeBase + this.round) % 5; }
+  // cada fase tem a sua ambientação fixa
+  get theme() { return this.maze ? this.maze.theme : 0; }
   constructor(cfg) {
     this.cfg = cfg;
     this.mode = cfg.mode || 'versus';
     this.target = cfg.target || 7000;
     this.phoneMode = !!cfg.phoneMode;
     this.players = cfg.players.map((p, i) => ({ i, kind: p.kind, score: 0, label: p.label || '' }));
-    this.mazeOrder = cfg.mazeOrder || [0, 1, 2];
+    this.mazeOrder = cfg.mazeOrder || MAZE_DEFS.map((d, i) => i);
     this.round = 0;
-    // ambientação das telas 3D: muda a cada fase; no versus começa num tema sorteado
-    this.themeBase = cfg.themeBase != null ? cfg.themeBase : (this.mode === 'classic' ? 0 : Math.floor(Math.random() * 5));
     this.time = 0;
     this.events = [];
     this.inputs = [0, 0, 0, 0];
@@ -113,7 +114,7 @@ class Game {
     let k = 0;
     const releases = this.mode === 'classic' ? [0.3, 3.5, 7.5] : [0.2, 1.0, 1.8];
     for (const e of this.ents) {
-      e.dir = 0; e.next = 0; e.fright = false; e.slow = 0; e.ai = {};
+      e.dir = 0; e.next = 0; e.fright = false; e.slow = 0; e.ai = {}; e.eagle = false;
       if (this.players[e.i].kind === 'none') { e.role = 'off'; e.x = -50; e.y = -50; e.gs = GS_HOUSE; continue; }
       if (e.i === this.pac) {
         e.role = 'pac'; e.x = m.pac.x; e.y = m.pac.y; e.dir = 3; e.next = 3; e.gs = GS_ACTIVE;
@@ -127,6 +128,8 @@ class Game {
     this.power = 0; this.combo = 0; this.fruit = null;
     this.intel.seenT = -99; this.intel.dotT = -99;
     this.modeTimer = 0; this.modeIdx = 0; this.scatter = true;
+    // pontos no começo da rodada (para a tela de total)
+    this.roundStart = this.players.map(p => p.score);
   }
 
   get pacEnt() { return this.ents[this.pac]; }
@@ -154,7 +157,15 @@ class Game {
         break;
       case 'cleared':
         this.phaseTimer -= dt;
-        if (this.phaseTimer <= 0) this.nextMaze();
+        if (this.phaseTimer <= 0) {
+          if (this.mode === 'versus') { if (!this.checkWin()) this.startTally('clear'); }
+          else this.nextMaze();
+        }
+        break;
+      case 'tally':
+        this.phaseTimer -= dt;
+        this.idleGhosts(dt);
+        if (this.phaseTimer <= 0) { if (this.info.tk === 'clear') this.nextMaze(); else this.swapPac(); }
         break;
       case 'gameover': break;
     }
@@ -197,6 +208,7 @@ class Game {
         if (g.role !== 'ghost') continue;
         this.updateGhost(g, h);
       }
+      this.ghostFruit();
       this.updateIntel();
       this.collide();
       this.lateWinCheck();
@@ -325,8 +337,10 @@ class Game {
         this.fruit = { x: m.pac.x, y: m.pac.y, type: f, t: 9.5 };
       }
       if (this.remaining <= 0) {
+        // passou de fase: o Comilão ganha 1600 de brinde
+        this.addScore(this.pac, PAC_BONUS);
         this.setPhase('cleared', 2.6);
-        this.emit({ k: 'clear' });
+        this.emit({ k: 'clear', p: this.pac, pts: PAC_BONUS, x: pac.x, y: pac.y });
       }
     }
     if (this.fruit && Math.abs(pac.x - this.fruit.x) < 0.6 && Math.abs(pac.y - this.fruit.y) < 0.6) {
@@ -336,6 +350,24 @@ class Game {
       this.fruit = null;
     }
   }
+
+  // no versus os fantasmas também comem a fruta: ganham os pontos e a visão de águia
+  ghostFruit() {
+    if (this.mode !== 'versus' || !this.fruit) return;
+    const w = this.maze.w;
+    for (const g of this.ents) {
+      if (g.role !== 'ghost' || g.gs !== GS_ACTIVE || g.fright) continue;
+      if (Math.abs(wrapDx(g.x - this.fruit.x, w)) < 0.6 && Math.abs(g.y - this.fruit.y) < 0.6) {
+        const pts = FRUITS[this.fruit.type].pts;
+        this.addScore(g.i, pts);
+        g.eagle = true;
+        this.emit({ k: 'gfruit', x: this.fruit.x, y: this.fruit.y, pts, p: g.i });
+        this.fruit = null;
+        return;
+      }
+    }
+  }
+  visionOf(g) { return g.eagle ? VISION_EAGLE : VISION; }
 
   addScore(p, n) {
     const pl = this.players[p];
@@ -350,7 +382,8 @@ class Game {
     for (const g of this.ents) {
       if (g.role !== 'ghost' || g.gs !== GS_ACTIVE) continue;
       const dx = wrapDx(pac.x - g.x, w), dy = pac.y - g.y;
-      if (dx * dx + dy * dy <= VISION * VISION) {
+      const r = this.visionOf(g);
+      if (dx * dx + dy * dy <= r * r) {
         this.intel.seen = { x: Math.round(pac.x), y: Math.round(pac.y), dir: pac.dir };
         this.intel.seenT = this.time;
       }
@@ -396,20 +429,34 @@ class Game {
     }
   }
 
+  // tela de total: mostra o que cada um ganhou na rodada
+  startTally(kind) {
+    this.info.tk = kind;
+    this.info.gain = this.players.map((p, i) => p.score - (this.roundStart ? this.roundStart[i] : 0));
+    this.setPhase('tally', TALLY_TIME);
+    this.emit({ k: 'tally' });
+  }
+
   afterCatch() {
     if (this.mode === 'versus') {
       if (this.checkWin()) return;
+      this.startTally('caught');
+    } else {
+      this.lives--;
+      if (this.lives <= 0) { this.setPhase('gameover'); this.info.winner = null; this.emit({ k: 'gameover' }); return; }
+      this.resetPositions();
+      this.setPhase('ready', 2.0);
+    }
+  }
+
+  swapPac() {
+    {
       const prev = this.pac, next = this.info.newPac != null ? this.info.newPac : this.info.catcher;
       this.pac = next;
       this.resetPositions();
       this.info.drawn = false;
       if (this.phoneMode && this.players[next].kind === 'human') this.waitPhone(this.players[prev].kind === 'human' ? prev : null, next);
       else { this.info.swapTo = null; this.setPhase('ready', 2.0); this.emit({ k: 'newpac', p: next, from: prev }); }
-    } else {
-      this.lives--;
-      if (this.lives <= 0) { this.setPhase('gameover'); this.info.winner = null; this.emit({ k: 'gameover' }); return; }
-      this.resetPositions();
-      this.setPhase('ready', 2.0);
     }
   }
 
@@ -521,6 +568,8 @@ class Game {
       if (dx * dx + dy * dy < 9) target = p;
     } else if (t - I.seenT < 4 && I.seen) {
       target = I.seen;
+    } else if (this.fruit && !e.eagle && e.k !== 0) {
+      target = this.fruit;
     } else if (I.dot && t - I.dotT < 6) {
       target = I.dot;
       if (e.k === 1) target = { x: m.w - 1 - I.dot.x, y: I.dot.y };

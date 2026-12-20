@@ -385,6 +385,55 @@ const Render = (() => {
       particle: 'snow' },
     { id: 'neon', sky: ['#000000', '#0b0820'], floor: ['#120e2c', '#0e0b24'], top: null, front: null, side: null, dot: null, pellet: null, particle: null },
   ];
+  // ícone pequeno de cada fase (mostra o estilo da ambientação), em pixels 16x16
+  function stageIcon(g, stage, x, y, size) {
+    const def = MAZE_DEFS[stage] || MAZE_DEFS[0];
+    const th = THEMES[def.theme] || THEMES[4];
+    const u = size / 16;
+    const r = (cx, cy, w, h, c) => { g.fillStyle = c; g.fillRect(x + cx * u, y + cy * u, w * u + 0.5, h * u + 0.5); };
+    g.save();
+    g.imageSmoothingEnabled = false;
+    // céu em faixas e chão
+    const sky = { grass: ['#4aa8e8', '#8fd3ff'], desert: ['#f08a3a', '#ffd27a'], lava: ['#1a0300', '#5a1400'], ice: ['#1d3f78', '#6fa8dc'], neon: ['#05030f', '#1a0f3d'] }[th.id];
+    r(0, 0, 16, 5, sky[0]); r(0, 5, 16, 6, sky[1]);
+    if (th.id === 'grass') {
+      r(0, 11, 16, 5, '#3a9a33'); r(0, 11, 16, 1, '#5fc24a');
+      r(1, 8, 5, 4, '#21651f'); r(1, 7, 5, 1, '#3a9a33');           // sebe
+      r(11, 7, 2, 6, '#7a4a22');                                     // tronco
+      r(8, 2, 8, 5, '#2f8a2c'); r(9, 1, 6, 1, '#2f8a2c'); r(9, 7, 6, 1, '#2f8a2c'); r(10, 3, 2, 2, '#5fc24a');
+      r(2, 13, 1, 1, '#ffe066'); r(6, 14, 1, 1, '#ff79d6');
+    } else if (th.id === 'desert') {
+      r(10, 1, 4, 4, '#fff1a8'); r(9, 2, 6, 2, '#fff1a8');           // sol
+      r(0, 11, 16, 5, '#efd49a'); r(0, 11, 16, 1, '#f6e3b4');
+      r(0, 9, 4, 3, '#e6c98c'); r(12, 10, 4, 2, '#e6c98c');          // dunas
+      r(2, 9, 5, 3, '#c47a3f'); r(2, 8, 5, 1, '#d99a5c');            // bloco
+      r(10, 5, 2, 8, '#2f8a3c'); r(8, 7, 1, 3, '#2f8a3c'); r(9, 9, 1, 1, '#2f8a3c'); r(13, 6, 1, 3, '#2f8a3c'); r(12, 8, 1, 1, '#2f8a3c');
+    } else if (th.id === 'lava') {
+      r(4, 4, 8, 7, '#3b2b27'); r(3, 7, 10, 4, '#3b2b27'); r(6, 2, 4, 2, '#3b2b27'); // vulcão
+      r(6, 1, 4, 2, '#ff8a1a'); r(7, 0, 2, 1, '#ffd23a'); r(7, 3, 2, 4, '#ff5a1a');
+      r(0, 11, 16, 5, '#2b2321');
+      r(0, 13, 16, 2, '#ff5a1a'); r(2, 13, 4, 1, '#ffd23a'); r(10, 14, 3, 1, '#ffb02e');
+      r(13, 4, 1, 1, '#ffb02e'); r(2, 6, 1, 1, '#ff5a1a');
+    } else if (th.id === 'ice') {
+      r(2, 3, 1, 1, '#fff'); r(13, 2, 1, 1, '#fff'); r(6, 1, 1, 1, '#cfe9ff');
+      r(9, 4, 6, 7, '#cfe9ff'); r(11, 2, 2, 2, '#fff'); r(10, 3, 4, 2, '#fff'); // montanha
+      r(0, 11, 16, 5, '#7fb0d6'); r(0, 11, 16, 1, '#ffffff');
+      r(3, 3, 2, 1, '#1f5a3a'); r(2, 4, 4, 2, '#1f5a3a'); r(1, 6, 6, 2, '#1f5a3a'); r(0, 8, 8, 2, '#1f5a3a'); // pinheiro
+      r(3, 4, 1, 1, '#fff'); r(2, 6, 2, 1, '#fff'); r(1, 8, 2, 1, '#fff'); r(5, 8, 2, 1, '#fff');
+      r(3, 10, 2, 2, '#5a3a1e');
+    } else {
+      const b = [[0, 5, 4, '#2a1a5e'], [4, 3, 3, '#3b1f7a'], [7, 6, 4, '#2a1a5e'], [11, 2, 5, '#3b1f7a']];
+      for (const [bx, by, bw, bc] of b) {
+        r(bx, by, bw, 11 - by, bc);
+        for (let wy = by + 1; wy < 10; wy += 2) for (let wx = bx + 1; wx < bx + bw - 1; wx += 2) r(wx, wy, 1, 1, (wx + wy) % 3 ? '#ffe066' : '#2fe0e0');
+      }
+      r(0, 11, 16, 5, '#120e2c'); r(0, 11, 16, 1, '#ff3bd6'); r(0, 14, 16, 1, '#8b5cff');
+    }
+    // moldura na cor das paredes da fase
+    g.strokeStyle = def.wall; g.lineWidth = Math.max(1, u);
+    g.strokeRect(x + u / 2, y + u / 2, size - u, size - u);
+    g.restore();
+  }
   function themeOf(S) { return THEMES[((S.theme || 0) % THEMES.length + THEMES.length) % THEMES.length]; }
 
   // partículas no ar, por cima da cena
@@ -437,10 +486,11 @@ const Render = (() => {
       ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.closePath(); ctx.fill();
     };
+    const VR = eye.eagle ? VISION_EAGLE : VISION; // fantasma com visão de águia enxerga mais longe
     const light = (wx, wy) => {
       const dx = wrapDx(wx - eye.x, m.w), dy = wy - eye.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (d < VISION * 0.7) return 1;
-      return Math.max(0.13, 1 - (d - VISION * 0.7) / (VISION * 0.45));
+      if (d < VR * 0.7) return 1;
+      return Math.max(0.13, 1 - (d - VR * 0.7) / (VR * 0.45));
     };
     const isW = (x, y) => m.tile(x, y) === T_WALL;
     const flashMaze = S.phase === 'cleared' && Math.floor(S.time * 5) % 2 === 0;
@@ -762,8 +812,8 @@ const Render = (() => {
     const vis = (pac) => {
       if (S.phase === 'caught' || S.phase === 'gameover') return true;
       if (e.gs !== GS_ACTIVE && e.gs !== GS_LEAVING) return false;
-      const dx = wrapDx(pac.x - e.x, m.w), dy = pac.y - e.y;
-      return dx * dx + dy * dy <= VISION * VISION;
+      const dx = wrapDx(pac.x - e.x, m.w), dy = pac.y - e.y, vr = e.eagle ? VISION_EAGLE : VISION;
+      return dx * dx + dy * dy <= vr * vr;
     };
     world3D(S, rect, e, vis);
     // moldura e rótulo
@@ -788,6 +838,13 @@ const Render = (() => {
     if (e.gs === GS_EYES || e.gs === GS_ENTER) status = tr('goingHome');
     else if (e.gs === GS_HOUSE && S.phase === 'play') status = tr('leaving');
     else if (scared) status = tr('run') + Math.ceil(S.power) + 's';
+    if (e.eagle) {
+      // selo da visão de águia
+      const t = tr('eagle'), bw = ctx.measureText(t).width + 16;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(rect.x + rect.w / 2 - bw / 2, rect.y + fs + 22, bw, fs + 10);
+      ctx.fillStyle = Math.floor(S.time * 3) % 2 ? '#ffe066' : '#fff'; ctx.fillText(t, rect.x + rect.w / 2, rect.y + fs + 27);
+    }
     if (status) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.fillStyle = scared ? '#9db4ff' : '#ddd';
@@ -910,6 +967,7 @@ const Render = (() => {
     const msgs = [];
     const pcol = PLAYER_COLORS[S.pac];
     if (S.phase === 'ready') {
+      if (S.mazeIndex >= 0) msgs.push({ t: (tr('mazes')[S.mazeIndex] || '').toUpperCase(), c: (MAZE_DEFS[S.mazeIndex] || {}).wall || '#fff', s: 0.75, icon: S.mazeIndex });
       msgs.push({ t: tr('ready'), c: '#ffe066', s: 1.3 });
       if (S.mode === 'versus') msgs.push({ t: tr('pacPlayer', whoOf(S, S.pac)), c: pcol, s: 0.8 });
     } else if (S.phase === 'swap') {
@@ -937,6 +995,9 @@ const Render = (() => {
       } else msgs.push({ t: tr('caughtSolo'), c: '#ff5555', s: 1.2 });
     } else if (S.phase === 'cleared') {
       msgs.push({ t: tr('cleared'), c: '#7dffb0', s: 1.2 });
+      msgs.push({ t: tr('clearBonus', PAC_BONUS, whoOf(S, S.pac)), c: pcol, s: 0.75 });
+    } else if (S.phase === 'tally') {
+      tally(S); return;
     } else if (S.phase === 'paused') {
       msgs.push({ t: tr('paused'), c: '#fff', s: 1.3 });
     }
@@ -953,10 +1014,67 @@ const Render = (() => {
       const fs = base * m.s;
       ctx.font = `${fs}px "Press Start 2P", monospace`;
       y += fs * 0.9;
-      ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeText(m.t, W / 2, y);
-      ctx.fillStyle = m.c; ctx.fillText(m.t, W / 2, y);
+      let tx = W / 2;
+      if (m.icon != null) {
+        const is = Math.round(fs * 1.7), tw = ctx.measureText(m.t).width;
+        tx = W / 2 + (is + fs * 0.6) / 2;
+        stageIcon(ctx, m.icon, Math.round(tx - tw / 2 - fs * 0.6 - is), Math.round(y - is / 2), is);
+      }
+      ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeText(m.t, tx, y);
+      ctx.fillStyle = m.c; ctx.fillText(m.t, tx, y);
       y += fs * 0.9;
     }
+    ctx.restore();
+  }
+
+  // ---------- tela de total (depois de pegar o Comilão ou passar de fase)
+  function tally(S) {
+    const dur = TALLY_TIME, el = Math.max(0, dur - S.phaseTimer);
+    const ids = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
+    const gain = S.info.gain || [0, 0, 0, 0];
+    const k = Math.min(1, Math.max(0, (el - 0.5) / 1.3)); // contagem animada
+    const shown = (i) => Math.round(S.players[i].score - gain[i] * (1 - k));
+    const order = ids.slice().sort((a, b) => S.players[b].score - S.players[a].score);
+    const pw = Math.min(W * 0.92, 620), rowH = Math.max(30, Math.min(56, H * 0.075));
+    const fs = Math.max(9, Math.min(18, pw / 30));
+    const ph = rowH * (order.length + 2.6);
+    const px = (W - pw) / 2, py = (H - ph) / 2;
+    const a = Math.min(1, el / 0.3);
+    ctx.save();
+    ctx.fillStyle = `rgba(0,0,0,${0.6 * a})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = a;
+    ctx.translate(0, (1 - a) * 30);
+    ctx.fillStyle = '#0b0820'; roundRect(ctx, px, py, pw, ph, 14); ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = S.info.tk === 'clear' ? '#7dffb0' : PLAYER_COLORS[S.info.catcher != null ? S.info.catcher : S.pac]; ctx.stroke();
+    const title = S.info.tk === 'clear' ? tr('tallyClear') : tr('tallyCaught');
+    textC(title, W / 2, py + rowH * 0.75, fs * 1.25, '#ffe066');
+    ctx.font = `${fs * 0.7}px "Press Start 2P", monospace`; ctx.fillStyle = '#888'; ctx.textAlign = 'center';
+    ctx.fillText(tr('goalN', S.target), W / 2, py + rowH * 1.4);
+    order.forEach((i, n) => {
+      const y = py + rowH * (n + 1.9);
+      const col = PLAYER_COLORS[i];
+      const slide = Math.min(1, Math.max(0, (el - 0.15 - n * 0.12) / 0.3));
+      ctx.save(); ctx.globalAlpha = a * slide; ctx.translate((1 - slide) * -40, 0);
+      ctx.fillStyle = '#ffffff0d'; roundRect(ctx, px + 12, y, pw - 24, rowH - 6, 8); ctx.fill();
+      ctx.save(); ctx.translate(px + 12 + rowH * 0.5, y + (rowH - 6) / 2); const sc = (rowH - 10) / 34; ctx.scale(sc, sc);
+      if (i === S.pac) drawEater(ctx, 0, 0, 4, col, 0.05, null); else drawGhost(ctx, 0, 0, 4, col, S.time, {});
+      ctx.restore();
+      ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      const cy = y + (rowH - 6) / 2 - fs * 0.25;
+      ctx.fillStyle = col; ctx.fillText(whoOf(S, i).slice(0, 10) + (S.players[i].kind === 'bot' ? ' BOT' : ''), px + 12 + rowH, cy);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText(String(shown(i)), px + pw - 24, cy);
+      const gv = gain[i];
+      if (gv) {
+        ctx.font = `${fs * 0.75}px "Press Start 2P", monospace`;
+        ctx.fillStyle = gv > 0 ? '#7dffb0' : '#ff6b6b';
+        ctx.fillText((gv > 0 ? '+' : '') + gv, px + pw - 24 - pw * 0.24, cy);
+      }
+      // barra até a meta
+      const bx = px + 12 + rowH, bw = pw - 36 - rowH, by = y + rowH - 16;
+      ctx.fillStyle = '#222'; ctx.fillRect(bx, by, bw, 4);
+      ctx.fillStyle = col; ctx.fillRect(bx, by, bw * Math.min(1, shown(i) / S.target), 4);
+      ctx.restore();
+    });
     ctx.restore();
   }
 
@@ -1160,5 +1278,5 @@ const Render = (() => {
     if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.45)) swapScene(S, layout, swapAnim);
   }
 
-  return { setGfx, get gfx() { return gfxStyle; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
+  return { stageIcon, setGfx, get gfx() { return gfxStyle; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
 })();

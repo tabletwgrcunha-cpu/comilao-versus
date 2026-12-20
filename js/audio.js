@@ -56,6 +56,9 @@ const Sfx = (() => {
     stage3: { bpm: 120, chords: ['Dm', 'G', 'Dm', 'G', 'Bb', 'C', 'Dm', 'A'], drums: 'pop',
       lead: L(`D5 . . F5 . G5 A5 . | B4 . D5 . G5 F5 D5 . | D5 . . F5 . A5 C6 . | B5 A5 G5 . D5 . G5 . |
                F5 . D5 . Bb4 . D5 F5 | G5 . E5 . C5 . E5 G5 | A5 G5 F5 E5 D5 . A4 . | C#5 . E5 . A5 - - .`) },
+    stage4: { bpm: 116, chords: ['Bm', 'G', 'D', 'A', 'Bm', 'G', 'Em', 'F#'], drums: 'soft',
+      lead: L(`B5 . F#5 . D5 . F#5 B5 | G5 . D5 . B4 . D5 G5 | A5 . F#5 . D5 . A4 D5 | C#5 . E5 . A5 . E5 . |
+               D6 . B5 . F#5 . B5 D6 | B5 . G5 . D5 . G5 B5 | G5 F#5 E5 . B4 . E5 G5 | A#5 . F#5 . C#5 - - .`) },
     power: { bpm: 172, chords: ['Cm', 'Bdim', 'Cm', 'Bdim'], drums: 'fast',
       lead: L(`C5 Eb5 F#5 Eb5 C5 Eb5 F#5 A5 | B4 D5 F5 D5 B4 D5 F5 G#5 | C5 Eb5 G5 C6 G5 Eb5 C5 Eb5 | B4 D5 F5 G#5 F5 D5 B4 D5`) },
   };

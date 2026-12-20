@@ -96,21 +96,56 @@
   animateMascots();
 
   // ------------------------------------------------------------ config local / modo celular
-  MAZE_DEFS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = tr('mazes')[i] || m.name; $('#localMaze').appendChild(o); });
-  I18N.onChange(() => { $('#localMaze').querySelectorAll('option').forEach(o => { if (+o.value >= 0) o.textContent = tr('mazes')[+o.value]; }); });
-  let localSlots = [{ type: 'local', device: 'kb:main' }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
+  // ------------------------------------------------------------ votação das fases
+  // cada pessoa vota numa fase (ou aleatória = -1); bots não votam; a fase é sorteada entre os votos
+  const stageName = (i) => tr('mazes')[i] || MAZE_DEFS[i].name;
+  function stageVoteHtml(voters, mine, clickable) {
+    const cards = MAZE_DEFS.map((d, i) => i).concat([-1]);
+    return cards.map(i => {
+      const vs = voters.filter(v => v.v === i);
+      const dots = vs.map(v => `<i style="background:${v.c}"></i>`).join('');
+      const icon = i >= 0 ? `<canvas width="48" height="48" data-sticon="${i}"></canvas>` : '<span class="stDice">🎲</span>';
+      const nm = i >= 0 ? esc(stageName(i)) : tr('voteRandom');
+      return `<button class="stCard${mine === i ? ' sel' : ''}${clickable ? '' : ' ro'}" data-st="${i}" ${clickable ? '' : 'tabindex="-1"'}>${icon}<span class="stName">${nm}</span><span class="stV" title="${tr('votesN', vs.length)}">${dots}</span></button>`;
+    }).join('');
+  }
+  function paintStageIcons(root) {
+    root.querySelectorAll('canvas[data-sticon]').forEach(c => { const g = c.getContext('2d'); g.clearRect(0, 0, 48, 48); Render.stageIcon(g, +c.dataset.sticon, 0, 0, 48); });
+  }
+  function renderVotes(el, voters, mine, onPick) {
+    el.innerHTML = stageVoteHtml(voters, mine, !!onPick);
+    paintStageIcons(el);
+    if (onPick) el.querySelectorAll('.stCard').forEach(b => b.onclick = () => { Sfx.unlock(); Sfx.click(); onPick(+b.dataset.st); });
+  }
+  const validVote = (v) => Number.isInteger(v) && v >= -1 && v < MAZE_DEFS.length ? v : -1;
+  function drawStage(votes) {
+    const all = MAZE_DEFS.map((d, i) => i);
+    let pick = votes.length ? votes[Math.floor(Math.random() * votes.length)] : -1;
+    if (pick < 0 || pick >= all.length) pick = Math.floor(Math.random() * all.length);
+    return [pick].concat(shuffled(all.filter(i => i !== pick)));
+  }
+
+  let localSlots = [{ type: 'local', device: 'kb:main', vote: -1 }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
+  const voteOpts = () => [`<option value="-1">🎲 ${tr('voteRandom')}</option>`].concat(MAZE_DEFS.map((d, i) => `<option value="${i}">${d.icon} ${esc(stageName(i))}</option>`)).join('');
+  function renderLocalVotes() {
+    renderVotes($('#localVotes'), localSlots.map((s, i) => s.type === 'local' ? { v: validVote(s.vote), c: PLAYER_COLORS[i] } : null).filter(Boolean), null, null);
+  }
 
   function renderLocalSlots() {
     const box = $('#slots'); box.innerHTML = '';
     localSlots.forEach((s, i) => {
       const row = document.createElement('div'); row.className = 'row';
       const opts = ['<option value="bot">🤖 Bot</option>'].concat(Input.DEVICES.map(d => `<option value="${d.id}">${devLabel(d)}</option>`));
-      row.innerHTML = `<span class="tag" style="color:${PLAYER_COLORS[i]}">${colorDot(i)}${tr('P')}${i + 1}</span><select>${opts.join('')}</select>`;
-      const sel = row.querySelector('select');
+      row.innerHTML = `<span class="tag" style="color:${PLAYER_COLORS[i]}">${colorDot(i)}${tr('P')}${i + 1}</span><select class="devSel">${opts.join('')}</select>` +
+        (s.type === 'local' ? `<select class="voteSel" title="${tr('stageVote')}">${voteOpts()}</select>` : '');
+      const sel = row.querySelector('.devSel');
       sel.value = s.type === 'bot' ? 'bot' : s.device;
-      sel.onchange = () => { localSlots[i] = sel.value === 'bot' ? { type: 'bot' } : { type: 'local', device: sel.value }; checkLocal(); };
+      sel.onchange = () => { localSlots[i] = sel.value === 'bot' ? { type: 'bot' } : { type: 'local', device: sel.value, vote: localSlots[i].vote != null ? localSlots[i].vote : -1 }; renderLocalSlots(); };
+      const vs = row.querySelector('.voteSel');
+      if (vs) { vs.value = String(validVote(s.vote)); vs.onchange = () => { localSlots[i].vote = +vs.value; renderLocalVotes(); }; }
       box.appendChild(row);
     });
+    renderLocalVotes();
     checkLocal();
   }
   function deviceConflict(list) {
@@ -176,13 +211,13 @@
     Sfx.unlock();
     if (deviceConflict(localSlots)) { checkLocal(); return; }
     if (phoneMode && !phoneConn) { checkLocal(); return; }
-    const mz = +$('#localMaze').value;
     slots = localSlots.map(s => Object.assign({}, s));
+    const votes = slots.filter(s => s.type === 'local').map(s => validVote(s.vote));
     startGame('local', {
       mode: 'versus', target: +$('#localTarget').value, phoneMode,
       noBotPac: $('#localNoBot').checked && !$('#localNoBot').disabled,
       players: slots.map(s => ({ kind: s.type === 'bot' ? 'bot' : 'human' })),
-      mazeOrder: mz >= 0 ? [mz] : shuffled([0, 1, 2]),
+      votes, mazeOrder: drawStage(votes),
     });
   };
   function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -191,16 +226,20 @@
   $('#btnClassic').onclick = () => {
     Sfx.unlock(); phoneMode = false;
     slots = [{ type: 'local', device: 'any' }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
-    startGame('classic', { mode: 'classic', players: slots.map((s, i) => ({ kind: i ? 'bot' : 'human' })), mazeOrder: [0, 1, 2] });
+    startGame('classic', { mode: 'classic', players: slots.map((s, i) => ({ kind: i ? 'bot' : 'human' })), mazeOrder: MAZE_DEFS.map((d, i) => i) });
   };
   $('#btnModern').onclick = () => {
     Sfx.unlock(); phoneMode = false;
     slots = [{ type: 'local', device: 'any' }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
-    startGame('local', { mode: 'versus', target: +$('#soloTarget').value, players: slots.map((s, i) => ({ kind: i ? 'bot' : 'human' })), mazeOrder: shuffled([0, 1, 2]) });
+    startGame('local', { mode: 'versus', target: +$('#soloTarget').value, players: slots.map((s, i) => ({ kind: i ? 'bot' : 'human' })), votes: [soloVote], mazeOrder: drawStage([soloVote]) });
   };
+  let soloVote = -1;
+  function renderSoloVotes() { renderVotes($('#soloVotes'), [{ v: soloVote, c: PLAYER_COLORS[0] }], soloVote, (v) => { soloVote = v; renderSoloVotes(); }); }
+  renderSoloVotes();
+  I18N.onChange(() => { renderSoloVotes(); if ($('#scr-local').classList.contains('on')) renderLocalSlots(); if (slots && hostNet && !phoneMode && !game) renderLobby(); });
 
   // ------------------------------------------------------------ online: nome e cor
-  const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   const cleanName = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9À-ÖØ-Ý _.!?-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 10);
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   let myColor = COLOR_PALETTE.includes(store.get('cv-color')) ? store.get('cv-color') : null;
@@ -263,7 +302,7 @@
   function createRoom(pub) {
     Sfx.unlock(); cleanupAll();
     phoneMode = false;
-    slots = [{ type: 'local', device: 'any', name: myName(), color: null }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
+    slots = [{ type: 'local', device: 'any', name: myName(), color: null, vote: -1 }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
     requestColor(0, myColor);
     $('#lobbyVis').value = pub ? 'public' : 'private';
     $('#lobbyCode').textContent = '····'; $('#lobbyQR').classList.remove('ready');
@@ -277,7 +316,7 @@
           if (game) { hostNet.send(conn, { t: 'full', why: 'started' }); return; }
           const i = slots.findIndex((s, k) => k > 0 && s.type === 'bot');
           if (i < 0) { hostNet.send(conn, { t: 'full', why: 'room' }); return; }
-          slots[i] = { type: 'remote', conn, dir: 0, touch: !!m.touch, name: cleanName(m.name), color: null };
+          slots[i] = { type: 'remote', conn, dir: 0, touch: !!m.touch, name: cleanName(m.name), color: null, vote: -1 };
           const got = requestColor(i, COLOR_PALETTE.includes(m.color) ? m.color : null);
           hostNet.send(conn, { t: 'welcome', role: 'player', slot: i, colorOk: got || !m.color });
           renderLobby(); broadcastLobby();
@@ -292,6 +331,9 @@
             if (!ok) hostNet.send(conn, { t: 'colorTaken' });
             renderLobby(); broadcastLobby();
           }
+        } else if (m.t === 'vote') {
+          const i = slots && slots.findIndex(s => s.conn === conn);
+          if (i > 0 && !game) { slots[i].vote = validVote(m.s); renderLobby(); broadcastLobby(); }
         } else if (m.t === 'in') {
           const s = slots && slots.find(s => s.conn === conn);
           if (s) s.dir = m.d | 0;
@@ -315,8 +357,9 @@
   $('#lobbyBots').onchange = () => { renderLobby(); broadcastLobby(); };
   function lobbyList() {
     const bots = botsOn();
-    return slots.map((s, i) => ({ kind: i === 0 ? 'host' : s.type === 'bot' ? (bots ? 'bot' : 'empty') : s.type, name: s.name || '', color: s.color || DEFAULT_COLORS[i] }));
+    return slots.map((s, i) => ({ kind: i === 0 ? 'host' : s.type === 'bot' ? (bots ? 'bot' : 'empty') : s.type, name: s.name || '', color: s.color || DEFAULT_COLORS[i], vote: s.type === 'bot' ? null : validVote(s.vote) }));
   }
+  const votersOf = (list) => list.filter(x => x.kind === 'host' || x.kind === 'remote').map(x => ({ v: validVote(x.vote), c: x.color }));
   function slotRowsHtml(list, me) {
     return list.map((s, i) => {
       const what = s.kind === 'host' ? tr('host') : s.kind === 'remote' ? tr('connected') : s.kind === 'empty' ? tr('emptySlot') : tr('botFree');
@@ -332,6 +375,7 @@
     $('#lobbyWarn').textContent = !botsOn() && humanCount() < 2 ? tr('needTwo') : '';
     lobbyColors = slots.map((s, i) => s.type === 'bot' ? null : (s.color || DEFAULT_COLORS[i]));
     renderPickers();
+    renderVotes($('#lobbyVotes'), votersOf(lobbyList()), validVote(slots[0].vote), (v) => { slots[0].vote = v; renderLobby(); broadcastLobby(); });
   }
   function broadcastLobby() { if (hostNet) hostNet.broadcast({ t: 'lobby', slots: lobbyList() }); }
   $('#btnLeaveLobby').onclick = () => { cleanupAll(); show('scr-title'); };
@@ -343,7 +387,7 @@
       noBotPac: bots && $('#lobbyNoBot').checked && humanCount() >= 2,
       players: slots.map(s => ({ kind: s.type === 'bot' ? (bots ? 'bot' : 'none') : 'human', label: s.name || '' })),
       colors: slots.map((s, i) => s.color || DEFAULT_COLORS[i]),
-      mazeOrder: shuffled([0, 1, 2]),
+      mazeOrder: drawStage(slots.filter(s => s.type !== 'bot').map(s => validVote(s.vote))),
     };
   }
   $('#btnStartOnline').onclick = () => {
@@ -371,7 +415,7 @@
     myRole = null; mySlot = -1; lobbyColors = null;
     $('#waitTitle').textContent = tr('connecting');
     $('#waitStatus').textContent = tr('looking', code); $('#waitStatus').className = 'status';
-    $('#waitSlots').innerHTML = ''; $('#waitColor').style.display = 'none';
+    $('#waitSlots').innerHTML = ''; $('#waitColor').style.display = 'none'; $('#waitVoteBox').style.display = 'none'; lastLobby = null;
     show('scr-wait');
     clientNet = Net.join(code, {
       onOpen: () => { clientNet.send({ t: 'hello', touch: Input.isTouch, name: myName(), color: myColor }); $('#waitStatus').textContent = tr('gotConn'); },
@@ -476,6 +520,8 @@
     });
   };
 
+  let lastLobby = null;
+  I18N.onChange(() => { if (lastLobby && myRole === 'player' && !S) renderVotes($('#waitVotes'), votersOf(lastLobby), lastLobby[mySlot] ? validVote(lastLobby[mySlot].vote) : -1, (v) => clientNet && clientNet.send({ t: 'vote', s: v })); });
   function onClientMsg(m) {
     switch (m.t) {
       case 'welcome':
@@ -499,6 +545,9 @@
         if (myRole === 'player') {
           $('#waitSlots').innerHTML = slotRowsHtml(m.slots, mySlot);
           lobbyColors = m.slots.map(x => (x.kind === 'host' || x.kind === 'remote') ? x.color : null);
+          lastLobby = m.slots;
+          renderVotes($('#waitVotes'), votersOf(m.slots), m.slots[mySlot] ? validVote(m.slots[mySlot].vote) : -1, (v) => clientNet && clientNet.send({ t: 'vote', s: v }));
+          $('#waitVoteBox').style.display = '';
           if ($('#waitMe') && m.slots[mySlot]) $('#waitMe').style.color = m.slots[mySlot].color;
           renderPickers();
         }
@@ -541,13 +590,13 @@
     S.phase = o.ph; S.phaseTimer = o.pt; S.pac = o.pac; S.power = o.pw; S.powerMax = o.pm;
     S.level = o.lv; S.lives = o.li; S.round = o.rd; S.target = o.tg; S.theme = o.th;
     S.fruit = o.fr ? { x: o.fr[0], y: o.fr[1], type: o.fr[2] } : null;
-    S.info = { catcher: o.inf.c, winner: o.inf.w, swapTo: o.inf.s, swapFrom: o.inf.f, newPac: o.inf.n, drawn: !!o.inf.d, caughtDur: o.inf.cd };
+    S.info = { catcher: o.inf.c, winner: o.inf.w, swapTo: o.inf.s, swapFrom: o.inf.f, newPac: o.inf.n, drawn: !!o.inf.d, caughtDur: o.inf.cd, tk: o.inf.tk, gain: o.inf.g };
     o.sc.forEach((v, i) => S.players[i].score = v);
     o.kd.forEach((v, i) => S.players[i].kind = v === 2 ? 'none' : v ? 'human' : 'bot');
     const w = S.maze.w;
     o.e.forEach((a, i) => {
       const e = S.ents[i];
-      e.tx = a[0]; e.ty = a[1]; e.dir = a[2]; e.gs = a[3]; e.fright = !!a[4];
+      e.tx = a[0]; e.ty = a[1]; e.dir = a[2]; e.gs = a[3]; e.fright = !!a[4]; e.eagle = !!a[5];
       e.role = S.players[i].kind === 'none' ? 'off' : i === o.pac ? 'pac' : 'ghost';
       if (S._fresh || prevPac !== o.pac || Math.abs(wrapDx(e.tx - e.x, w)) > 3 || Math.abs(e.ty - e.y) > 3) { e.x = e.tx; e.y = e.ty; }
     });
@@ -609,10 +658,10 @@
     const o = {
       t: 's', ph: g.phase, pt: +g.phaseTimer.toFixed(2), pac: g.pac, pw: +g.power.toFixed(2), pm: g.powerMax,
       mz: g.mazeIndex, lv: g.level, li: g.lives, rd: g.round, tg: g.target, th: g.theme,
-      e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0]),
+      e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0, e.eagle ? 1 : 0]),
       sc: g.players.map(p => p.score), kd: g.players.map(p => p.kind === 'none' ? 2 : p.kind === 'bot' ? 0 : 1),
       fr: g.fruit ? [g.fruit.x, g.fruit.y, g.fruit.type] : 0,
-      inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo, f: g.info.swapFrom, n: g.info.newPac, d: g.info.drawn ? 1 : 0, cd: g.info.caughtDur },
+      inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo, f: g.info.swapFrom, n: g.info.newPac, d: g.info.drawn ? 1 : 0, cd: g.info.caughtDur, tk: g.info.tk, g: g.info.gain },
       ev: pendingEv,
     };
     if (g.dotsRev !== lastRev) { o.d = Array.from(g.dots).join(''); lastRev = g.dotsRev; }
@@ -626,6 +675,10 @@
         case 'power': Sfx.power(); break;
         case 'eatghost': Sfx.eatGhost(); Render.addFx({ x: ev.x, y: ev.y, text: String(ev.pts), color: '#8ecbff' }); break;
         case 'fruit': Sfx.fruit(); Render.addFx({ x: ev.x, y: ev.y, text: String(ev.pts), color: '#ffb3e6' }); break;
+        case 'gfruit':
+          Sfx.fruit(); Render.addFx({ x: ev.x, y: ev.y, text: String(ev.pts), color: PLAYER_COLORS[ev.p] });
+          toast(tr('eagleGot', whoOf(S, ev.p)), 2600);
+          break;
         case 'caught':
           Sfx.caught();
           if (S.mode === 'versus') Render.addFx({ x: ev.x, y: ev.y, text: '+' + (ev.pts || PAC_BONUS), color: PLAYER_COLORS[ev.to != null ? ev.to : ev.by] });
@@ -641,7 +694,11 @@
           break;
         case 'start': Sfx.start(); break;
         case 'go': Sfx.click(); Sfx.life(); break;
-        case 'clear': Sfx.clear(); break;
+        case 'clear':
+          Sfx.clear();
+          if (S.mode === 'versus' && ev.x != null) Render.addFx({ x: ev.x, y: ev.y, text: '+' + ev.pts, color: PLAYER_COLORS[ev.p] });
+          break;
+        case 'tally': Sfx.click(); break;
         case 'life': Sfx.life(); break;
         case 'gameover': Sfx.stopSiren(); Sfx.win(); setTimeout(showResults, 1400); break;
       }
@@ -703,7 +760,7 @@
     if (mode === 'host') {
       if (!botsOn() && humanCount() < 2) { toast(tr('needTwo'), 3000); return; }
       cfgLast = onlineCfg();
-    }
+    } else if (cfgLast.votes) cfgLast.mazeOrder = drawStage(cfgLast.votes);
     startGame(mode, cfgLast);
   };
   $('#btnResMenu').onclick = () => { cleanupAll(); show('scr-title'); };
@@ -744,9 +801,9 @@
     if (Sfx.muted) return null;
     if (myRole === 'phone') return null;
     if (!S || mode === 'menu') return 'menu';
-    if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught') return null;
+    if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught' || S.phase === 'tally') return null;
     if (S.power > 0 && S.phase === 'play') return 'power';
-    return 'stage' + ((S.round || 0) % 4);
+    return 'stage' + (Math.max(0, S.mazeIndex || 0) % 5);
   }
 
   // fundo em pixels: raios girando na cor do jogador, com pontilhado de portátil
