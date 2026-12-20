@@ -1,0 +1,110 @@
+// Entrada: teclados (vários jogadores no mesmo teclado), controles e toque
+const Input = (() => {
+  const KEYSETS = {
+    arrows: { ArrowUp: 1, ArrowDown: 2, ArrowLeft: 3, ArrowRight: 4 },
+    wasd: { KeyW: 1, KeyS: 2, KeyA: 3, KeyD: 4 },
+    ijkl: { KeyI: 1, KeyK: 2, KeyJ: 3, KeyL: 4 },
+    numpad: { Numpad8: 1, Numpad5: 2, Numpad2: 2, Numpad4: 3, Numpad6: 4 },
+  };
+  const DEVICES = [
+    { id: 'kb:main', label: 'Teclado: Setas + WASD' },
+    { id: 'kb:arrows', label: 'Teclado: Setas' },
+    { id: 'kb:wasd', label: 'Teclado: WASD' },
+    { id: 'kb:ijkl', label: 'Teclado: IJKL' },
+    { id: 'kb:numpad', label: 'Teclado: Numpad 8456' },
+    { id: 'gp:0', label: 'Controle 1' },
+    { id: 'gp:1', label: 'Controle 2' },
+    { id: 'gp:2', label: 'Controle 3' },
+    { id: 'gp:3', label: 'Controle 4' },
+  ];
+  // pilha de teclas pressionadas por conjunto (a última vence)
+  const stacks = { arrows: [], wasd: [], ijkl: [], numpad: [] };
+  let touchDir = 0;
+  const listeners = [];
+
+  window.addEventListener('keydown', (e) => {
+    for (const set in KEYSETS) {
+      const d = KEYSETS[set][e.code];
+      if (d) {
+        const st = stacks[set];
+        const i = st.indexOf(d); if (i >= 0) st.splice(i, 1);
+        st.push(d);
+        if (!e.target || !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) e.preventDefault();
+      }
+    }
+    listeners.forEach(f => f(e));
+  });
+  window.addEventListener('keyup', (e) => {
+    for (const set in KEYSETS) {
+      const d = KEYSETS[set][e.code];
+      if (d) { const st = stacks[set]; const i = st.indexOf(d); if (i >= 0) st.splice(i, 1); }
+    }
+  });
+  window.addEventListener('blur', () => { for (const s in stacks) stacks[s].length = 0; });
+
+  function kb(set) { const st = stacks[set]; return st.length ? st[st.length - 1] : 0; }
+  function gp(i) {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const p = pads && pads[i];
+    if (!p) return 0;
+    const b = (n) => p.buttons[n] && p.buttons[n].pressed;
+    if (b(12)) return 1; if (b(13)) return 2; if (b(14)) return 3; if (b(15)) return 4;
+    const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    if (Math.max(Math.abs(ax), Math.abs(ay)) > 0.5) {
+      if (Math.abs(ax) > Math.abs(ay)) return ax < 0 ? 3 : 4;
+      return ay < 0 ? 1 : 2;
+    }
+    return 0;
+  }
+  function gpButton(i, n) {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const p = pads && pads[i];
+    return !!(p && p.buttons[n] && p.buttons[n].pressed);
+  }
+
+  function read(dev) {
+    if (!dev) return 0;
+    if (dev === 'kb:main') return kb('arrows') || kb('wasd');
+    if (dev.startsWith('kb:')) return kb(dev.slice(3));
+    if (dev.startsWith('gp:')) return gp(+dev.slice(3));
+    if (dev === 'touch') return touchDir;
+    if (dev === 'any') return kb('arrows') || kb('wasd') || gp(0) || touchDir;
+    return 0;
+  }
+
+  // --- toque: deslizar em qualquer lugar + direcional na tela
+  function setupTouch(el) {
+    let sx = 0, sy = 0, active = false;
+    el.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; active = true;
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (!active) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
+        touchDir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 3 : 4) : (dy < 0 ? 1 : 2);
+        sx = t.clientX; sy = t.clientY;
+      }
+      e.preventDefault();
+    }, { passive: false });
+    el.addEventListener('touchend', () => { active = false; }, { passive: true });
+  }
+  function setupDpad(root) {
+    root.querySelectorAll('[data-dir]').forEach(btn => {
+      const d = +btn.dataset.dir;
+      const on = (e) => { touchDir = d; btn.classList.add('on'); e.preventDefault(); };
+      const off = () => btn.classList.remove('on');
+      btn.addEventListener('touchstart', on, { passive: false });
+      btn.addEventListener('mousedown', on);
+      btn.addEventListener('touchend', off); btn.addEventListener('mouseup', off); btn.addEventListener('mouseleave', off);
+    });
+  }
+
+  return {
+    DEVICES, read, gpButton, setupTouch, setupDpad,
+    onKey(f) { listeners.push(f); },
+    resetTouch() { touchDir = 0; },
+    isTouch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
+  };
+})();

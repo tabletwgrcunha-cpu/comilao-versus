@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Comilão Versus</title>
+<style>
+@font-face { font-family: 'Press Start 2P'; src: url(fonts/PressStart2P-latin.woff2) format('woff2'); font-display: swap; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; font-family: 'Press Start 2P', monospace; touch-action: none; user-select: none; -webkit-user-select: none; }
+canvas#game { position: fixed; inset: 0; display: block; }
+.screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; overflow-y: auto; padding: 18px; touch-action: pan-y;
+  background: radial-gradient(ellipse at 50% 30%, #1c1050 0%, #070414 65%); z-index: 10; }
+.screen.on { display: flex; }
+.panel { width: min(680px, 100%); text-align: center; }
+h1 { font-size: clamp(22px, 6vw, 48px); margin: 0 0 6px; letter-spacing: 2px; line-height: 1.3;
+  background: linear-gradient(90deg, #ff3b3b, #ff9f1c, #ff79d6, #3b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 10px #8b5cff88); }
+h2 { font-size: clamp(14px, 3.4vw, 22px); color: #ffe066; margin: 4px 0 16px; }
+p, li { font-size: 11px; line-height: 1.9; color: #ddd; }
+.sub { font-size: 10px; color: #aab; margin-bottom: 22px; }
+button, select, input { font-family: inherit; }
+.btn { display: block; width: 100%; margin: 10px auto; padding: 15px 12px; font-size: clamp(11px, 2.6vw, 14px); color: #fff; background: #1d1645; border: 3px solid #8b5cff; border-radius: 10px; cursor: pointer; box-shadow: 0 4px 0 #4a2fa8; transition: transform .08s, background .15s; }
+.btn:hover, .btn:focus { background: #2c2170; outline: none; transform: translateY(-1px); }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #4a2fa8; }
+.btn.alt { border-color: #19d3b0; box-shadow: 0 4px 0 #0b7a66; }
+.btn.warm { border-color: #ff9f1c; box-shadow: 0 4px 0 #a65d00; }
+.btn.small { display: inline-block; width: auto; padding: 10px 14px; font-size: 10px; margin: 6px; }
+.row { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 8px 0; padding: 10px; border-radius: 10px; background: #0f0b28; border: 2px solid #2a2160; }
+.row .tag { font-size: 12px; min-width: 120px; text-align: left; }
+select, input[type=text] { background: #120d30; color: #fff; border: 2px solid #5a46c0; border-radius: 8px; padding: 10px; font-size: 10px; max-width: 60%; }
+input[type=text] { text-transform: uppercase; font-size: 22px; text-align: center; width: 190px; letter-spacing: 6px; max-width: 100%; }
+.code { font-size: clamp(30px, 9vw, 56px); color: #ffe066; letter-spacing: 10px; margin: 8px 0; text-shadow: 0 0 14px #ffb70388; }
+.status { font-size: 10px; color: #9fd; min-height: 18px; margin: 8px 0; line-height: 1.8; }
+.status.err { color: #ff7777; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; margin-right: 8px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+@media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } .row .tag { min-width: 80px; } }
+.howto { text-align: left; max-width: 720px; }
+.howto b { color: #ffe066; }
+#hudBtns { position: fixed; right: 8px; bottom: 8px; z-index: 6; display: none; gap: 6px; }
+#hudBtns button { font-family: inherit; font-size: 10px; background: #000a; color: #fff; border: 2px solid #555; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+#dpad { position: fixed; z-index: 5; display: none; width: 210px; height: 210px; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); }
+#dpad div { position: absolute; width: 72px; height: 72px; background: #ffffff1c; border: 2px solid #ffffff44; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fffb; }
+#dpad div.on { background: #ffffff55; }
+#dpad [data-dir="1"] { left: 69px; top: 0; } #dpad [data-dir="2"] { left: 69px; bottom: 0; }
+#dpad [data-dir="3"] { left: 0; top: 69px; } #dpad [data-dir="4"] { right: 0; top: 69px; }
+#dpad.corner { left: auto; right: 12px; transform: none; opacity: .75; width: 170px; height: 170px; }
+#dpad.corner div { width: 58px; height: 58px; }
+#dpad.corner [data-dir="1"] { left: 56px; } #dpad.corner [data-dir="2"] { left: 56px; }
+#dpad.corner [data-dir="3"] { top: 56px; } #dpad.corner [data-dir="4"] { top: 56px; }
+#banner { position: fixed; left: 0; right: 0; z-index: 6; display: none; text-align: center; font-size: 11px; padding: 10px; background: #000c; line-height: 1.7; }
+#toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 30; background: #000d; border: 2px solid #8b5cff; border-radius: 10px; padding: 10px 14px; font-size: 10px; display: none; max-width: 90vw; text-align: center; line-height: 1.7; }
+.results .row { justify-content: flex-start; gap: 14px; font-size: 13px; }
+.results .row .sc { margin-left: auto; }
+.crown { color: #ffe066; }
+.mascots { height: 70px; margin: 4px auto 10px; display: block; }
+.foot { font-size: 8px; color: #667; margin-top: 18px; line-height: 1.8; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- TÍTULO -->
+<section class="screen on" id="scr-title">
+  <div class="panel">
+    <canvas class="mascots" id="mascots" width="420" height="70"></canvas>
+    <h1>COMILÃO<br>VERSUS</h1>
+    <div class="sub">1 comilão contra 3 fantasmas — quem pegar o comilão vira o comilão!</div>
+    <button class="btn" data-go="local">👥 VERSUS LOCAL (MESMA TELA)</button>
+    <button class="btn" data-go="solo">🕹️ UM JOGADOR</button>
+    <button class="btn alt" data-go="online">🌐 ONLINE</button>
+    <button class="btn warm" data-go="phonehost">📺 MODO CELULAR (TV + CELULAR)</button>
+    <button class="btn alt" data-go="join">📱 ENTRAR COM CODIGO</button>
+    <button class="btn small" data-go="howto">COMO JOGAR</button>
+    <button class="btn small" id="btnFsTitle">TELA CHEIA</button>
+    <div class="foot">Jogo original. Personagens, labirintos e sons criados para este jogo.<br>Fonte Press Start 2P (SIL OFL).</div>
+  </div>
+</section>
+
+<!-- UM JOGADOR -->
+<section class="screen" id="scr-solo">
+  <div class="panel">
+    <h2>UM JOGADOR</h2>
+    <button class="btn warm" id="btnClassic">CLÁSSICO<br><span style="font-size:9px;color:#ccc">Você é sempre o Comilão, com vidas e níveis</span></button>
+    <button class="btn" id="btnModern">MODERNO (VERSUS COM BOTS)<br><span style="font-size:9px;color:#ccc">Comilão sorteado; pegue o comilão para virar ele</span></button>
+    <div class="row"><span class="tag">META</span>
+      <select id="soloTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
+    <div class="row"><span class="tag">CONTROLE</span><span style="font-size:9px;color:#aab">Setas / WASD / Controle / Deslizar</span></div>
+    <button class="btn small" data-go="title">◀ VOLTAR</button>
+  </div>
+</section>
+
+<!-- CONFIGURAÇÃO LOCAL / MODO CELULAR -->
+<section class="screen" id="scr-local">
+  <div class="panel">
+    <h2 id="localTitle">VERSUS LOCAL</h2>
+    <div id="phoneBox" style="display:none">
+      <p>No celular, abra este jogo, toque em <b>ENTRAR COM CODIGO</b> e digite:</p>
+      <div class="code" id="phoneCode">····</div>
+      <div class="status" id="phoneStatus">Criando sala...</div>
+      <p style="font-size:9px;color:#aab">Os fantasmas jogam aqui na TV/computador. Quem for o Comilão pega o celular!</p>
+    </div>
+    <div id="slots"></div>
+    <div class="grid2">
+      <div class="row"><span class="tag">META</span>
+        <select id="localTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
+      <div class="row"><span class="tag">LABIRINTO</span>
+        <select id="localMaze"><option value="-1">Rodízio</option></select></div>
+    </div>
+    <div class="status err" id="localWarn"></div>
+    <button class="btn warm" id="btnStartLocal">▶ COMEÇAR</button>
+    <button class="btn small" id="btnBackLocal">◀ VOLTAR</button>
+  </div>
+</section>
+
+<!-- ONLINE -->
+<section class="screen" id="scr-online">
+  <div class="panel">
+    <h2>ONLINE</h2>
+    <p>Crie uma sala e passe o código para seus amigos. Vagas vazias viram bots.</p>
+    <button class="btn alt" id="btnCreateRoom">CRIAR SALA</button>
+    <p style="margin-top:20px">Ou entre numa sala:</p>
+    <input type="text" id="joinCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off">
+    <button class="btn" id="btnJoin">ENTRAR</button>
+    <div class="status" id="onlineStatus"></div>
+    <button class="btn small" data-go="title">◀ VOLTAR</button>
+  </div>
+</section>
+
+<!-- SALA DO ANFITRIÃO -->
+<section class="screen" id="scr-lobby">
+  <div class="panel">
+    <h2>SALA ONLINE</h2>
+    <p>Código da sala:</p>
+    <div class="code" id="lobbyCode">····</div>
+    <div class="status" id="lobbyStatus">Criando sala...</div>
+    <div id="lobbySlots"></div>
+    <div class="row"><span class="tag">META</span>
+      <select id="lobbyTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
+    <button class="btn warm" id="btnStartOnline">▶ COMEÇAR</button>
+    <button class="btn small" id="btnLeaveLobby">◀ SAIR</button>
+  </div>
+</section>
+
+<!-- AGUARDANDO (CONVIDADO) -->
+<section class="screen" id="scr-wait">
+  <div class="panel">
+    <h2 id="waitTitle">CONECTANDO...</h2>
+    <div class="status" id="waitStatus"></div>
+    <div id="waitSlots"></div>
+    <button class="btn small" id="btnLeaveWait">◀ SAIR</button>
+  </div>
+</section>
+
+<!-- COMO JOGAR -->
+<section class="screen" id="scr-howto">
+  <div class="panel howto">
+    <h2>COMO JOGAR</h2>
+    <p>• Um jogador é o <b>Comilão</b> e os outros três são <b>fantasmas</b>. Quem começa como Comilão é <b>sorteado</b> e já ganha <b>1600 pontos</b>.</p>
+    <p>• Cada jogador tem sempre a mesma cor: <span style="color:#ff3b3b">J1 vermelho</span>, <span style="color:#3b8bff">J2 azul</span>, <span style="color:#ff79d6">J3 rosa</span>, <span style="color:#ff9f1c">J4 laranja</span> — seja comilão ou fantasma.</p>
+    <p>• O <b>Comilão vê o labirinto inteiro</b>. Os <b>fantasmas só enxergam ao redor de si</b> (cada um na sua telinha). Fique de olho no radar: bolinhas sumindo mostram onde o comilão está!</p>
+    <p>• Bolinha = 10, superbolinha = 50 (deixa os fantasmas assustados), fantasmas = 200/400/800/1600, frutas dão bônus.</p>
+    <p>• O fantasma que <b>pegar o Comilão</b> rouba os <b>1600 pontos</b> dele e <b>vira o novo Comilão</b>.</p>
+    <p>• Quem chegar primeiro à <b>meta de pontos</b> vence!</p>
+    <p>• <b>Modo Celular:</b> os fantasmas jogam na TV/computador e o Comilão joga no celular, como nos velhos tempos do portátil ligado no console. Quando alguém vira Comilão, pega o celular!</p>
+    <p>• <b>Controles:</b> Setas, WASD, IJKL, Numpad (8 4 5 6), controles (direcional/analógico) ou deslizar o dedo. <b>Esc/P</b> pausa. <b>M</b> liga/desliga o som. <b>F</b> tela cheia.</p>
+    <button class="btn small" data-go="title">◀ VOLTAR</button>
+  </div>
+</section>
+
+<!-- RESULTADO -->
+<section class="screen" id="scr-results" style="background:#000c">
+  <div class="panel results">
+    <h2 id="resTitle">FIM DE JOGO</h2>
+    <div id="resList"></div>
+    <button class="btn warm" id="btnAgain">JOGAR DE NOVO</button>
+    <button class="btn small" id="btnResMenu">MENU</button>
+  </div>
+</section>
+
+<!-- PAUSA -->
+<section class="screen" id="scr-pause" style="background:#000b">
+  <div class="panel">
+    <h2>PAUSADO</h2>
+    <button class="btn" id="btnResume">CONTINUAR</button>
+    <button class="btn small" id="btnMute">SOM: LIGADO</button>
+    <button class="btn small" id="btnFs">TELA CHEIA</button>
+    <button class="btn small" id="btnQuit">SAIR PARA O MENU</button>
+  </div>
+</section>
+
+<div id="banner"></div>
+<div id="dpad"><div data-dir="1">▲</div><div data-dir="3">◀</div><div data-dir="4">▶</div><div data-dir="2">▼</div></div>
+<div id="hudBtns"><button id="hbPause">❚❚</button></div>
+<div id="toast"></div>
+
+<script src="js/peerjs.min.js"></script>
+<script src="js/maze.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/net.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
