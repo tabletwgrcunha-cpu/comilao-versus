@@ -54,6 +54,10 @@ São 5 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
 - **Comilão:** mapa à esquerda e painel laranja à direita com a meta e um cartão por jogador. No celular em pé o
   painel vira uma faixa em cima do mapa. No clássico o painel mostra nível, pontos e vidas.
 - **Total:** depois de cada captura, um círculo por jogador com GANHOU/PERDEU, os pontos e o que mudou na rodada.
+- **Passar a vez:** depois do total, quem pegou o Comilão brilha com raios e quem foi pego treme.
+  No modo TV um celular desliza até quem vai pegar o celular ("Pegue o celular e aperte COMEÇAR"), e o celular do
+  Comilão anterior mostra "OLHE PARA A TELA DA TV!" na cor dele. No versus local o celular gira para a vertical e vira
+  a tela do Comilão; no online um monitor chega e sai de cena. Depois os fantasmas voam para os seus círculos.
 - **Vitória:** letras saltitantes, o vencedor pulando em cima dos outros e a lista com a pontuação de todos.
 
 ## Pontos, frutas e tela de total

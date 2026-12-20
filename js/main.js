@@ -383,7 +383,7 @@
     const bots = botsOn();
     slots[0].name = myName();
     return {
-      mode: 'versus', target: +$('#lobbyTarget').value,
+      mode: 'versus', online: true, target: +$('#lobbyTarget').value,
       noBotPac: bots && $('#lobbyNoBot').checked && humanCount() >= 2,
       players: slots.map(s => ({ kind: s.type === 'bot' ? (bots ? 'bot' : 'none') : 'human', label: s.name || '' })),
       colors: slots.map((s, i) => s.color || DEFAULT_COLORS[i]),
@@ -590,7 +590,7 @@
     S.phase = o.ph; S.phaseTimer = o.pt; S.pac = o.pac; S.power = o.pw; S.powerMax = o.pm;
     S.level = o.lv; S.lives = o.li; S.round = o.rd; S.target = o.tg; S.theme = o.th;
     S.fruit = o.fr ? { x: o.fr[0], y: o.fr[1], type: o.fr[2] } : null;
-    S.info = { catcher: o.inf.c, winner: o.inf.w, swapTo: o.inf.s, swapFrom: o.inf.f, newPac: o.inf.n, drawn: !!o.inf.d, caughtDur: o.inf.cd, tk: o.inf.tk, gain: o.inf.g };
+    S.info = { catcher: o.inf.c, winner: o.inf.w, swapTo: o.inf.s, swapFrom: o.inf.f, newPac: o.inf.n, drawn: !!o.inf.d, caughtDur: o.inf.cd, tk: o.inf.tk, gain: o.inf.g, swapPrev: o.inf.sp, hdev: o.inf.hv };
     o.sc.forEach((v, i) => S.players[i].score = v);
     o.kd.forEach((v, i) => S.players[i].kind = v === 2 ? 'none' : v ? 'human' : 'bot');
     const w = S.maze.w;
@@ -661,7 +661,7 @@
       e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0, e.eagle ? 1 : 0]),
       sc: g.players.map(p => p.score), kd: g.players.map(p => p.kind === 'none' ? 2 : p.kind === 'bot' ? 0 : 1),
       fr: g.fruit ? [g.fruit.x, g.fruit.y, g.fruit.type] : 0,
-      inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo, f: g.info.swapFrom, n: g.info.newPac, d: g.info.drawn ? 1 : 0, cd: g.info.caughtDur, tk: g.info.tk, g: g.info.gain },
+      inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo, f: g.info.swapFrom, n: g.info.newPac, d: g.info.drawn ? 1 : 0, cd: g.info.caughtDur, tk: g.info.tk, g: g.info.gain, sp: g.info.swapPrev, hv: g.info.hdev },
       ev: pendingEv,
     };
     if (g.dotsRev !== lastRev) { o.d = Array.from(g.dots).join(''); lastRev = g.dotsRev; }
@@ -805,7 +805,7 @@
     if (Sfx.muted) return null;
     if (myRole === 'phone') return null;
     if (!S || mode === 'menu') return 'menu';
-    if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught' || S.phase === 'tally') return null;
+    if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught' || S.phase === 'tally' || S.phase === 'handoff') return null;
     if (S.power > 0 && S.phase === 'play') return 'power';
     return 'stage' + (Math.max(0, S.mazeIndex || 0) % 5);
   }

@@ -11,7 +11,8 @@ const GS_HOUSE = 0, GS_LEAVING = 1, GS_ACTIVE = 2, GS_EYES = 3, GS_ENTER = 4;
 const PAC_BONUS = 1600;
 const VISION = 5.5; // raio de visão dos fantasmas (em casas)
 const VISION_EAGLE = 10; // visão de águia: fantasma que comeu a fruta enxerga bem mais longe
-const TALLY_TIME = 4.2; // tela de total depois de pegar o Comilão / passar de fase
+const TALLY_TIME = 4.2;
+const HANDOFF_TIME = 2.6; // animação de passar a vez (local/online) // tela de total depois de pegar o Comilão / passar de fase
 const FRUITS = [
   { name: 'Cereja', pts: 100 }, { name: 'Morango', pts: 300 }, { name: 'Laranja', pts: 500 },
   { name: 'Maçã', pts: 700 }, { name: 'Uva', pts: 1000 }, { name: 'Melancia', pts: 2000 },
@@ -27,6 +28,7 @@ class Game {
     this.mode = cfg.mode || 'versus';
     this.target = cfg.target || 7000;
     this.phoneMode = !!cfg.phoneMode;
+    this.online = !!cfg.online;
     this.players = cfg.players.map((p, i) => ({ i, kind: p.kind, score: 0, label: p.label || '' }));
     this.mazeOrder = cfg.mazeOrder || MAZE_DEFS.map((d, i) => i);
     this.round = 0;
@@ -55,6 +57,7 @@ class Game {
     this.setPhase('ready', 2.4);
     this.emit({ k: 'start' });
     // modo TV: se o primeiro Comilão é humano, espera ele pegar o celular e apertar COMEÇAR
+    this.info.swapPrev = null;
     if (this.phoneMode && this.players[this.pac].kind === 'human') this.waitPhone(null, this.pac);
   }
 
@@ -72,7 +75,7 @@ class Game {
   go() {
     if (this.phase !== 'swap') return;
     this.info.swapTo = null;
-    this.setPhase('ready', 2.0);
+    this.setPhase('ready', 3.0); // tempo para a animação dos círculos voltando para o lugar
     this.emit({ k: 'go', p: this.pac });
   }
 
@@ -166,6 +169,11 @@ class Game {
         this.phaseTimer -= dt;
         this.idleGhosts(dt);
         if (this.phaseTimer <= 0) { if (this.info.tk === 'clear') this.nextMaze(); else this.swapPac(); }
+        break;
+      case 'handoff':
+        this.phaseTimer -= dt;
+        this.idleGhosts(dt);
+        if (this.phaseTimer <= 0) { this.info.swapTo = null; this.setPhase('ready', 3.0); }
         break;
       case 'gameover': break;
     }
@@ -456,8 +464,15 @@ class Game {
       this.pac = next;
       this.resetPositions();
       this.info.drawn = false;
+      this.info.swapPrev = prev;
       if (this.phoneMode && this.players[next].kind === 'human') this.waitPhone(this.players[prev].kind === 'human' ? prev : null, next);
-      else { this.info.swapTo = null; this.setPhase('ready', 2.0); this.emit({ k: 'newpac', p: next, from: prev }); }
+      else {
+        // animação de passar a vez: no local o celular vira a tela do Comilão; no online (e na TV com bot) um monitor sai de cena
+        this.info.swapTo = next;
+        this.info.hdev = this.online || this.phoneMode ? 'monitor' : 'rotate';
+        this.setPhase('handoff', HANDOFF_TIME);
+        this.emit({ k: 'newpac', p: next, from: prev });
+      }
     }
   }
 

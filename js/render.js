@@ -1156,16 +1156,12 @@ const Render = (() => {
     const a = Math.min(1, el / 0.35);
     ctx.save();
     ctx.globalAlpha = a; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    const portrait = W < H * 0.9;
-    const n = order.length;
-    const cols = portrait ? Math.min(2, n) : n, rows = Math.ceil(n / cols);
-    const top = Math.min(H * 0.2, W * 0.16);
-    goalBadge(S, W / 2, H * 0.02, top * 0.42);
-    const cellW = W / cols, cellH = (H - top) / rows;
-    const r = Math.min(cellW * 0.36, cellH * 0.27);
+    const G = rowGeom(order);
+    goalBadge(S, W / 2, H * 0.02, G.top * 0.42);
+    const r = G.r;
     order.forEach((i, idx) => {
       const pl = S.players[i], bot = pl.kind === 'bot', col = PLAYER_COLORS[i];
-      const cx = cellW * (idx % cols + 0.5), cy = top + cellH * (Math.floor(idx / cols)) + cellH * 0.45;
+      const cx = G.at[idx].x, cy = G.at[idx].y;
       const pop = Math.min(1, Math.max(0, (el - 0.1 - idx * 0.12) / 0.35));
       const sc0 = pop < 1 ? 1 - Math.pow(1 - pop, 3) + Math.sin(pop * Math.PI) * 0.15 : 1;
       ctx.save(); ctx.globalAlpha = a * Math.min(1, pop * 2); ctx.translate(cx, cy); ctx.scale(sc0, sc0);
@@ -1209,6 +1205,222 @@ const Render = (() => {
       }
       ctx.restore();
     });
+    ctx.restore();
+  }
+
+  function rowGeom(order) {
+    const portrait = W < H * 0.9;
+    const n = order.length;
+    const cols = portrait ? Math.min(2, n) : n, rows = Math.ceil(n / cols);
+    const top = Math.min(H * 0.2, W * 0.16);
+    const cellW = W / cols, cellH = (H - top) / rows;
+    const r = Math.min(cellW * 0.36, cellH * 0.27, portrait ? 1e9 : H * 0.17);
+    const at = order.map((i, idx) => ({ x: cellW * (idx % cols + 0.5), y: top + cellH * Math.floor(idx / cols) + (portrait ? cellH * 0.45 : Math.min(cellH * 0.45, r * 1.6 + H * 0.06)) }));
+    return { top, r, at, portrait, cellH };
+  }
+
+  // ---------- modo TV: troca do celular no estilo da tela de total
+  // quem pegou o Comilão brilha com raios, quem foi pego treme; seta + celular indo até quem vai pegar o celular
+  function drawPhoneIcon(x, y, s, glow, t) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 3) * 0.05);
+    const w = s * 0.62, h = s;
+    ctx.shadowColor = glow; ctx.shadowBlur = s * 0.3;
+    ctx.fillStyle = '#2a2550'; roundRect(ctx, -w / 2, -h / 2, w, h, s * 0.1); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = Math.max(2, s * 0.035); ctx.strokeStyle = '#8b7bff'; ctx.stroke();
+    const sg = ctx.createLinearGradient(0, -h / 2, 0, h / 2); sg.addColorStop(0, '#5fe0c8'); sg.addColorStop(1, '#2a7ab0');
+    ctx.fillStyle = sg; roundRect(ctx, -w / 2 + s * 0.05, -h / 2 + s * 0.11, w - s * 0.1, h - s * 0.22, s * 0.04); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(-w / 2 + s * 0.05, -h / 2 + s * 0.11); ctx.lineTo(w * 0.1, -h / 2 + s * 0.11); ctx.lineTo(-w / 2 + s * 0.05, h * 0.05); ctx.fill();
+    ctx.fillStyle = '#111'; roundRect(ctx, -s * 0.08, -h / 2 + s * 0.035, s * 0.16, s * 0.035, s * 0.02); ctx.fill();
+    ctx.fillStyle = '#8b7bff'; ctx.beginPath(); ctx.arc(0, h / 2 - s * 0.055, s * 0.03, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawMonitor(x, y, s, glow, t) {
+    ctx.save(); ctx.translate(x, y);
+    const w = s * 1.25, h = s * 0.8;
+    ctx.shadowColor = glow; ctx.shadowBlur = s * 0.3;
+    ctx.fillStyle = '#2a2550'; roundRect(ctx, -w / 2, -h / 2 - s * 0.1, w, h, s * 0.06); ctx.fill();
+    ctx.shadowBlur = 0; ctx.lineWidth = Math.max(2, s * 0.035); ctx.strokeStyle = '#8b7bff'; ctx.stroke();
+    const sg = ctx.createLinearGradient(0, -h / 2, 0, h / 2); sg.addColorStop(0, '#5fe0c8'); sg.addColorStop(1, '#2a7ab0');
+    ctx.fillStyle = sg; roundRect(ctx, -w / 2 + s * 0.06, -h / 2 - s * 0.04, w - s * 0.12, h - s * 0.13, s * 0.03); ctx.fill();
+    ctx.fillStyle = '#2a2550'; ctx.fillRect(-s * 0.07, h / 2 - s * 0.1, s * 0.14, s * 0.16);
+    roundRect(ctx, -s * 0.32, h / 2 + s * 0.05, s * 0.64, s * 0.08, s * 0.03); ctx.fill();
+    ctx.restore();
+  }
+  function bigArrow(x, y, s) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.beginPath(); ctx.moveTo(-s, -s * 0.12); ctx.lineTo(s * 0.45, -s * 0.12); ctx.lineTo(s * 0.45, -s * 0.32); ctx.lineTo(s, 0);
+    ctx.lineTo(s * 0.45, s * 0.32); ctx.lineTo(s * 0.45, s * 0.12); ctx.lineTo(-s, s * 0.12); ctx.closePath();
+    const g = ctx.createLinearGradient(0, -s * 0.3, 0, s * 0.3); g.addColorStop(0, '#fff27a'); g.addColorStop(1, '#ff9a12');
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = Math.max(2, s * 0.07); ctx.strokeStyle = '#d42a1e'; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.restore();
+  }
+  function sunburst(cx, cy, r, col, t) {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.8);
+    for (let i = 0; i < 20; i++) {
+      ctx.rotate(Math.PI * 2 / 20);
+      const len = r * (1.45 + 0.12 * Math.sin(t * 8 + i * 1.7));
+      ctx.fillStyle = i % 2 ? '#fff27a' : shade(col, 0.5);
+      ctx.beginPath(); ctx.moveTo(r * 0.9, -r * 0.07); ctx.lineTo(len, -r * 0.02); ctx.lineTo(len, r * 0.02); ctx.lineTo(r * 0.9, r * 0.07); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function rowCircle(S, i, cx, cy, r, who, t, scale) {
+    // who: 'ghost' | 'eater' | 'eaterDizzy'
+    const col = PLAYER_COLORS[i];
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale);
+    const gr = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+    gr.addColorStop(0, shade(col, 0.6)); gr.addColorStop(1, shade(col, 0.22));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = r * 0.07; ctx.strokeStyle = shade(col, -0.45); ctx.stroke();
+    ctx.save(); const cs = r / 24; ctx.scale(cs, cs);
+    if (who === 'ghost') drawGhost(ctx, 0, 0, 4, col, t, {});
+    else { ctx.rotate(who === 'eaterDizzy' ? Math.sin(t * 3) * 0.2 : 0); drawEater(ctx, 0, 0, 4, col, who === 'eater' ? t : 0.08, null); }
+    ctx.restore();
+    const tag = tr('P') + (i + 1) + (S.players[i].kind === 'bot' ? ' BOT' : '');
+    ctx.font = `${r * 0.2}px "Press Start 2P", monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = r * 0.06; ctx.strokeStyle = '#000'; ctx.strokeText(tag, r * 0.98, r * 0.95); ctx.fillStyle = '#fff'; ctx.fillText(tag, r * 0.98, r * 0.95);
+    ctx.restore();
+  }
+  function scoreBox(S, i, cx, cy, r, alpha) {
+    ctx.save(); ctx.globalAlpha *= alpha;
+    const bw = r * 1.9, bh = r * 0.42, by = cy + r * 1.12;
+    ctx.fillStyle = '#000'; roundRect(ctx, cx - bw / 2, by, bw, bh, bh * 0.35); ctx.fill();
+    ctx.lineWidth = Math.max(3, r * 0.05); ctx.strokeStyle = PLAYER_COLORS[i]; ctx.stroke();
+    ctx.font = `${bh * 0.5}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.fillText(String(S.players[i].score), cx, by + bh / 2 + 1);
+    ctx.restore();
+  }
+  function phoneSwap(S, layout, a, t) {
+    const to = a.to, prev = a.prev, dev = a.dev || 'phone';
+    const morphed = dev !== 'phone' && t > 1.35; // local/online: troca os personagens sozinho
+    const ids = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
+    const G = rowGeom(ids), r = G.r;
+    const fade = a.end ? Math.max(0, 1 - (performance.now() / 1000 - a.end) / 0.25) : Math.min(1, t / 0.25);
+    ctx.save(); ctx.globalAlpha = fade;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    goalBadge(S, W / 2, H * 0.02, G.top * 0.42);
+    ids.forEach((i, k) => {
+      const p = G.at[k];
+      if (i === to) {
+        sunburst(p.x, p.y, r, PLAYER_COLORS[i], t);
+        rowCircle(S, i, p.x, p.y, r, prev == null || morphed ? 'eater' : 'ghost', t, 1 + 0.03 * Math.sin(t * 6));
+        arcText(prev == null ? tr('pacW') : tr('winnerW'), p.x, p.y, r * 1.18, r * 0.3, '#fff27a', '#ff8a12', '#5a2200');
+      } else if (i === prev) {
+        const jx = Math.sin(t * 50) * r * 0.025;
+        rowCircle(S, i, p.x + (morphed ? 0 : jx), p.y, r, morphed ? 'ghost' : 'eaterDizzy', t, 1);
+        // linhas de choque
+        ctx.save(); ctx.strokeStyle = shade(PLAYER_COLORS[i], 0.6); ctx.lineWidth = Math.max(2, r * 0.03);
+        for (let q = 0; q < 8; q++) {
+          if (morphed || hash2(q, Math.floor(t * 14)) < 0.45) continue;
+          const lx = p.x + (q < 4 ? -1 : 1) * r * (0.75 + (q % 4) * 0.09), ly = p.y + (hash2(q, 7) - 0.5) * r * 0.9;
+          ctx.beginPath(); ctx.moveTo(lx, ly - r * 0.35); ctx.lineTo(lx, ly + r * 0.35); ctx.stroke();
+        }
+        ctx.restore();
+        arcText(tr('loserW'), p.x, p.y, r * 1.18, r * 0.3, '#ffffff', '#4ab8ff', '#0a2a6a');
+      } else rowCircle(S, i, p.x, p.y, r, 'ghost', t, 1);
+      scoreBox(S, i, p.x, p.y, r, 1);
+    });
+    // seta e celular indo até quem vai jogar no celular
+    const k = ids.indexOf(to), target = G.at[Math.max(0, k)];
+    const rowY = Math.min(H - H * 0.17, target.y + r * 2.15);
+    const slide = Math.min(1, Math.max(0, (t - 0.5) / 0.6)), ease = 1 - Math.pow(1 - slide, 3);
+    const ps = Math.min(r * 0.75, H * 0.12);
+    if (slide > 0) {
+      const startX = W * 0.06;
+      let phx = startX + (target.x - startX) * ease;
+      if (dev === 'monitor') {
+        // monitor: chega em quem pegou o Comilão e depois sai de cena pela direita
+        const out = Math.max(0, (t - 1.6) / 0.7);
+        phx += out * out * (W - phx + ps * 2);
+        drawMonitor(phx, rowY, ps, PLAYER_COLORS[to], t);
+      } else if (dev === 'rotate') {
+        // celular: deitado, gira para ficar em pé e cresce virando a tela do Comilão
+        const rot = Math.min(1, Math.max(0, (t - 1.0) / 0.4));
+        const grow = Math.max(0, (t - 1.55) / 0.75), ge = grow * grow;
+        const gx = phx + (W / 2 - phx) * ge, gy = rowY + (H / 2 - rowY) * ge;
+        ctx.save(); ctx.translate(gx, gy); ctx.rotate(-Math.PI / 2 * (1 - rot)); ctx.scale(1 + ge * (H / ps), 1 + ge * (H / ps));
+        drawPhoneIcon(0, 0, ps, PLAYER_COLORS[to], t);
+        ctx.restore();
+        phx = -1e4;
+      } else drawPhoneIcon(phx, rowY, ps, PLAYER_COLORS[to], t);
+      const ax = W * 0.08 + ((t * 0.9) % 1) * Math.min(W * 0.06, Math.max(0, phx - ps - W * 0.16));
+      if (phx - ps > W * 0.14 && t < 1.6) bigArrow(ax + ps * 0.6, rowY, ps * 0.7);
+    }
+    // texto piscando com sublinhado vermelho
+    if (t > 0.9) {
+      const fs = Math.max(10, Math.min(W / 42, H * 0.035));
+      const ty = Math.min(H - fs * 1.4, rowY + ps * 0.75 + fs);
+      const msg = dev !== 'phone' ? tr('newPacIs', whoOf(S, to)) : layout.noPhone ? tr('noPhone') : tr('takePhone2');
+      ctx.save(); ctx.globalAlpha *= Math.floor(t * 2.5) % 2 ? 1 : 0.45;
+      ctx.font = `${fs}px "Press Start 2P", monospace`;
+      const tw = ctx.measureText(msg).width;
+      textC(msg, W / 2, ty, fs, layout.noPhone ? '#ff6b6b' : '#ffe066');
+      ctx.fillStyle = '#d42a1e'; ctx.fillRect(W / 2 - tw / 2 - fs, ty + fs * 0.85, tw + fs * 2, Math.max(2, fs * 0.2));
+      ctx.restore();
+      if (layout.noPhone && dev === 'phone') textC(tr('noPhoneHint'), W / 2, ty + fs * 1.9, fs * 0.7, '#ffb3b3');
+    }
+    ctx.restore();
+  }
+  // depois do COMEÇAR: troca dos personagens, o círculo do novo Comilão sai e os fantasmas voam para os seus lugares
+  const OUTRO = 1.9;
+  function phoneOutro(S, a, t) {
+    const ids = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
+    const G = rowGeom(ids), r = G.r;
+    const L = a.rect ? ghostLayout(S, a.rect) : { ghosts: [], circles: [] };
+    if (a.morphed) t = Math.max(t, 0.13);
+    const bg = t < 0.8 ? 1 : Math.max(0, 1 - (t - 0.8) / 0.9);
+    ctx.save();
+    ctx.globalAlpha = bg; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+    if (t < 0.8) goalBadge(S, W / 2, H * 0.02, G.top * 0.42);
+    const flash = Math.max(0, 1 - Math.abs(t - 0.12) / 0.12);
+    ids.forEach((i, k) => {
+      const p = G.at[k];
+      if (i === a.to) {
+        const sc = t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.3);
+        if (sc <= 0) return;
+        ctx.save(); ctx.globalAlpha = sc;
+        sunburst(p.x, p.y, r * sc, PLAYER_COLORS[i], t);
+        rowCircle(S, i, p.x, p.y, r, t < 0.12 ? 'ghost' : 'eater', t, sc);
+        scoreBox(S, i, p.x, p.y, r, sc);
+        if (!a.morphed) drawPhoneIcon(p.x, Math.min(H - H * 0.17, p.y + r * 2.15) + Math.max(0, t - 0.3) * H * 1.5, Math.min(r * 0.75, H * 0.12), PLAYER_COLORS[i], t);
+        ctx.restore();
+        return;
+      }
+      // fantasmas: da fileira para o seu círculo na tela dos fantasmas
+      const gi = L.ghosts.indexOf(i), dst = L.circles[gi];
+      const m = !dst ? 0 : Math.min(1, Math.max(0, (t - 0.75) / 0.85));
+      const e = m < 0.5 ? 2 * m * m : 1 - Math.pow(-2 * m + 2, 2) / 2;
+      const cx = dst ? p.x + (dst.x - p.x) * e : p.x, cy = dst ? p.y + (dst.y - p.y) * e : p.y;
+      const rr = dst ? r + (dst.r - r) * e : r;
+      const alpha = dst ? (m < 0.75 ? 1 : Math.max(0, 1 - (m - 0.75) / 0.25)) : Math.max(0, 1 - Math.max(0, t - 0.6) / 0.5);
+      ctx.save(); ctx.globalAlpha = alpha;
+      rowCircle(S, i, cx, cy, rr, t < 0.12 && i === a.prev ? 'eaterDizzy' : 'ghost', t, 1);
+      if (t < 0.75) scoreBox(S, i, p.x, p.y, r, Math.max(0, 1 - t / 0.75));
+      ctx.restore();
+    });
+    if (flash > 0) { ctx.globalAlpha = flash * 0.8; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+  }
+  // celular do modo TV durante o total: tela azul pedindo para olhar a TV
+  function lookAtTv(S) {
+    ctx.save();
+    const bgc = shade(PLAYER_COLORS[S.pac], -0.3); // cor de quem estava com o Comilão
+    ctx.fillStyle = bgc; ctx.fillRect(0, 0, W, H);
+    const u = Math.max(3, Math.floor(Math.min(W, H) / 60));
+    const cx = W / 2, cy = H * 0.42;
+    // TV em blocos de pixel
+    ctx.fillStyle = '#fff'; ctx.fillRect(cx - u * 7, cy - u * 6, u * 14, u * 10);
+    ctx.fillStyle = bgc; ctx.fillRect(cx - u * 6, cy - u * 5, u * 12, u * 8);
+    ctx.fillStyle = '#fff'; ctx.fillRect(cx - u * 2, cy + u * 4, u * 4, u); ctx.fillRect(cx - u * 4, cy + u * 5, u * 8, u);
+    ctx.font = `${u * 3}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TV', cx, cy - u);
+    // setinha pulando
+    const ay = cy + u * 9 + (Math.floor(S.time * 3) % 2) * u;
+    ctx.fillRect(cx - u, ay, u * 2, u); ctx.fillRect(cx - u * 2, ay + u, u * 4, u);
+    const fs = Math.max(8, Math.min(W / 22, u * 2.6));
+    ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.fillStyle = '#ffe066';
+    ctx.fillText(tr('lookTv'), cx, ay + u * 5);
     ctx.restore();
   }
 
@@ -1338,7 +1550,7 @@ const Render = (() => {
   }
 
   // ---------- cena animada de troca entre TV e celular (modo TV)
-  let swapAnim = null;
+  let swapAnim = null, outroAnim = null, ghostRect = null;
   function roundRect(g, x, y, w, h, r) {
     g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
@@ -1663,6 +1875,20 @@ const Render = (() => {
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     ctx.fillStyle = bgPattern(); ctx.save(); ctx.translate(x, y); ctx.fillRect(0, 0, w, h); ctx.restore();
+    const { ghosts, circles, panel, radar, badge } = ghostLayout(S, rect);
+    goalBadge(S, badge.x, badge.y, badge.s);
+    ghosts.forEach((i, k) => { if (circles[k]) circleView(S, circles[k], i, circles[k].tab); });
+    scorePanel(S, panel, opts);
+    radarBox(S, radar, opts);
+    if (S.power > 0 && S.phase === 'play') {
+      const fs = Math.max(9, badge.s * 0.4);
+      textC(`${tr('powerOn')} ${Math.ceil(S.power)}s`, radar.x + radar.w / 2, radar.y - fs * 1.2, fs, '#8ea0ff');
+    }
+    ctx.restore();
+  }
+  // posições dos círculos, placar, radar e meta na tela dos fantasmas
+  function ghostLayout(S, rect) {
+    const { x, y, w, h } = rect;
     const ghosts = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none' && i !== S.pac);
     const n = ghosts.length;
     let circles, panel, radar, badge;
@@ -1689,15 +1915,7 @@ const Render = (() => {
       radar = { x: x + w * 0.6, y: y + h * 0.72, w: w * 0.38, h: h * 0.26 };
       badge = { x: x + w * 0.77, y: y + h * 0.01, s: Math.min(w * 0.06, h * 0.035) };
     }
-    goalBadge(S, badge.x, badge.y, badge.s);
-    ghosts.forEach((i, k) => { if (circles[k]) circleView(S, circles[k], i, circles[k].tab); });
-    scorePanel(S, panel, opts);
-    radarBox(S, radar, opts);
-    if (S.power > 0 && S.phase === 'play') {
-      const fs = Math.max(9, badge.s * 0.4);
-      textC(`${tr('powerOn')} ${Math.ceil(S.power)}s`, radar.x + radar.w / 2, radar.y - fs * 1.2, fs, '#8ea0ff');
-    }
-    ctx.restore();
+    return { ghosts, circles, panel, radar, badge };
   }
 
   function addFx(f) { fx.push(Object.assign({ t: 1.3, color: '#fff' }, f)); }
@@ -1710,6 +1928,7 @@ const Render = (() => {
     const full = { x: 0, y: 0, w: W, h: H };
     const hudH = Math.max(26, Math.min(40, H * 0.06));
     const L = layout.type;
+    ghostRect = L === 'ghosts' ? full : null;
     if (L === 'full') {
       const bottom = layout.bottom || 0;
       if (W >= H * 1.15) {
@@ -1732,22 +1951,32 @@ const Render = (() => {
         hud(S, { x: 0, y: 0, w: lw, h: hudH }, layout);
         fullView(S, { x: 0, y: hudH, w: lw, h: H - hudH });
         ctx.fillStyle = '#222'; ctx.fillRect(lw, 0, 3, H);
-        ghostGrid(S, { x: lw + 3, y: 0, w: W - lw - 3, h: H }, layout);
+        ghostRect = { x: lw + 3, y: 0, w: W - lw - 3, h: H };
+        ghostGrid(S, ghostRect, layout);
       } else {
         const th = H * 0.45;
         hud(S, { x: 0, y: 0, w: W, h: hudH }, layout);
         fullView(S, { x: 0, y: hudH, w: W, h: th - hudH });
-        ghostGrid(S, { x: 0, y: th + 3, w: W, h: H - th - 3 }, layout);
+        ghostRect = { x: 0, y: th + 3, w: W, h: H - th - 3 };
+        ghostGrid(S, ghostRect, layout);
       }
     }
     // cena de troca do modo TV (não aparece no celular, que tem sua própria tela)
     const now = performance.now() / 1000;
     if (S.phase === 'swap' && S.info.swapTo != null && layout.type !== 'full') {
-      if (!swapAnim || swapAnim.end) swapAnim = { start: now, to: S.info.swapTo, from: S.info.swapFrom, first: S.info.swapFrom == null };
+      if (!swapAnim || swapAnim.end) swapAnim = { start: now, to: S.info.swapTo, from: S.info.swapFrom, prev: S.info.swapPrev, first: S.info.swapFrom == null };
       swapAnim.to = S.info.swapTo;
-    } else if (swapAnim && !swapAnim.end) swapAnim.end = now;
-    overlay(S, layout);
-    if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.45)) swapScene(S, layout, swapAnim);
+    } else if (S.phase === 'handoff' && S.info.swapTo != null) {
+      if (!swapAnim || swapAnim.end) swapAnim = { start: now - Math.max(0, HANDOFF_TIME - S.phaseTimer), to: S.info.swapTo, prev: S.info.swapPrev, dev: S.info.hdev || 'rotate' };
+    } else if (swapAnim && !swapAnim.end) {
+      swapAnim.end = now;
+      if (S.phase === 'ready') outroAnim = { start: now, to: swapAnim.to, prev: swapAnim.prev, morphed: !!swapAnim.dev, rect: ghostRect };
+    }
+    if (outroAnim && (now - outroAnim.start > OUTRO || S.phase === 'swap')) outroAnim = null;
+    if (outroAnim) phoneOutro(S, outroAnim, now - outroAnim.start);
+    if (layout.retro && S.phase === 'tally') lookAtTv(S);
+    else if (!outroAnim || now - outroAnim.start > 1.55) overlay(S, layout);
+    if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.25)) phoneSwap(S, layout, swapAnim, now - swapAnim.start);
     if (S.phase === 'gameover' && S.mode === 'versus' && S.info.winner != null) {
       if (vicStart == null) vicStart = now;
       if (now - vicStart > 1.0) victory(S, now - vicStart - 1.0);
