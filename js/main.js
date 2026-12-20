@@ -819,7 +819,7 @@
     if (Sfx.muted) return null;
     if (myRole === 'phone') return null;
     if (!S || mode === 'menu') return 'menu';
-    if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught' || S.phase === 'tally' || S.phase === 'handoff') return null;
+    if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught' || S.phase === 'tally' || S.phase === 'handoff' || S.phase === 'roulette') return null;
     if (S.power > 0 && S.phase === 'play') return 'power';
     return 'stage' + (Math.max(0, S.mazeIndex || 0) % 5);
   }
@@ -862,7 +862,7 @@
   let piShownFor = null;
   function updatePhoneIdle(now) {
     const el = $('#phoneIdle');
-    const want = mode === 'client' && myRole === 'phone' && S && S.maze && S.players[S.pac].kind === 'bot' && S.phase !== 'gameover' && !resultsShown;
+    const want = mode === 'client' && myRole === 'phone' && S && S.maze && S.players[S.pac].kind === 'bot' && S.phase !== 'gameover' && S.phase !== 'roulette' && !resultsShown;
     if (!want) { if (piShownFor != null) { el.classList.remove('on'); piShownFor = null; } return; }
     const p = S.pac;
     if (piShownFor !== p) {

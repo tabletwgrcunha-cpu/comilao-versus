@@ -60,6 +60,8 @@ São 5 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
   outra; no computador (16:9) ficam lado a lado. O Comilão pode desligar a visão 3D e ficar só com o mapa grande
   (**⚙️ CONFIGURAÇÕES → COMILÃO 3D**, botão 🧊 na pausa ou tecla **V**).
 - **Rastro do Comilão:** em todas as telas 3D o chão por onde o Comilão passa fica da cor dele por uns 4 segundos (um rastro curto).
+- **Roleta:** no começo do versus uma plaquinha com o Comilão pula entre os jogadores, vai desacelerando e para em
+  quem foi sorteado ("J3 É O COMILÃO!"). No modo TV o celular pede para olhar a TV enquanto a roleta gira.
 - **Total:** depois de cada captura, um círculo por jogador com GANHOU/PERDEU, os pontos e o que mudou na rodada.
 - **Passar a vez:** depois do total, quem pegou o Comilão brilha com raios e quem foi pego treme.
   No modo TV um celular desliza até quem vai pegar o celular ("Pegue o celular e aperte COMEÇAR"), e o celular do

@@ -93,6 +93,8 @@ const I18N = (() => {
     fruitUp: ['FRUIT!', 'FRUTA!'],
     lookTv: ['LOOK AT THE TV SCREEN!', 'OLHE PARA A TELA DA TV!'],
     pacW: ['CHOMPER', 'COMILÃO'],
+    youArePac: ["YOU'RE THE CHOMPER!", 'VOCÊ É O COMILÃO!'],
+    isThePac: [(n) => `${n} IS THE CHOMPER!`, (n) => `${n} É O COMILÃO!`],
     newPacIs: [(n) => `${n} IS THE NEW CHOMPER!`, (n) => `${n} É O NOVO COMILÃO!`],
     takePhone2: ['Take the phone and press START.', 'Pegue o celular e aperte COMEÇAR.'],
     goalW: ['GOAL', 'META'],

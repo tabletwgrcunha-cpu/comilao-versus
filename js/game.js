@@ -12,6 +12,7 @@ const PAC_BONUS = 1600;
 const VISION = 5.5; // raio de visão dos fantasmas (em casas)
 const VISION_EAGLE = 10; // visão de águia: fantasma que comeu a fruta enxerga bem mais longe
 const TALLY_TIME = 4.2;
+const ROULETTE_TIME = 6.0; // roleta que sorteia o primeiro Comilão
 const HANDOFF_TIME = 2.6; // animação de passar a vez (local/online) // tela de total depois de pegar o Comilão / passar de fase
 const FRUITS = [
   { name: 'Cereja', pts: 100 }, { name: 'Morango', pts: 300 }, { name: 'Laranja', pts: 500 },
@@ -56,9 +57,18 @@ class Game {
     this.resetPositions();
     this.setPhase('ready', 2.4);
     this.emit({ k: 'start' });
-    // modo TV: se o primeiro Comilão é humano, espera ele pegar o celular e apertar COMEÇAR
     this.info.swapPrev = null;
-    if (this.phoneMode && this.players[this.pac].kind === 'human') this.waitPhone(null, this.pac);
+    // versus: primeiro a roleta mostra quem foi sorteado; depois segue como uma troca normal
+    if (this.mode === 'versus') this.setPhase('roulette', ROULETTE_TIME);
+  }
+  // fim da roleta: modo TV com humano espera o celular; senão, animação de passar a vez
+  afterRoulette() {
+    const next = this.pac;
+    this.info.swapPrev = null;
+    if (this.phoneMode && this.players[next].kind === 'human') { this.waitPhone(null, next); return; }
+    this.info.swapTo = next;
+    this.info.hdev = this.online || this.phoneMode ? 'monitor' : 'rotate';
+    this.setPhase('handoff', HANDOFF_TIME);
   }
 
   humans() { return this.players.filter(p => p.kind === 'human').map(p => p.i); }
@@ -169,6 +179,11 @@ class Game {
         this.phaseTimer -= dt;
         this.idleGhosts(dt);
         if (this.phaseTimer <= 0) { if (this.info.tk === 'clear') this.nextMaze(); else this.swapPac(); }
+        break;
+      case 'roulette':
+        this.phaseTimer -= dt;
+        this.idleGhosts(dt);
+        if (this.phaseTimer <= 0) this.afterRoulette();
         break;
       case 'handoff':
         this.phaseTimer -= dt;

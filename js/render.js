@@ -1308,7 +1308,7 @@ const Render = (() => {
     }
     ctx.restore();
   }
-  function rowCircle(S, i, cx, cy, r, who, t, scale) {
+  function rowCircle(S, i, cx, cy, r, who, t, scale, noTag) {
     // who: 'ghost' | 'eater' | 'eaterDizzy'
     const col = PLAYER_COLORS[i];
     ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale);
@@ -1320,9 +1320,11 @@ const Render = (() => {
     if (who === 'ghost') drawGhost(ctx, 0, 0, 4, col, t, {});
     else { ctx.rotate(who === 'eaterDizzy' ? Math.sin(t * 3) * 0.2 : 0); drawEater(ctx, 0, 0, 4, col, who === 'eater' ? t : 0.08, null); }
     ctx.restore();
-    const tag = tr('P') + (i + 1) + (S.players[i].kind === 'bot' ? ' BOT' : '');
-    ctx.font = `${r * 0.2}px "Press Start 2P", monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-    ctx.lineWidth = r * 0.06; ctx.strokeStyle = '#000'; ctx.strokeText(tag, r * 0.98, r * 0.95); ctx.fillStyle = '#fff'; ctx.fillText(tag, r * 0.98, r * 0.95);
+    if (!noTag) {
+      const tag = tr('P') + (i + 1) + (S.players[i].kind === 'bot' ? ' BOT' : '');
+      ctx.font = `${r * 0.2}px "Press Start 2P", monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.lineWidth = r * 0.06; ctx.strokeStyle = '#000'; ctx.strokeText(tag, r * 0.98, r * 0.95); ctx.fillStyle = '#fff'; ctx.fillText(tag, r * 0.98, r * 0.95);
+    }
     ctx.restore();
   }
   function scoreBox(S, i, cx, cy, r, alpha) {
@@ -1401,7 +1403,7 @@ const Render = (() => {
     if (t > 0.9) {
       const fs = Math.max(10, Math.min(W / 42, H * 0.035));
       const ty = Math.min(H - fs * 1.4, rowY + ps * 0.75 + fs);
-      const msg = dev !== 'phone' ? tr('newPacIs', whoOf(S, to)) : layout.noPhone ? tr('noPhone') : tr('takePhone2');
+      const msg = dev !== 'phone' ? tr(prev == null ? 'isThePac' : 'newPacIs', whoOf(S, to)) : layout.noPhone ? tr('noPhone') : tr('takePhone2');
       ctx.save(); ctx.globalAlpha *= Math.floor(t * 2.5) % 2 ? 1 : 0.45;
       ctx.font = `${fs}px "Press Start 2P", monospace`;
       const tw = ctx.measureText(msg).width;
@@ -1472,9 +1474,9 @@ const Render = (() => {
     ctx.restore();
   }
   // celular do modo TV durante o total: tela azul pedindo para olhar a TV
-  function lookAtTv(S) {
+  function lookAtTv(S, neutral) {
     ctx.save();
-    const bgc = shade(PLAYER_COLORS[S.pac], -0.3); // cor de quem estava com o Comilão
+    const bgc = neutral ? '#1d2a6b' : shade(PLAYER_COLORS[S.pac], -0.3); // cor de quem estava com o Comilão
     ctx.fillStyle = bgc; ctx.fillRect(0, 0, W, H);
     const u = Math.max(3, Math.floor(Math.min(W, H) / 60));
     const cx = W / 2, cy = H * 0.42;
@@ -2147,6 +2149,98 @@ const Render = (() => {
     return { mapR, targets };
   }
 
+
+  // ---------- roleta do primeiro Comilão: uma plaquinha pula entre os jogadores, vai desacelerando e para no sorteado
+  let roul = null;
+  const ROUL_SPIN = 3.6, ROUL_BANNER = 5.15;
+  function makeRoulette(S, now) {
+    const ids = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
+    const pick = ids.indexOf(S.pac);
+    const N = 15 + Math.floor(Math.random() * 4);
+    const seq = []; let last = -1;
+    for (let k = 0; k < N - 1; k++) {
+      let v; do { v = Math.floor(Math.random() * ids.length); } while (ids.length > 1 && (v === last || (k === N - 2 && v === pick)));
+      seq.push(v); last = v;
+    }
+    seq.push(pick);
+    // intervalos que vão crescendo (desacelera), somando ROUL_SPIN
+    const iv = seq.map((_, k) => 0.06 + Math.pow(k / (N - 1), 2.4));
+    const tot = iv.reduce((a, b) => a + b, 0);
+    const times = []; let acc = 0;
+    iv.forEach(v => { times.push(acc); acc += v / tot * ROUL_SPIN; });
+    return { start: now - Math.max(0, ROULETTE_TIME - (S.phaseTimer || ROULETTE_TIME)), ids, seq, times, lastHop: -1, stopped: false };
+  }
+  function sfx(name) { try { if (typeof Sfx !== 'undefined' && Sfx[name]) Sfx[name](); } catch (e) {} }
+  function marker(x, y, s, alpha, t) {
+    ctx.save(); ctx.globalAlpha = alpha;
+    const bw = s, bh = s;
+    ctx.fillStyle = '#7a3a00'; roundRect(ctx, x - bw / 2 - s * 0.06, y - bh - s * 0.06, bw + s * 0.12, bh + s * 0.12, s * 0.2); ctx.fill();
+    const gr = ctx.createLinearGradient(0, y - bh, 0, y); gr.addColorStop(0, '#ffb43a'); gr.addColorStop(1, '#ff7a12');
+    ctx.fillStyle = gr; roundRect(ctx, x - bw / 2, y - bh, bw, bh, s * 0.16); ctx.fill();
+    ctx.save(); ctx.translate(x, y - bh / 2); const k = s * 0.6 / TS; ctx.scale(k, k); drawEater(ctx, 0, 0, 4, '#ffd21f', t, null); ctx.restore();
+    // setinha para baixo
+    ctx.fillStyle = '#ff9a1a'; ctx.strokeStyle = '#7a3a00'; ctx.lineWidth = Math.max(2, s * 0.06);
+    const ay = y + s * 0.12;
+    ctx.beginPath(); ctx.moveTo(x - s * 0.13, ay); ctx.lineTo(x + s * 0.13, ay); ctx.lineTo(x + s * 0.13, ay + s * 0.22); ctx.lineTo(x + s * 0.3, ay + s * 0.22);
+    ctx.lineTo(x, ay + s * 0.5); ctx.lineTo(x - s * 0.3, ay + s * 0.22); ctx.lineTo(x - s * 0.13, ay + s * 0.22); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function rouletteScene(S, layout, now) {
+    if (!roul) roul = makeRoulette(S, now);
+    const t = now - roul.start;
+    const { ids, seq, times } = roul;
+    let hop = 0; while (hop + 1 < times.length && t >= times[hop + 1]) hop++;
+    if (hop !== roul.lastHop && t < ROUL_SPIN + 0.05) { roul.lastHop = hop; sfx('click'); }
+    const stopped = t >= ROUL_SPIN;
+    if (stopped && !roul.stopped) { roul.stopped = true; sfx('life'); }
+    const G = rowGeom(ids), r = G.r;
+    const fade = t < 0.3 ? t / 0.3 : t > ROUL_BANNER ? Math.max(0, 1 - (t - ROUL_BANNER) / (ROULETTE_TIME - ROUL_BANNER - 0.05)) : 1;
+    ctx.save();
+    ctx.fillStyle = '#0a0a0c'; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = fade;
+    const fs = Math.max(9, r * 0.2);
+    ids.forEach((i, k) => {
+      const p = G.at[k], chosen = stopped && k === seq[seq.length - 1];
+      const sc = chosen ? 1 + 0.04 * Math.sin(t * 10) : 1;
+      rowCircle(S, i, p.x, p.y, r, 'ghost', t, sc, true);
+      // etiqueta J1..J4 embaixo
+      const lab = whoOf(S, i).slice(0, 8) + (S.players[i].kind === 'bot' ? ' BOT' : '');
+      ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(lab).width + fs * 1.4, ty = p.y + r * 1.22;
+      ctx.fillStyle = '#000'; roundRect(ctx, p.x - tw / 2, ty - fs * 0.85, tw, fs * 1.7, fs * 0.8); ctx.fill();
+      ctx.lineWidth = Math.max(2, fs * 0.2); ctx.strokeStyle = PLAYER_COLORS[i]; ctx.stroke();
+      ctx.fillStyle = PLAYER_COLORS[i]; ctx.fillText(lab, p.x, ty + 1);
+    });
+    // plaquinha: rastro apagado no lugar anterior e a atual
+    const ms = Math.min(r * 0.62, H * 0.1), my = (k) => G.at[k].y - r - ms * 0.62;
+    if (!stopped && hop > 0) marker(G.at[seq[hop - 1]].x, my(seq[hop - 1]), ms, 0.3, 0);
+    const cur = seq[stopped ? seq.length - 1 : hop];
+    const bob = stopped ? Math.abs(Math.sin(t * 6)) * ms * 0.12 : 0;
+    marker(G.at[cur].x, my(cur) - bob, ms, 1, t);
+    // faixa "VOCÊ É O COMILÃO!"
+    if (stopped) {
+      const bt = t - ROUL_SPIN, z = Math.min(1, bt / 0.28);
+      const who = S.pac;
+      const msg = layout.me === who ? tr('youArePac') : tr('isThePac', whoOf(S, who));
+      const bfs = Math.max(10, Math.min(W / 28, r * 0.24));
+      ctx.font = `${bfs}px "Press Start 2P", monospace`;
+      const bw = ctx.measureText(msg).width + bfs * 2.4, bh = bfs * 2.3;
+      const by = Math.min(H - bh - 8, G.at[0].y + r * 1.22 + fs * 2.2);
+      ctx.save();
+      ctx.translate(W / 2, by + bh / 2); const k = 1 + (1 - z) * 1.6; ctx.scale(k, k); ctx.globalAlpha = fade * z;
+      ctx.fillStyle = '#7a3a00'; roundRect(ctx, -bw / 2 - 4, -bh / 2 - 4, bw + 8, bh + 8, bh * 0.25); ctx.fill();
+      const gr = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2); gr.addColorStop(0, '#ffb43a'); gr.addColorStop(1, '#ff7a12');
+      ctx.fillStyle = gr; roundRect(ctx, -bw / 2, -bh / 2, bw, bh, bh * 0.2); ctx.fill();
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = fade * z;
+      const tx = W / 2, tyy = by + bh / 2;
+      ctx.translate(tx, tyy); const k2 = 1 + (1 - z) * 1.6; ctx.scale(k2, k2);
+      arcadeText(msg, 0, 0, bfs, '#fff27a', '#ffd21f', '#5a2a00');
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function addFx(f) { fx.push(Object.assign({ t: 1.3, color: '#fff' }, f)); }
 
   function frame(S, layout, dt) {
@@ -2213,6 +2307,11 @@ const Render = (() => {
     }
     if (outroAnim && (now - outroAnim.start > OUTRO || S.phase === 'swap')) outroAnim = null;
     if (outroAnim) phoneOutro(S, outroAnim, now - outroAnim.start);
+    if (S.phase === 'roulette') {
+      if (layout.retro) lookAtTv(S, true); else rouletteScene(S, layout, now);
+      return;
+    }
+    roul = null;
     if (layout.retro && S.phase === 'tally') lookAtTv(S);
     else if (!outroAnim || now - outroAnim.start > 1.55) overlay(S, layout);
     if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.25)) phoneSwap(S, layout, swapAnim, now - swapAnim.start);
