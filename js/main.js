@@ -280,6 +280,9 @@
           hostNet.send(conn, { t: 'welcome', role: 'player', slot: i, colorOk: got || !m.color });
           renderLobby(); broadcastLobby();
           toast(tr('joined', slots[i].name || tr('P') + (i + 1)));
+        } else if (m.t === 'chat') {
+          const i = slots && slots.findIndex(s => s.conn === conn);
+          if (i > 0) hostChat(i, m.text);
         } else if (m.t === 'pick') {
           const i = slots && slots.findIndex(s => s.conn === conn);
           if (i > 0 && !game && COLOR_PALETTE.includes(m.color)) {
@@ -377,6 +380,64 @@
   }
   $('#btnLeaveWait').onclick = () => { cleanupAll(); show('scr-title'); };
 
+
+  // ------------------------------------------------------------ chat (online)
+  const chatMsgs = [];
+  const chatOn = () => !!((hostNet && !phoneMode) || (clientNet && myRole === 'player'));
+  function addChat(m) {
+    chatMsgs.push(m); if (chatMsgs.length > 60) chatMsgs.shift();
+    const line = () => {
+      const d = document.createElement('div');
+      const n = document.createElement('b'); n.style.color = m.color || '#fff'; n.textContent = (m.name || (tr('P') + (m.slot + 1))) + ': ';
+      d.appendChild(n); d.appendChild(document.createTextNode(m.text));
+      return d;
+    };
+    document.querySelectorAll('[data-chatlog]').forEach(log => { log.appendChild(line()); while (log.children.length > 60) log.firstChild.remove(); log.scrollTop = log.scrollHeight; });
+    if (S && mode !== 'menu') {
+      const feed = $('#chatFeed'), d = line();
+      feed.appendChild(d); while (feed.children.length > 5) feed.firstChild.remove();
+      setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 700); }, 8000);
+    }
+    if (m.slot !== (hostNet ? 0 : mySlot)) Sfx.click();
+  }
+  const cleanChat = (t) => String(t || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
+  let lastChatAt = {};
+  function hostChat(slot, text) {
+    text = cleanChat(text);
+    const now = performance.now();
+    if (!text || now - (lastChatAt[slot] || 0) < 400) return;
+    lastChatAt[slot] = now;
+    const s = slots && slots[slot];
+    const color = game ? PLAYER_COLORS[slot] : (s && s.color) || DEFAULT_COLORS[slot];
+    const m = { t: 'chat', slot, name: (s && s.name) || '', color, text };
+    hostNet.broadcast(m); addChat(m);
+  }
+  function sendChat(text) {
+    text = cleanChat(text);
+    if (!text || !chatOn()) return;
+    if (hostNet) hostChat(0, text); else clientNet.send({ t: 'chat', text });
+  }
+  document.querySelectorAll('.chatBox').forEach(box => {
+    const inp = box.querySelector('.chatIn');
+    const go = () => { sendChat(inp.value); inp.value = ''; };
+    box.querySelector('.chatSend').onclick = go;
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  });
+  function openChatBar() { if (!chatOn() || !S) return; $('#chatBar').classList.add('on'); setTimeout(() => $('#chatGameIn').focus(), 0); }
+  function closeChatBar() { $('#chatBar').classList.remove('on'); $('#chatGameIn').blur(); }
+  $('#chatGameIn').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { sendChat($('#chatGameIn').value); $('#chatGameIn').value = ''; closeChatBar(); }
+    else if (e.key === 'Escape') { $('#chatGameIn').value = ''; closeChatBar(); }
+    e.stopPropagation();
+  });
+  $('#chatGameSend').onclick = () => { sendChat($('#chatGameIn').value); $('#chatGameIn').value = ''; closeChatBar(); };
+  $('#hbChat').onclick = () => { if ($('#chatBar').classList.contains('on')) closeChatBar(); else openChatBar(); };
+  function clearChat() {
+    chatMsgs.length = 0; lastChatAt = {};
+    document.querySelectorAll('[data-chatlog]').forEach(l => l.innerHTML = '');
+    $('#chatFeed').innerHTML = ''; closeChatBar();
+  }
+
   // ------------------------------------------------------------ salas públicas
   let scanning = false, randomBusy = false;
   function refreshRooms() {
@@ -441,6 +502,7 @@
         }
         break;
       case 'colorTaken': toast(tr('colorTaken'), 3500); break;
+      case 'chat': addChat(m); break;
       case 'start': startClient(m); break;
       case 's': applySnapshot(m); break;
       case 'end':
@@ -606,6 +668,7 @@
   function updateHudVisibility() {
     const inGame = !!S && mode !== 'menu';
     $('#hudBtns').style.display = inGame ? 'flex' : 'none';
+    $('#hbChat').style.display = inGame && chatOn() ? '' : 'none';
     let touchCtl = false;
     if (inGame && Input.isTouch) {
       if (mode === 'client' || mode === 'classic' || mode === 'host') touchCtl = true;
@@ -663,6 +726,7 @@
     } else if (e.code === 'KeyM') { Sfx.toggleMute(); toast(tr('soundToast', !Sfx.muted), 1200); }
     else if (e.code === 'KeyF') fullscreen();
     else if (e.code === 'Enter' && game && phoneMode && !phoneConn && game.phase === 'swap') game.go();
+    else if ((e.code === 'Enter' || e.code === 'KeyT') && S && mode !== 'menu' && chatOn() && !resultsShown) { e.preventDefault(); openChatBar(); }
     Sfx.unlock();
   });
   let gpStartPrev = false;
@@ -808,6 +872,7 @@
     game = null; S = null; mode = 'menu'; paused = false; resultsShown = false;
     if (publisher) { publisher.close(); publisher = null; }
     setPlayerColors(null); lobbyColors = null;
+    clearChat();
     phoneConn = null; phoneDir = 0; myRole = null; mySlot = -1;
     Sfx.stopSiren();
     updateHudVisibility();

@@ -27,6 +27,7 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 - **Partida aleatória**: entra numa sala pública aberta; se não houver nenhuma, cria uma sala pública.
 - **Completar vagas com bots**: desligado, só jogam pessoas (mínimo 2). Com menos fantasmas,
   eles ficam mais rápidos (2 fantasmas: +10%, 1 fantasma: +20%) para o jogo continuar justo.
+- **Chat**: caixinha de mensagens na sala de espera; durante a partida aperte **Enter** (ou **T**, ou o botão 💬 no celular) para escrever.
 - As salas públicas usam 12 "mesas" no serviço gratuito do PeerJS (sem servidor próprio): se todas
   estiverem ocupadas, a sala ainda funciona pelo código, só não aparece na lista.
 

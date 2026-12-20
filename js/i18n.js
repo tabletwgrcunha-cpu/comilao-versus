@@ -60,6 +60,7 @@ const I18N = (() => {
     language: 'LANGUAGE',
     sound: 'SOUND',
     phJoin: 'CODE',
+    chatPh: 'Message...',
     name: 'NAME',
     color: 'COLOR',
     random: '🎲 RANDOM MATCH',

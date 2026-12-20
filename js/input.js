@@ -23,6 +23,8 @@ const Input = (() => {
   const listeners = [];
 
   window.addEventListener('keydown', (e) => {
+    // digitando no chat/campos de texto: não move o personagem
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'checkbox') { listeners.forEach(f => f(e)); return; }
     for (const set in KEYSETS) {
       const d = KEYSETS[set][e.code];
       if (d) {

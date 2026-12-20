@@ -100,6 +100,17 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 .pubH { font-size: 12px; margin: 18px 0 6px; color: #9fd; }
 #pubList .row { font-size: 10px; }
 #pubList .row button { flex: none; }
+.chatBox { margin: 10px 0; text-align: left; }
+.chatLog { height: 110px; overflow-y: auto; background: #0008; border: 2px solid #2a2160; border-radius: 10px; padding: 8px; font-size: 9px; line-height: 1.8; word-break: break-word; }
+.chatLog:empty::before { content: '💬'; opacity: .4; }
+.chatRow { display: flex; gap: 6px; margin-top: 6px; }
+.chatRow .chatIn, #chatGameIn { flex: 1; text-transform: none !important; font-size: 11px !important; letter-spacing: 0 !important; text-align: left !important; width: auto !important; max-width: none !important; }
+.chatRow .btn { margin: 0; }
+#chatFeed { position: absolute; left: 8px; bottom: 56px; z-index: 7; max-width: min(46vw, 420px); pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
+#chatFeed div { background: #000b; padding: 6px 8px; border-radius: 6px; font-size: 9px; line-height: 1.6; word-break: break-word; transition: opacity .6s; }
+#chatBar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 25; display: none; gap: 6px; width: min(90vw, 560px); background: #000d; padding: 8px; border-radius: 10px; border: 2px solid #8b5cff; }
+#chatBar.on { display: flex; }
+#chatBar .btn { margin: 0; }
 .foot { font-size: 8px; color: #667; margin-top: 18px; line-height: 1.8; }
 </style>
 </head>
@@ -203,6 +214,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <label class="row opt" id="lobbyBotsRow"><input type="checkbox" id="lobbyBots" checked><span data-i18n="bots">🤖 COMPLETAR VAGAS COM BOTS<br><span style="color:#aab;font-size:8px">Desligado: só jogam pessoas (mínimo 2 jogadores).</span></span></label>
     <label class="row opt" id="lobbyNoBotRow"><input type="checkbox" id="lobbyNoBot"><span data-i18n="nobot">🎲 BOTS NÃO VIRAM COMILÃO<br><span style="color:#aab;font-size:8px">Se um bot pegar o comilão, sorteia um jogador fantasma. Precisa de 2+ jogadores.</span></span></label>
     <div class="status err" id="lobbyWarn"></div>
+    <div class="chatBox"><div class="chatLog" data-chatlog></div><div class="chatRow"><input type="text" class="chatIn" maxlength="80" placeholder="Mensagem..." data-i18n-ph="chatPh" autocomplete="off"><button class="btn small chatSend">➤</button></div></div>
     <button data-i18n="start" class="btn warm" id="btnStartOnline">▶ COMEÇAR</button>
     <button data-i18n="leave" class="btn small" id="btnLeaveLobby">◀ SAIR</button>
   </div>
@@ -215,6 +227,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <div class="status" id="waitStatus"></div>
     <div id="waitSlots"></div>
     <div class="row colrow" id="waitColor"><span class="tag" data-i18n="color">COR</span><div class="colorPick" data-pick></div></div>
+    <div class="chatBox"><div class="chatLog" data-chatlog></div><div class="chatRow"><input type="text" class="chatIn" maxlength="80" placeholder="Mensagem..." data-i18n-ph="chatPh" autocomplete="off"><button class="btn small chatSend">➤</button></div></div>
     <button data-i18n="rotate" class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
     <button data-i18n="leave" class="btn small" id="btnLeaveWait">◀ SAIR</button>
   </div>
@@ -276,8 +289,10 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 
 <div id="banner"></div>
 <div id="dpad"><div data-dir="1">▲</div><div data-dir="3">◀</div><div data-dir="4">▶</div><div data-dir="2">▼</div></div>
-<div id="hudBtns"><button class="rotbtn" data-rotate>↻</button><button id="hbPause">❚❚</button></div>
+<div id="hudBtns"><button id="hbChat" style="display:none">💬</button><button class="rotbtn" data-rotate>↻</button><button id="hbPause">❚❚</button></div>
 <div id="toast"></div>
+<div id="chatFeed"></div>
+<div id="chatBar"><input type="text" id="chatGameIn" maxlength="80" placeholder="Mensagem..." data-i18n-ph="chatPh" autocomplete="off"><button class="btn small" id="chatGameSend">➤</button></div>
 
 <!-- CELULAR: bot é o Comilão, celular fica livre (modo TV) -->
 <div id="phoneIdle">
