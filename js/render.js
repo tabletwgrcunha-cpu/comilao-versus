@@ -577,6 +577,7 @@ const Render = (() => {
     const flash = S.power > 0 && S.power < 2 && Math.floor(S.time * 6) % 2 === 0;
     const sprites = [];
     S.ents.forEach((e, i) => {
+      if (e.role === 'off') return;
       if (e.role === 'pac') { if (!visPac(e)) return; }
       sprites.push({ e, i, row: Math.round(e.y), y: e.y });
     });
@@ -808,11 +809,11 @@ const Render = (() => {
     let y = rect.y + 14;
     ctx.fillStyle = '#ffe066'; ctx.textAlign = 'left';
     ctx.fillText(S.mode === 'versus' ? tr('goalN', S.target) : tr('levelN', S.level), rect.x + 14, y); y += fs * 2.2;
-    const order = [0, 1, 2, 3].sort((a, b) => S.players[b].score - S.players[a].score);
+    const order = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none').sort((a, b) => S.players[b].score - S.players[a].score);
     for (const i of order) {
       const pl = S.players[i];
       ctx.fillStyle = PLAYER_COLORS[i];
-      ctx.fillText(`${tr('P')}${i + 1}${i === S.pac ? '*' : ''}`, rect.x + 14, y);
+      ctx.fillText(`${whoOf(S, i).slice(0, 8)}${i === S.pac ? '*' : ''}`, rect.x + 14, y);
       ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
       ctx.fillText(String(pl.score), rect.x + listW, y); ctx.textAlign = 'left';
       // barra de progresso até a meta
@@ -828,7 +829,7 @@ const Render = (() => {
     ctx.translate(rect.x + 34, iconY); ctx.scale(0.9, 0.9);
     drawEater(ctx, 0, 0, 4, pc, S.time, null);
     ctx.restore();
-    ctx.fillStyle = pc; ctx.fillText(tr('pacIs', S.pac + 1), rect.x + 62, iconY - fs / 2);
+    ctx.fillStyle = pc; ctx.fillText(tr('pacIs', whoOf(S, S.pac)), rect.x + 62, iconY - fs / 2);
     // mini-mapa (sem o comilão!)
     const mx = rect.x + listW + 18, mw = rect.w - listW - 30, mh = rect.h - 24;
     const sc = Math.min(mw / (m.w * TS), mh / (m.h * TS));
@@ -885,7 +886,8 @@ const Render = (() => {
         ctx.fillStyle = i === S.pac ? shade(PLAYER_COLORS[i], -0.55) : '#111';
         ctx.fillRect(x + 2, rect.y + 2, bw - 4, rect.h - 4);
         ctx.fillStyle = PLAYER_COLORS[i]; ctx.textAlign = 'left';
-        ctx.fillText(`${tr('P')}${i + 1}${i === opts.me ? tr('youShort') : ''}`, x + 8, rect.y + rect.h / 2);
+        if (pl.kind === 'none') { ctx.fillStyle = '#444'; ctx.fillText('—', x + 8, rect.y + rect.h / 2); continue; }
+        ctx.fillText(`${whoOf(S, i).slice(0, 7)}${i === opts.me ? tr('youShort') : ''}`, x + 8, rect.y + rect.h / 2);
         ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
         ctx.fillText(String(pl.score), x + bw - 8, rect.y + rect.h / 2);
       }
@@ -898,7 +900,7 @@ const Render = (() => {
     const pcol = PLAYER_COLORS[S.pac];
     if (S.phase === 'ready') {
       msgs.push({ t: tr('ready'), c: '#ffe066', s: 1.3 });
-      if (S.mode === 'versus') msgs.push({ t: tr('pacPlayer', S.pac + 1), c: pcol, s: 0.8 });
+      if (S.mode === 'versus') msgs.push({ t: tr('pacPlayer', whoOf(S, S.pac)), c: pcol, s: 0.8 });
     } else if (S.phase === 'swap') {
       // no celular a tela de troca é feita em HTML; na TV, pela cena animada
     } else if (S.phase === 'caught') {
@@ -906,20 +908,20 @@ const Render = (() => {
       if (S.mode === 'versus' && c != null && S.info.drawn) {
         const dur = S.info.caughtDur || 3.4, el = dur - S.phaseTimer;
         const pool = S.players.map((p, i) => i).filter(i => S.players[i].kind === 'human' && i !== S.pac);
-        msgs.push({ t: tr('botCaught', c + 1), c: PLAYER_COLORS[c], s: 0.9 });
+        msgs.push({ t: tr('botCaught', whoOf(S, c)), c: PLAYER_COLORS[c], s: 0.9 });
         msgs.push({ t: tr('draw'), c: '#ffe066', s: 0.7 });
         if (el < 2.2 && pool.length > 1) {
           const k = Math.floor(14 * el - 2.6 * el * el) % pool.length;
           const i = pool[(k + pool.length) % pool.length];
-          msgs.push({ t: `${tr('P')}${i + 1}`, c: PLAYER_COLORS[i], s: 1.6 });
+          msgs.push({ t: whoOf(S, i), c: PLAYER_COLORS[i], s: 1.6 });
         } else {
           const n = S.info.newPac;
           const blink = Math.floor(el * 6) % 2 === 0;
-          msgs.push({ t: tr('becomes', n + 1), c: blink ? PLAYER_COLORS[n] : '#fff', s: 1.1 });
-          msgs.push({ t: tr('bonusFor', PAC_BONUS, n + 1), c: '#fff', s: 0.8 });
+          msgs.push({ t: tr('becomes', whoOf(S, n)), c: blink ? PLAYER_COLORS[n] : '#fff', s: 1.1 });
+          msgs.push({ t: tr('bonusFor', PAC_BONUS, whoOf(S, n)), c: '#fff', s: 0.8 });
         }
       } else if (S.mode === 'versus' && c != null) {
-        msgs.push({ t: tr('caught', c + 1), c: PLAYER_COLORS[c], s: 1.1 });
+        msgs.push({ t: tr('caught', whoOf(S, c)), c: PLAYER_COLORS[c], s: 1.1 });
         msgs.push({ t: `+${PAC_BONUS}`, c: '#fff', s: 0.9 });
       } else msgs.push({ t: tr('caughtSolo'), c: '#ff5555', s: 1.2 });
     } else if (S.phase === 'cleared') {
@@ -1078,11 +1080,31 @@ const Render = (() => {
   }
 
   // grade 2x2: cada jogador tem seu quadrante fixo; o do Comilão vira radar
+  // quadrante de vaga vazia (online sem bots)
+  function emptyView(r) {
+    ctx.save();
+    ctx.fillStyle = '#07061a'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 4; ctx.strokeRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+    textC(tr('emptySlot'), r.x + r.w / 2, r.y + r.h / 2, Math.max(9, Math.min(16, r.w / 24)), '#555');
+    ctx.restore();
+  }
   function ghostGrid(S, rect, opts = {}) {
+    // só 2 jogadores (online sem bots): tela dividida em duas metades
+    const present = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
+    if (present.length === 2) {
+      const vert = rect.w >= rect.h;
+      present.forEach((i, k) => {
+        const r = vert ? { x: rect.x + k * rect.w / 2, y: rect.y, w: rect.w / 2, h: rect.h } : { x: rect.x, y: rect.y + k * rect.h / 2, w: rect.w, h: rect.h / 2 };
+        if (i === S.pac) radarView(S, r, opts); else ghostView(S, r, i);
+      });
+      return;
+    }
     const hw = rect.w / 2, hh = rect.h / 2;
     for (let i = 0; i < 4; i++) {
       const r = { x: rect.x + (i % 2) * hw, y: rect.y + Math.floor(i / 2) * hh, w: hw, h: hh };
-      if (i === S.pac) radarView(S, r, opts); else ghostView(S, r, i);
+      if (i === S.pac) radarView(S, r, opts);
+      else if (S.players[i].kind === 'none') emptyView(r);
+      else ghostView(S, r, i);
     }
   }
 

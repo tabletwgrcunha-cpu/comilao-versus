@@ -18,20 +18,30 @@ const Net = (() => {
   }
   class BCPeer {
     constructor(id) {
-      this.id = id || 'anon-' + rid(); this.h = {}; this.conns = {};
+      this.id = id || 'anon-' + rid(); this.h = {}; this.conns = {}; this.ready = false; this.dead = false;
       this.ch = new BroadcastChannel('comilao-bus');
       this.ch.onmessage = (ev) => this._msg(ev.data);
-      setTimeout(() => this._emit('open', this.id), 20);
+      // simula o servidor: id já usado por outra aba?
+      this._taken = false;
+      this.ch.postMessage({ type: 'who', id: this.id, from: this.id + '#' + rid() });
+      setTimeout(() => {
+        if (this.dead) return;
+        if (this._taken) { this.dead = true; this._emit('error', { type: 'unavailable-id', message: 'ID taken' }); return; }
+        this.ready = true; this._emit('open', this.id);
+      }, 150);
     }
     on(e, f) { (this.h[e] = this.h[e] || []).push(f); }
     _emit(e, ...a) { (this.h[e] || []).forEach(f => f(...a)); }
     connect(id) {
       const c = new BCConn(this, id, 'c-' + rid()); this.conns[c.cid] = c;
       this.ch.postMessage({ to: id, from: this.id, cid: c.cid, type: 'open' });
+      setTimeout(() => { if (!c.open && !this.dead) this._emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer ' + id }); }, 400);
       return c;
     }
     _msg(m) {
-      if (m.to !== this.id) return;
+      if (m.type === 'who') { if (m.id === this.id && this.ready && !this.dead) this.ch.postMessage({ type: 'taken', id: m.id }); return; }
+      if (m.type === 'taken') { if (m.id === this.id && !this.ready) this._taken = true; return; }
+      if (m.to !== this.id || this.dead) return;
       const c = this.conns[m.cid];
       if (m.type === 'open') {
         const nc = new BCConn(this, m.from, m.cid); this.conns[m.cid] = nc;
@@ -41,7 +51,7 @@ const Net = (() => {
       else if (m.type === 'data' && c) c._emit('data', m.data);
       else if (m.type === 'close' && c) { c._emit('close'); delete this.conns[m.cid]; }
     }
-    destroy() { try { this.ch.close(); } catch (e) {} }
+    destroy() { this.dead = true; try { this.ch.close(); } catch (e) {} }
   }
 
   function makePeer(id) {
@@ -100,6 +110,51 @@ const Net = (() => {
     };
   }
 
+  // ---------- salas públicas: o anfitrião ocupa uma "mesa" pub-0..pub-(N-1) e responde quem perguntar
+  const PUB_N = 12;
+  function publish(getInfo) {
+    let peer = null, closed = false, tries = 0;
+    let k = Math.floor(Math.random() * PUB_N);
+    function start() {
+      if (closed) return;
+      try { peer = makePeer(PREFIX + 'pub-' + k); } catch (e) { return; }
+      peer.on('connection', (conn) => {
+        conn.on('open', () => { try { conn.send(Object.assign({ t: 'info' }, getInfo())); } catch (e) {} setTimeout(() => { try { conn.close(); } catch (e) {} }, 1500); });
+      });
+      peer.on('error', (err) => {
+        if (err && err.type === 'unavailable-id' && tries++ < PUB_N) { try { peer.destroy(); } catch (e) {} k = (k + 1) % PUB_N; start(); }
+      });
+      peer.on('disconnected', () => { if (!closed) { try { peer.reconnect(); } catch (e) {} } });
+    }
+    start();
+    return { close() { closed = true; try { peer && peer.destroy(); } catch (e) {} } };
+  }
+  // procura salas públicas abertas; chama done(lista) em poucos segundos
+  function scan(done) {
+    let peer, finished = false, pending = PUB_N;
+    const rooms = [];
+    const finish = () => { if (finished) return; finished = true; try { peer.destroy(); } catch (e) {} done(rooms); };
+    try { peer = makePeer(null); } catch (e) { setTimeout(() => done([]), 0); return; }
+    const timer = setTimeout(finish, 6000);
+    const one = () => { if (--pending <= 0) { clearTimeout(timer); setTimeout(finish, 50); } };
+    peer.on('open', () => {
+      for (let k = 0; k < PUB_N; k++) {
+        const conn = peer.connect(PREFIX + 'pub-' + k, { reliable: true, serialization: 'json' });
+        let got = false;
+        conn.on('data', (d) => { if (got || !d || d.t !== 'info') return; got = true; rooms.push(d); one(); try { conn.close(); } catch (e) {} });
+        conn.on('error', () => { if (!got) { got = true; one(); } });
+        conn._pubDone = () => { if (!got) { got = true; one(); } };
+        (peer._pubConns = peer._pubConns || {})[PREFIX + 'pub-' + k] = conn;
+      }
+    });
+    peer.on('error', (err) => {
+      if (err && err.type === 'peer-unavailable') {
+        const mm = (err.message || '').match(/peer\s+(\S+?)\.?\s*$/), id = mm && mm[1];
+        if (id && peer._pubConns && peer._pubConns[id]) peer._pubConns[id]._pubDone();
+      } else { clearTimeout(timer); finish(); }
+    });
+  }
+
   function describe(err) {
     if (!err) return tr('netErr');
     const t = err.type || '';
@@ -109,5 +164,5 @@ const Net = (() => {
     return tr('netErrX', err.message || t || err);
   }
 
-  return { host, join, useBC };
+  return { host, join, publish, scan, useBC };
 })();

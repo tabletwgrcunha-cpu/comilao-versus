@@ -20,6 +20,16 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
   os jogadores; se um bot pegar o Comilão, um jogador fantasma é sorteado, vira o Comilão e recebe os 1600 pontos.
 - No celular, se a tela ficar deitada (por exemplo, dentro da página do itch.io), toque em **↻ GIRAR TELA**.
 
+## Online
+- **Nome e cor**: escreva seu nome e escolha uma das 12 cores. Se outro jogador já estiver com a cor,
+  você fica com a cor padrão do seu número (J1 vermelho, J2 azul, J3 rosa, J4 laranja).
+- **Sala privada** (só entra quem tem o código) ou **pública** (aparece em "Salas abertas" para qualquer um).
+- **Partida aleatória**: entra numa sala pública aberta; se não houver nenhuma, cria uma sala pública.
+- **Completar vagas com bots**: desligado, só jogam pessoas (mínimo 2). Com menos fantasmas,
+  eles ficam mais rápidos (2 fantasmas: +10%, 1 fantasma: +20%) para o jogo continuar justo.
+- As salas públicas usam 12 "mesas" no serviço gratuito do PeerJS (sem servidor próprio): se todas
+  estiverem ocupadas, a sala ainda funciona pelo código, só não aparece na lista.
+
 ## Ambientações (telas 3D dos fantasmas)
 - Cada fase tem um tema: **Jardim** (caminhos de terra, cercas vivas e árvores), **Deserto** (arenito e cactos),
   **Vulcão** (lava brilhando e brasas), **Gelo** (neve e pinheiros) e **Neon**.

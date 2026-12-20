@@ -1,6 +1,12 @@
 // Simulação do Comilão Versus (roda no computador local ou no anfitrião online)
 const PLAYER_COLORS = ['#ff3b3b', '#3b8bff', '#ff79d6', '#ff9f1c'];
 const PLAYER_NAMES = ['Vermelho', 'Azul', 'Rosa', 'Laranja'];
+// cores padrão por número de jogador; no online cada um pode escolher outra da paleta
+const DEFAULT_COLORS = PLAYER_COLORS.slice();
+const COLOR_PALETTE = ['#ff3b3b', '#3b8bff', '#ff79d6', '#ff9f1c', '#ffe23b', '#3bd16f', '#2fe0e0', '#9b5cff', '#f2f2f2', '#b6ff3b', '#b5733b', '#9aa0b4'];
+function setPlayerColors(cols) { for (let i = 0; i < 4; i++) PLAYER_COLORS[i] = (cols && cols[i]) || DEFAULT_COLORS[i]; }
+// nome do jogador para mostrar (apelido do online, ou J1/P1)
+function whoOf(S, i) { const l = S && S.players && S.players[i] && S.players[i].label; return l || (tr('P') + (i + 1)); }
 const GS_HOUSE = 0, GS_LEAVING = 1, GS_ACTIVE = 2, GS_EYES = 3, GS_ENTER = 4;
 const PAC_BONUS = 1600;
 const VISION = 5.5; // raio de visão dos fantasmas (em casas)
@@ -37,7 +43,7 @@ class Game {
     // opção: bots nunca viram Comilão (precisa de pelo menos 2 humanos)
     this.noBotPac = this.mode === 'versus' && !!cfg.noBotPac && this.humans().length >= 2;
     if (this.mode === 'versus') {
-      const pool = this.noBotPac ? this.humans() : [0, 1, 2, 3];
+      const pool = this.noBotPac ? this.humans() : this.present();
       this.pac = cfg.pacStart != null ? cfg.pacStart : pool[Math.floor(Math.random() * pool.length)];
       this.players[this.pac].score += PAC_BONUS;
       this.emit({ k: 'pacstart', p: this.pac });
@@ -52,6 +58,8 @@ class Game {
   }
 
   humans() { return this.players.filter(p => p.kind === 'human').map(p => p.i); }
+  // jogadores na partida (sem as vagas vazias do online sem bots)
+  present() { return this.players.filter(p => p.kind !== 'none').map(p => p.i); }
 
   waitPhone(from, to) {
     this.info.swapFrom = from; this.info.swapTo = to;
@@ -91,6 +99,9 @@ class Game {
     const ty = Math.round(e.y), tx = Math.round(e.x);
     const inTunnel = (tx <= 4 || tx >= m.w - 5) && m.tile(0, ty) === T_PATH;
     let s = (this.mode === 'classic' ? 6.6 : 6.85) * this.speedScale();
+    // online sem bots: com menos fantasmas, eles ficam mais rápidos para equilibrar
+    const nGhosts = this.present().length - 1;
+    if (!e.fright && nGhosts < 3) s *= nGhosts <= 1 ? 1.2 : 1.1;
     if (e.fright) s = 4.1;
     if (inTunnel) s *= 0.55;
     return s;
@@ -103,6 +114,7 @@ class Game {
     const releases = this.mode === 'classic' ? [0.3, 3.5, 7.5] : [0.2, 1.0, 1.8];
     for (const e of this.ents) {
       e.dir = 0; e.next = 0; e.fright = false; e.slow = 0; e.ai = {};
+      if (this.players[e.i].kind === 'none') { e.role = 'off'; e.x = -50; e.y = -50; e.gs = GS_HOUSE; continue; }
       if (e.i === this.pac) {
         e.role = 'pac'; e.x = m.pac.x; e.y = m.pac.y; e.dir = 3; e.next = 3; e.gs = GS_ACTIVE;
       } else {

@@ -62,8 +62,8 @@
     else if (go === 'local') openLocal(false);
     else if (go === 'phonehost') openLocal(true);
     else if (go === 'solo') show('scr-solo');
-    else if (go === 'online') { $('#onlineStatus').textContent = ''; show('scr-online'); }
-    else if (go === 'join') { $('#onlineStatus').textContent = ''; show('scr-online'); setTimeout(() => $('#joinCode').focus(), 50); }
+    else if (go === 'online') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); }
+    else if (go === 'join') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); setTimeout(() => $('#joinCode').focus(), 50); }
     else if (go === 'howto') show('scr-howto');
     else if (go === 'settings') { $('#setLang').value = I18N.lang; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
   }));
@@ -197,26 +197,96 @@
     startGame('local', { mode: 'versus', target: +$('#soloTarget').value, players: slots.map((s, i) => ({ kind: i ? 'bot' : 'human' })), mazeOrder: shuffled([0, 1, 2]) });
   };
 
+  // ------------------------------------------------------------ online: nome e cor
+  const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cleanName = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9À-ÖØ-Ý _.!?-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 10);
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  let myColor = COLOR_PALETTE.includes(store.get('cv-color')) ? store.get('cv-color') : null;
+  $('#myName').value = cleanName(store.get('cv-name') || '');
+  $('#myName').addEventListener('input', () => { const v = cleanName($('#myName').value); store.set('cv-name', v); });
+  $('#myName').addEventListener('blur', () => { $('#myName').value = cleanName($('#myName').value); });
+  const myName = () => cleanName($('#myName').value);
+  let lobbyColors = null; // cores atuais da sala (para marcar as ocupadas)
+  function renderPickers() {
+    const mine = mode === 'host' || (hostNet && !phoneMode) ? 0 : mySlot;
+    document.querySelectorAll('[data-pick]').forEach(box => {
+      box.innerHTML = '';
+      COLOR_PALETTE.forEach(c => {
+        const b = document.createElement('button');
+        b.style.background = c; b.title = c;
+        if (c === myColor) b.classList.add('sel');
+        if (lobbyColors && lobbyColors.some((x, i) => x === c && i !== mine)) b.classList.add('taken');
+        b.onclick = () => pickColor(c);
+        box.appendChild(b);
+      });
+    });
+  }
+  function pickColor(c) {
+    myColor = c; store.set('cv-color', c);
+    if (hostNet && slots && !phoneMode && !game) { requestColor(0, c); renderLobby(); broadcastLobby(); }
+    else if (clientNet && myRole === 'player') clientNet.send({ t: 'pick', color: c });
+    renderPickers();
+  }
+  // primeiro que escolhe fica com a cor; quem pedir uma cor ocupada volta para a cor padrão do seu número
+  function requestColor(i, c) {
+    const others = slots.map((s, j) => (j !== i && s.type !== 'bot' && s.type !== 'none') ? s.color : null);
+    const free = (x) => !others.includes(x);
+    const s = slots[i];
+    if (c && free(c)) s.color = c;
+    else if (free(DEFAULT_COLORS[i])) s.color = DEFAULT_COLORS[i];
+    else s.color = COLOR_PALETTE.find(free);
+    fixBotColors();
+    return s.color === c;
+  }
+  function fixBotColors() {
+    const used = slots.filter(s => s.type !== 'bot').map(s => s.color);
+    slots.forEach((s, i) => {
+      if (s.type !== 'bot') return;
+      s.color = !used.includes(DEFAULT_COLORS[i]) ? DEFAULT_COLORS[i] : COLOR_PALETTE.find(x => !used.includes(x));
+      used.push(s.color);
+    });
+  }
+
   // ------------------------------------------------------------ online: anfitrião
-  $('#btnCreateRoom').onclick = () => {
+  let publisher = null;
+  function roomInfo() {
+    const humans = slots ? slots.filter(s => s.type === 'local' || s.type === 'remote').length : 1;
+    return { code: hostNet && hostNet.code, name: slots && slots[0].name || '', n: humans, open: !game && humans < 4, started: !!game };
+  }
+  function setPublic(on) {
+    if (on && !publisher && hostNet) publisher = Net.publish(roomInfo);
+    else if (!on && publisher) { publisher.close(); publisher = null; }
+  }
+  function botsOn() { return $('#lobbyBots').checked; }
+  function createRoom(pub) {
     Sfx.unlock(); cleanupAll();
     phoneMode = false;
-    slots = [{ type: 'local', device: 'any' }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
+    slots = [{ type: 'local', device: 'any', name: myName(), color: null }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
+    requestColor(0, myColor);
+    $('#lobbyVis').value = pub ? 'public' : 'private';
     $('#lobbyCode').textContent = '····'; $('#lobbyQR').classList.remove('ready');
     $('#lobbyStatus').textContent = tr('creating'); $('#lobbyStatus').className = 'status';
     renderLobby();
     show('scr-lobby');
     hostNet = Net.host({
-      onReady: (code) => { $('#lobbyCode').textContent = code; drawQR('#lobbyQR', code); $('#lobbyStatus').textContent = tr('roomOpen'); broadcastLobby(); },
+      onReady: (code) => { $('#lobbyCode').textContent = code; drawQR('#lobbyQR', code); $('#lobbyStatus').textContent = tr('roomOpen'); setPublic($('#lobbyVis').value === 'public'); broadcastLobby(); },
       onData: (conn, m) => {
         if (m.t === 'hello') {
           if (game) { hostNet.send(conn, { t: 'full', why: 'started' }); return; }
           const i = slots.findIndex((s, k) => k > 0 && s.type === 'bot');
           if (i < 0) { hostNet.send(conn, { t: 'full', why: 'room' }); return; }
-          slots[i] = { type: 'remote', conn, dir: 0, touch: !!m.touch };
-          hostNet.send(conn, { t: 'welcome', role: 'player', slot: i });
+          slots[i] = { type: 'remote', conn, dir: 0, touch: !!m.touch, name: cleanName(m.name), color: null };
+          const got = requestColor(i, COLOR_PALETTE.includes(m.color) ? m.color : null);
+          hostNet.send(conn, { t: 'welcome', role: 'player', slot: i, colorOk: got || !m.color });
           renderLobby(); broadcastLobby();
-          toast(tr('joined', i + 1));
+          toast(tr('joined', slots[i].name || tr('P') + (i + 1)));
+        } else if (m.t === 'pick') {
+          const i = slots && slots.findIndex(s => s.conn === conn);
+          if (i > 0 && !game && COLOR_PALETTE.includes(m.color)) {
+            const ok = requestColor(i, m.color);
+            if (!ok) hostNet.send(conn, { t: 'colorTaken' });
+            renderLobby(); broadcastLobby();
+          }
         } else if (m.t === 'in') {
           const s = slots && slots.find(s => s.conn === conn);
           if (s) s.dir = m.d | 0;
@@ -226,62 +296,122 @@
         if (!slots) return;
         const i = slots.findIndex(s => s.conn === conn);
         if (i < 0) return;
+        const nm = slots[i].name || tr('P') + (i + 1);
         slots[i] = { type: 'bot' };
-        if (game) { game.players[i].kind = 'bot'; toast(tr('left', i + 1), 3500); }
+        fixBotColors();
+        if (game) { game.players[i].kind = 'bot'; toast(tr('left', nm), 3500); }
         renderLobby(); broadcastLobby();
       },
       onError: (msg) => { $('#lobbyStatus').textContent = msg; $('#lobbyStatus').className = 'status err'; },
     });
-  };
-  function lobbyList() { return slots.map((s, i) => ({ kind: i === 0 ? 'host' : s.type })); }
+  }
+  $('#btnCreateRoom').onclick = () => createRoom(false);
+  $('#lobbyVis').onchange = () => setPublic($('#lobbyVis').value === 'public');
+  $('#lobbyBots').onchange = () => { renderLobby(); broadcastLobby(); };
+  function lobbyList() {
+    const bots = botsOn();
+    return slots.map((s, i) => ({ kind: i === 0 ? 'host' : s.type === 'bot' ? (bots ? 'bot' : 'empty') : s.type, name: s.name || '', color: s.color || DEFAULT_COLORS[i] }));
+  }
   function slotRowsHtml(list, me) {
     return list.map((s, i) => {
-      const what = s.kind === 'host' ? tr('host') : s.kind === 'remote' ? tr('connected') : tr('botFree');
-      return `<div class="row"><span class="tag" style="color:${PLAYER_COLORS[i]}">${colorDot(i)}${tr('P')}${i + 1}${i === me ? tr('you') : ''}</span><span style="font-size:10px">${what}</span></div>`;
+      const what = s.kind === 'host' ? tr('host') : s.kind === 'remote' ? tr('connected') : s.kind === 'empty' ? tr('emptySlot') : tr('botFree');
+      const nm = s.name ? ' ' + esc(s.name) : '';
+      return `<div class="row"><span class="tag" style="color:${s.color}"><span class="dot" style="background:${s.color}"></span>${tr('P')}${i + 1}${nm}${i === me ? tr('you') : ''}</span><span style="font-size:10px">${what}</span></div>`;
     }).join('');
   }
+  function humanCount() { return slots.filter(s => s.type !== 'bot').length; }
   function renderLobby() {
+    if (!slots) return;
     $('#lobbySlots').innerHTML = slotRowsHtml(lobbyList(), 0);
-    setOpt('lobbyNoBot', slots.filter(s => s.type !== 'bot').length);
+    setOpt('lobbyNoBot', botsOn() ? humanCount() : 0);
+    $('#lobbyWarn').textContent = !botsOn() && humanCount() < 2 ? tr('needTwo') : '';
+    lobbyColors = slots.map((s, i) => s.type === 'bot' ? null : (s.color || DEFAULT_COLORS[i]));
+    renderPickers();
   }
   function broadcastLobby() { if (hostNet) hostNet.broadcast({ t: 'lobby', slots: lobbyList() }); }
   $('#btnLeaveLobby').onclick = () => { cleanupAll(); show('scr-title'); };
+  function onlineCfg() {
+    const bots = botsOn();
+    slots[0].name = myName();
+    return {
+      mode: 'versus', target: +$('#lobbyTarget').value,
+      noBotPac: bots && $('#lobbyNoBot').checked && humanCount() >= 2,
+      players: slots.map(s => ({ kind: s.type === 'bot' ? (bots ? 'bot' : 'none') : 'human', label: s.name || '' })),
+      colors: slots.map((s, i) => s.color || DEFAULT_COLORS[i]),
+      mazeOrder: shuffled([0, 1, 2]),
+    };
+  }
   $('#btnStartOnline').onclick = () => {
     Sfx.unlock();
-    startGame('host', {
-      mode: 'versus', target: +$('#lobbyTarget').value,
-      noBotPac: $('#lobbyNoBot').checked && !$('#lobbyNoBot').disabled,
-      players: slots.map(s => ({ kind: s.type === 'bot' ? 'bot' : 'human' })),
-      mazeOrder: shuffled([0, 1, 2]),
-    });
+    if (!botsOn() && humanCount() < 2) { renderLobby(); return; }
+    startGame('host', onlineCfg());
   };
 
   function startMsg(slot, role) {
     const c = cfgLast;
-    return { t: 'start', role, slot, cfg: { mode: c.mode, target: c.target, phoneMode: !!c.phoneMode, players: game.players.map(p => ({ kind: p.kind })) } };
+    return { t: 'start', role, slot, cfg: { mode: c.mode, target: c.target, phoneMode: !!c.phoneMode, colors: c.colors || null, players: game.players.map(p => ({ kind: p.kind, label: p.label || '' })) } };
   }
 
   // ------------------------------------------------------------ online: convidado
   $('#joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btnJoin').click(); });
   $('#btnJoin').onclick = () => {
-    Sfx.unlock();
     const code = $('#joinCode').value.trim().toUpperCase();
     if (code.length !== 4) { $('#onlineStatus').textContent = tr('code4'); $('#onlineStatus').className = 'status err'; return; }
+    joinRoom(code);
+  };
+  function joinRoom(code) {
+    Sfx.unlock();
     cleanupAll();
     if (Input.isTouch) { try { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); } catch (e) {} }
-    myRole = null; mySlot = -1;
+    myRole = null; mySlot = -1; lobbyColors = null;
     $('#waitTitle').textContent = tr('connecting');
     $('#waitStatus').textContent = tr('looking', code); $('#waitStatus').className = 'status';
-    $('#waitSlots').innerHTML = '';
+    $('#waitSlots').innerHTML = ''; $('#waitColor').style.display = 'none';
     show('scr-wait');
     clientNet = Net.join(code, {
-      onOpen: () => { clientNet.send({ t: 'hello', touch: Input.isTouch }); $('#waitStatus').textContent = tr('gotConn'); },
+      onOpen: () => { clientNet.send({ t: 'hello', touch: Input.isTouch, name: myName(), color: myColor }); $('#waitStatus').textContent = tr('gotConn'); },
       onData: onClientMsg,
       onClose: () => { if (mode === 'client' || clientNet) { cleanupAll(); show('scr-title'); toast(tr('connClosed'), 4000); } },
       onError: (msg) => { $('#waitStatus').textContent = msg; $('#waitStatus').className = 'status err'; },
     });
-  };
+  }
   $('#btnLeaveWait').onclick = () => { cleanupAll(); show('scr-title'); };
+
+  // ------------------------------------------------------------ salas públicas
+  let scanning = false, randomBusy = false;
+  function refreshRooms() {
+    if (scanning) return;
+    scanning = true;
+    $('#pubList').innerHTML = `<div class="status">${tr('scanningList')}</div>`;
+    Net.scan((rooms) => {
+      scanning = false;
+      if (!$('#scr-online').classList.contains('on')) return;
+      rooms.sort((a, b) => (a.started - b.started) || (b.n - a.n));
+      if (!rooms.length) { $('#pubList').innerHTML = `<div class="status">${tr('noRooms')}</div>`; return; }
+      $('#pubList').innerHTML = '';
+      rooms.forEach(r => {
+        const row = document.createElement('div'); row.className = 'row';
+        row.innerHTML = `<span style="text-align:left;line-height:1.9">${esc(r.name ? tr('roomOf', r.name) : r.code)}<br><span style="color:#aab">${r.code} · ${r.n}/4</span></span>`;
+        if (r.open) { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = tr('joinBtn'); b.onclick = () => joinRoom(r.code); row.appendChild(b); }
+        else { const t = document.createElement('span'); t.style.color = '#f99'; t.textContent = r.started ? tr('playing') : tr('full_'); row.appendChild(t); }
+        $('#pubList').appendChild(row);
+      });
+    });
+  }
+  $('#btnRefresh').onclick = refreshRooms;
+  $('#btnRandom').onclick = () => {
+    Sfx.unlock();
+    if (randomBusy) return;
+    randomBusy = true;
+    $('#onlineStatus').textContent = tr('searching'); $('#onlineStatus').className = 'status';
+    Net.scan((rooms) => {
+      randomBusy = false;
+      if (!$('#scr-online').classList.contains('on')) return;
+      const open = rooms.filter(r => r.open && r.code);
+      if (open.length) joinRoom(open[Math.floor(Math.random() * open.length)].code);
+      else { toast(tr('noneOpen'), 3500); createRoom(true); }
+    });
+  };
 
   function onClientMsg(m) {
     switch (m.t) {
@@ -292,16 +422,25 @@
           $('#waitTitle').innerHTML = tr('phoneJoined');
           $('#waitStatus').textContent = tr('phoneJoinedP');
         } else {
-          $('#waitTitle').innerHTML = `<span style="color:${PLAYER_COLORS[mySlot]}">${tr('youAre', mySlot + 1, pname(mySlot).toUpperCase())}</span>`;
+          $('#waitTitle').innerHTML = `<span id="waitMe" style="color:${DEFAULT_COLORS[mySlot]}">${esc(tr('youAre', mySlot + 1, myName()))}</span>`;
           $('#waitStatus').textContent = tr('waitHost');
+          $('#waitColor').style.display = '';
+          if (m.colorOk === false) toast(tr('colorTaken'), 3500);
+          renderPickers();
         }
         break;
       case 'full':
         $('#waitStatus').textContent = tr('full_' + (m.why || '')); $('#waitStatus').className = 'status err';
         break;
       case 'lobby':
-        if (myRole === 'player') $('#waitSlots').innerHTML = slotRowsHtml(m.slots, mySlot);
+        if (myRole === 'player') {
+          $('#waitSlots').innerHTML = slotRowsHtml(m.slots, mySlot);
+          lobbyColors = m.slots.map(x => (x.kind === 'host' || x.kind === 'remote') ? x.color : null);
+          if ($('#waitMe') && m.slots[mySlot]) $('#waitMe').style.color = m.slots[mySlot].color;
+          renderPickers();
+        }
         break;
+      case 'colorTaken': toast(tr('colorTaken'), 3500); break;
       case 'start': startClient(m); break;
       case 's': applySnapshot(m); break;
       case 'end':
@@ -314,9 +453,10 @@
     const c = m.cfg;
     if (m.role) myRole = m.role;
     if (m.slot != null && m.slot >= 0) mySlot = m.slot;
+    setPlayerColors(c.colors);
     S = {
       mode: c.mode, target: c.target, phoneMode: c.phoneMode,
-      players: c.players.map(p => ({ kind: p.kind, label: '', score: 0 })),
+      players: c.players.map(p => ({ kind: p.kind, label: p.label || '', score: 0 })),
       mazeIndex: -1, maze: null, dots: null,
       ents: [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, tx: 0, ty: 0, dir: 0, gs: 0, fright: false, role: 'ghost' })),
       pac: 0, phase: 'ready', phaseTimer: 2, power: 0, powerMax: 1, fruit: null, lives: 3, level: 1, round: 0, info: {}, time: 0, _fresh: true,
@@ -339,12 +479,12 @@
     S.fruit = o.fr ? { x: o.fr[0], y: o.fr[1], type: o.fr[2] } : null;
     S.info = { catcher: o.inf.c, winner: o.inf.w, swapTo: o.inf.s, swapFrom: o.inf.f, newPac: o.inf.n, drawn: !!o.inf.d, caughtDur: o.inf.cd };
     o.sc.forEach((v, i) => S.players[i].score = v);
-    o.kd.forEach((v, i) => S.players[i].kind = v ? 'human' : 'bot');
+    o.kd.forEach((v, i) => S.players[i].kind = v === 2 ? 'none' : v ? 'human' : 'bot');
     const w = S.maze.w;
     o.e.forEach((a, i) => {
       const e = S.ents[i];
       e.tx = a[0]; e.ty = a[1]; e.dir = a[2]; e.gs = a[3]; e.fright = !!a[4];
-      e.role = i === o.pac ? 'pac' : 'ghost';
+      e.role = S.players[i].kind === 'none' ? 'off' : i === o.pac ? 'pac' : 'ghost';
       if (S._fresh || prevPac !== o.pac || Math.abs(wrapDx(e.tx - e.x, w)) > 3 || Math.abs(e.ty - e.y) > 3) { e.x = e.tx; e.y = e.ty; }
     });
     S._fresh = false;
@@ -376,6 +516,7 @@
   function startGame(kind, cfg) {
     cfgLast = cfg;
     mode = kind;
+    setPlayerColors(kind === 'host' ? cfg.colors : null);
     game = new Game(cfg);
     S = game;
     lastRev = -1; pendingEv = []; paused = false; resultsShown = false; phoneDir = 0;
@@ -405,7 +546,7 @@
       t: 's', ph: g.phase, pt: +g.phaseTimer.toFixed(2), pac: g.pac, pw: +g.power.toFixed(2), pm: g.powerMax,
       mz: g.mazeIndex, lv: g.level, li: g.lives, rd: g.round, tg: g.target, th: g.theme,
       e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0]),
-      sc: g.players.map(p => p.score), kd: g.players.map(p => p.kind === 'bot' ? 0 : 1),
+      sc: g.players.map(p => p.score), kd: g.players.map(p => p.kind === 'none' ? 2 : p.kind === 'bot' ? 0 : 1),
       fr: g.fruit ? [g.fruit.x, g.fruit.y, g.fruit.type] : 0,
       inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo, f: g.info.swapFrom, n: g.info.newPac, d: g.info.drawn ? 1 : 0, cd: g.info.caughtDur },
       ev: pendingEv,
@@ -483,9 +624,9 @@
       list.innerHTML = `<div class="row">${colorDot(0)}${tr('points')}<span class="sc">${S.players[0].score}</span></div><div class="row">${tr('level')}<span class="sc">${S.level}</span></div>`;
     } else {
       const win = S.info.winner;
-      $('#resTitle').innerHTML = win != null ? `<span style="color:${PLAYER_COLORS[win]}">${tr('won', win + 1)}</span>` : tr('gameOver');
-      const order = [0, 1, 2, 3].sort((a, b) => S.players[b].score - S.players[a].score);
-      list.innerHTML = order.map((i, k) => `<div class="row" style="border-color:${PLAYER_COLORS[i]}">${k === 0 ? '<span class="crown">👑</span>' : `<span>${tr('place', k + 1)}</span>`}${colorDot(i)}<span style="color:${PLAYER_COLORS[i]}">${tr('P')}${i + 1}${S.players[i].kind === 'bot' ? ' BOT' : ''}${mode === 'client' && i === mySlot ? tr('you') : ''}</span><span class="sc">${S.players[i].score}</span></div>`).join('');
+      $('#resTitle').innerHTML = win != null ? `<span style="color:${PLAYER_COLORS[win]}">${esc(tr('won', whoOf(S, win)))}</span>` : tr('gameOver');
+      const order = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none').sort((a, b) => S.players[b].score - S.players[a].score);
+      list.innerHTML = order.map((i, k) => `<div class="row" style="border-color:${PLAYER_COLORS[i]}">${k === 0 ? '<span class="crown">👑</span>' : `<span>${tr('place', k + 1)}</span>`}${colorDot(i)}<span style="color:${PLAYER_COLORS[i]}">${esc(whoOf(S, i))}${S.players[i].kind === 'bot' ? ' BOT' : ''}${mode === 'client' && i === mySlot ? tr('you') : ''}</span><span class="sc">${S.players[i].score}</span></div>`).join('');
     }
     const canAgain = mode !== 'client';
     $('#btnAgain').style.display = canAgain ? 'block' : 'none';
@@ -495,9 +636,8 @@
   $('#btnAgain').onclick = () => {
     Sfx.unlock();
     if (mode === 'host') {
-      cfgLast.players = slots.map(s => ({ kind: s.type === 'bot' ? 'bot' : 'human' }));
-      cfgLast.mazeOrder = shuffled([0, 1, 2]);
-      cfgLast.noBotPac = $('#lobbyNoBot').checked && slots.filter(s => s.type !== 'bot').length >= 2;
+      if (!botsOn() && humanCount() < 2) { toast(tr('needTwo'), 3000); return; }
+      cfgLast = onlineCfg();
     }
     startGame(mode, cfgLast);
   };
@@ -666,6 +806,8 @@
     if (hostNet) { try { hostNet.broadcast({ t: 'end' }); } catch (e) {} const h = hostNet; hostNet = null; setTimeout(() => h.close(), 150); }
     if (clientNet) { const c = clientNet; clientNet = null; c.close(); }
     game = null; S = null; mode = 'menu'; paused = false; resultsShown = false;
+    if (publisher) { publisher.close(); publisher = null; }
+    setPlayerColors(null); lobbyColors = null;
     phoneConn = null; phoneDir = 0; myRole = null; mySlot = -1;
     Sfx.stopSiren();
     updateHudVisibility();

@@ -91,6 +91,15 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 .qr { display: block; margin: 8px auto; width: min(220px, 50vw); height: auto; aspect-ratio: 1; image-rendering: pixelated; border-radius: 10px; background: #fff; visibility: hidden; }
 .qr.ready { visibility: visible; }
 .mascots { height: 70px; margin: 4px auto 10px; display: block; }
+.nameIn { font-size: 13px !important; letter-spacing: 1px !important; width: 60% !important; text-align: left !important; }
+.colrow { flex-wrap: wrap; }
+.colorPick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 75%; }
+.colorPick button { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #0000; cursor: pointer; padding: 0; position: relative; }
+.colorPick button.sel { border-color: #fff; box-shadow: 0 0 0 2px #000; }
+.colorPick button.taken::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #000a; }
+.pubH { font-size: 12px; margin: 18px 0 6px; color: #9fd; }
+#pubList .row { font-size: 10px; }
+#pubList .row button { flex: none; }
 .foot { font-size: 8px; color: #667; margin-top: 18px; line-height: 1.8; }
 </style>
 </head>
@@ -160,12 +169,17 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 <section class="screen" id="scr-online">
   <div class="panel">
     <h2>ONLINE</h2>
-    <p data-i18n="onlineP">Crie uma sala e passe o código para seus amigos. Vagas vazias viram bots.</p>
-    <button data-i18n="createRoom" class="btn alt" id="btnCreateRoom">CRIAR SALA</button>
-    <p data-i18n="onlineOr" style="margin-top:20px">Ou entre numa sala:</p>
-    <input type="text" id="joinCode" maxlength="4" placeholder="CÓDIGO" data-i18n-ph="phJoin" autocomplete="off">
-    <button data-i18n="join" class="btn" id="btnJoin">ENTRAR</button>
+    <div class="row"><span class="tag" data-i18n="name">NOME</span><input type="text" id="myName" class="nameIn" maxlength="10" autocomplete="off" spellcheck="false"></div>
+    <div class="row colrow"><span class="tag" data-i18n="color">COR</span><div class="colorPick" data-pick></div></div>
+    <button class="btn warm" id="btnRandom" data-i18n="random">🎲 PARTIDA ALEATÓRIA</button>
+    <button class="btn alt" id="btnCreateRoom" data-i18n="createRoom">CRIAR SALA</button>
+    <p style="margin-top:16px" data-i18n="onlineOr">Ou entre numa sala:</p>
+    <input type="text" id="joinCode" maxlength="4" placeholder="CODIGO" data-i18n-ph="phJoin" autocomplete="off">
+    <button class="btn" id="btnJoin" data-i18n="join">ENTRAR</button>
     <div class="status" id="onlineStatus"></div>
+    <h3 class="pubH" data-i18n="openRooms">SALAS ABERTAS</h3>
+    <div id="pubList"></div>
+    <button class="btn small" id="btnRefresh" data-i18n="refresh">↻ ATUALIZAR</button>
     <button data-i18n="back" class="btn small" data-go="title">◀ VOLTAR</button>
   </div>
 </section>
@@ -179,9 +193,16 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <div class="code" id="lobbyCode">····</div>
     <div class="status" id="lobbyStatus">Criando sala...</div>
     <div id="lobbySlots"></div>
-    <div class="row"><span data-i18n="goal" class="tag">META</span>
-      <select id="lobbyTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
+    <div class="row colrow"><span class="tag" data-i18n="color">COR</span><div class="colorPick" data-pick></div></div>
+    <div class="grid2">
+      <div class="row"><span class="tag" data-i18n="room">SALA</span>
+        <select id="lobbyVis"><option value="private" data-i18n="visPrivate">🔒 PRIVADA (CÓDIGO)</option><option value="public" data-i18n="visPublic">🌐 PÚBLICA</option></select></div>
+      <div class="row"><span class="tag" data-i18n="goal">META</span>
+        <select id="lobbyTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
+    </div>
+    <label class="row opt" id="lobbyBotsRow"><input type="checkbox" id="lobbyBots" checked><span data-i18n="bots">🤖 COMPLETAR VAGAS COM BOTS<br><span style="color:#aab;font-size:8px">Desligado: só jogam pessoas (mínimo 2 jogadores).</span></span></label>
     <label class="row opt" id="lobbyNoBotRow"><input type="checkbox" id="lobbyNoBot"><span data-i18n="nobot">🎲 BOTS NÃO VIRAM COMILÃO<br><span style="color:#aab;font-size:8px">Se um bot pegar o comilão, sorteia um jogador fantasma. Precisa de 2+ jogadores.</span></span></label>
+    <div class="status err" id="lobbyWarn"></div>
     <button data-i18n="start" class="btn warm" id="btnStartOnline">▶ COMEÇAR</button>
     <button data-i18n="leave" class="btn small" id="btnLeaveLobby">◀ SAIR</button>
   </div>
@@ -193,6 +214,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <h2 id="waitTitle">CONECTANDO...</h2>
     <div class="status" id="waitStatus"></div>
     <div id="waitSlots"></div>
+    <div class="row colrow" id="waitColor"><span class="tag" data-i18n="color">COR</span><div class="colorPick" data-pick></div></div>
     <button data-i18n="rotate" class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
     <button data-i18n="leave" class="btn small" id="btnLeaveWait">◀ SAIR</button>
   </div>
