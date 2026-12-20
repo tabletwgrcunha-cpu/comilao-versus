@@ -442,9 +442,7 @@
     const touchBottom = (Input.isTouch && Render.H > Render.W * 1.15) ? 230 : 0;
     if (mode === 'client') {
       if (myRole === 'phone') {
-        const extra = S.players[S.pac].kind === 'bot' && S.phase !== 'gameover'
-          ? [{ t: 'COMILÃO É UM BOT', c: '#aaa', s: 0.7 }, { t: 'AGUARDE...', c: '#aaa', s: 0.6 }] : null;
-        return { type: 'full', me: S.pac, bottom: touchBottom, extra };
+        return { type: 'full', me: S.players[S.pac].kind === 'human' ? S.pac : null, bottom: touchBottom };
       }
       return S.pac === mySlot ? { type: 'full', me: mySlot, bottom: touchBottom } : { type: 'ghosts', me: mySlot };
     }
@@ -531,7 +529,35 @@
 
   // tela "sua vez" no celular do modo TV
   let ptShownFor = null;
+  let piShownFor = null;
+  function updatePhoneIdle(now) {
+    const el = $('#phoneIdle');
+    const want = mode === 'client' && myRole === 'phone' && S && S.maze && S.players[S.pac].kind === 'bot' && S.phase !== 'gameover' && !resultsShown;
+    if (!want) { if (piShownFor != null) { el.classList.remove('on'); piShownFor = null; } return; }
+    const p = S.pac;
+    if (piShownFor !== p) {
+      piShownFor = p;
+      $('#piName').innerHTML = `🤖 O BOT <span style="color:${PLAYER_COLORS[p]}">J${p + 1}</span> VAI SER O COMILÃO`;
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    }
+    const c = $('#piCanvas'), g = c.getContext('2d'), t = now / 1000;
+    g.clearRect(0, 0, c.width, c.height);
+    // celular "descansando" com zzz e o comilão-bot andando
+    g.save(); g.translate(c.width / 2, c.height / 2 + 10);
+    g.rotate(-0.25 + Math.sin(t * 1.5) * 0.04);
+    g.fillStyle = '#1a1a26'; g.strokeStyle = '#777'; g.lineWidth = 3;
+    g.beginPath(); g.roundRect ? g.roundRect(-30, -50, 60, 100, 10) : g.rect(-30, -50, 60, 100); g.fill(); g.stroke();
+    g.fillStyle = '#0a0620'; g.fillRect(-24, -40, 48, 78);
+    g.restore();
+    g.fillStyle = '#ccd'; g.font = '14px "Press Start 2P", monospace';
+    for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3) % 1; g.globalAlpha = 1 - k; g.fillText('z', c.width / 2 + 34 + k * 30, c.height / 2 - 20 - k * 40 - i * 4); }
+    g.globalAlpha = 1;
+    g.save(); const x = ((t * 50) % (c.width + 60)) - 30; g.translate(x, c.height - 18); g.scale(1.1, 1.1);
+    Render.drawEater(g, 0, 0, 4, PLAYER_COLORS[p], t, null); g.restore();
+  }
+
   function updatePhoneTurn(now) {
+    updatePhoneIdle(now);
     const el = $('#phoneTurn');
     const want = mode === 'client' && myRole === 'phone' && S && S.phase === 'swap' && S.info.swapTo != null;
     if (!want) { if (ptShownFor != null) { el.classList.remove('on'); ptShownFor = null; } return; }
