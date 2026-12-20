@@ -335,7 +335,7 @@
     if (o.d) for (let i = 0; i < S.dots.length; i++) S.dots[i] = o.d.charCodeAt(i) - 48;
     const prevPac = S.pac;
     S.phase = o.ph; S.phaseTimer = o.pt; S.pac = o.pac; S.power = o.pw; S.powerMax = o.pm;
-    S.level = o.lv; S.lives = o.li; S.round = o.rd; S.target = o.tg;
+    S.level = o.lv; S.lives = o.li; S.round = o.rd; S.target = o.tg; S.theme = o.th;
     S.fruit = o.fr ? { x: o.fr[0], y: o.fr[1], type: o.fr[2] } : null;
     S.info = { catcher: o.inf.c, winner: o.inf.w, swapTo: o.inf.s, swapFrom: o.inf.f, newPac: o.inf.n, drawn: !!o.inf.d, caughtDur: o.inf.cd };
     o.sc.forEach((v, i) => S.players[i].score = v);
@@ -403,7 +403,7 @@
     const g = game;
     const o = {
       t: 's', ph: g.phase, pt: +g.phaseTimer.toFixed(2), pac: g.pac, pw: +g.power.toFixed(2), pm: g.powerMax,
-      mz: g.mazeIndex, lv: g.level, li: g.lives, rd: g.round, tg: g.target,
+      mz: g.mazeIndex, lv: g.level, li: g.lives, rd: g.round, tg: g.target, th: g.theme,
       e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0]),
       sc: g.players.map(p => p.score), kd: g.players.map(p => p.kind === 'bot' ? 0 : 1),
       fr: g.fruit ? [g.fruit.x, g.fruit.y, g.fruit.type] : 0,

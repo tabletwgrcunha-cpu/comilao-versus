@@ -20,6 +20,11 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
   os jogadores; se um bot pegar o Comilão, um jogador fantasma é sorteado, vira o Comilão e recebe os 1600 pontos.
 - No celular, se a tela ficar deitada (por exemplo, dentro da página do itch.io), toque em **↻ GIRAR TELA**.
 
+## Ambientações (telas 3D dos fantasmas)
+- Cada fase tem um tema: **Jardim** (caminhos de terra, cercas vivas e árvores), **Deserto** (arenito e cactos),
+  **Vulcão** (lava brilhando e brasas), **Gelo** (neve e pinheiros) e **Neon**.
+- No versus cada partida começa num tema sorteado e troca a cada labirinto limpo; no clássico começa pelo Jardim.
+
 ## Idioma
 - O jogo abre em **inglês** (em inglês o Comilão se chama *Chomper* e o título vira *Chomper Versus*).
 - Para jogar em português: **⚙️ SETTINGS → LANGUAGE → Português**. A escolha fica salva no navegador.

@@ -12,6 +12,7 @@ const FRUITS = [
 function wrapDx(dx, w) { if (dx > w / 2) dx -= w; else if (dx < -w / 2) dx += w; return dx; }
 
 class Game {
+  get theme() { return (this.themeBase + this.round) % 5; }
   constructor(cfg) {
     this.cfg = cfg;
     this.mode = cfg.mode || 'versus';
@@ -20,6 +21,8 @@ class Game {
     this.players = cfg.players.map((p, i) => ({ i, kind: p.kind, score: 0, label: p.label || '' }));
     this.mazeOrder = cfg.mazeOrder || [0, 1, 2];
     this.round = 0;
+    // ambientação das telas 3D: muda a cada fase; no versus começa num tema sorteado
+    this.themeBase = cfg.themeBase != null ? cfg.themeBase : (this.mode === 'classic' ? 0 : Math.floor(Math.random() * 5));
     this.time = 0;
     this.events = [];
     this.inputs = [0, 0, 0, 0];
