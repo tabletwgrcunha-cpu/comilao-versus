@@ -468,7 +468,7 @@ const Render = (() => {
   }
 
   // rastro do Comilão (hora em que ele passou por cada casa)
-  const TRAIL_T = 9;
+  const TRAIL_T = 4.5;
   let trail = null, trailKey = '', trailCol = '#f00';
   function updTrail(S) {
     const m = S.maze, key = S.mazeIndex + ':' + S.pac + ':' + m.w + 'x' + m.h;
