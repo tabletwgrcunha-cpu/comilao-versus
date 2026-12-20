@@ -2361,9 +2361,8 @@ const Render = (() => {
       ctx.lineWidth = Math.max(2, fs * 0.2); ctx.strokeStyle = PLAYER_COLORS[i]; ctx.stroke();
       ctx.fillStyle = PLAYER_COLORS[i]; ctx.fillText(lab, p.x, ty + 1);
     });
-    // plaquinha: rastro apagado no lugar anterior e a atual
+    // plaquinha do sorteio
     const ms = Math.min(r * 0.62, H * 0.1), my = (k) => G.at[k].y - r - ms * 0.62;
-    if (!stopped && hop > 0) marker(G.at[seq[hop - 1]].x, my(seq[hop - 1]), ms, 0.3, 0);
     const cur = seq[stopped ? seq.length - 1 : hop];
     const bob = stopped ? Math.abs(Math.sin(t * 6)) * ms * 0.12 : 0;
     marker(G.at[cur].x, my(cur) - bob, ms, 1, t);
