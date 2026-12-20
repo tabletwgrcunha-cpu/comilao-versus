@@ -602,7 +602,7 @@ const Render = (() => {
     const fs = Math.max(9, Math.min(15, rect.w / 30));
     ctx.font = `${fs}px "Press Start 2P", monospace`;
     ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-    const label = `J${p + 1}${pl.kind === 'bot' ? ' BOT' : ''}${pl.label ? ' ' + pl.label : ''}`;
+    const label = `${tr('P')}${p + 1}${pl.kind === 'bot' ? ' BOT' : ''}${pl.label ? ' ' + pl.label : ''}`;
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(rect.x + 6, rect.y + 6, ctx.measureText(label).width + 12, fs + 10);
     ctx.fillStyle = col; ctx.fillText(label, rect.x + 12, rect.y + 11);
     ctx.textAlign = 'right';
@@ -610,9 +610,9 @@ const Render = (() => {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(rect.x + rect.w - ctx.measureText(sc).width - 18, rect.y + 6, ctx.measureText(sc).width + 12, fs + 10);
     ctx.fillStyle = '#fff'; ctx.fillText(sc, rect.x + rect.w - 12, rect.y + 11);
     let status = '';
-    if (e.gs === GS_EYES || e.gs === GS_ENTER) status = 'VOLTANDO PRA CASA...';
-    else if (e.gs === GS_HOUSE && S.phase === 'play') status = 'SAINDO...';
-    else if (scared) status = 'FUJA! ' + Math.ceil(S.power) + 's';
+    if (e.gs === GS_EYES || e.gs === GS_ENTER) status = tr('goingHome');
+    else if (e.gs === GS_HOUSE && S.phase === 'play') status = tr('leaving');
+    else if (scared) status = tr('run') + Math.ceil(S.power) + 's';
     if (status) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.fillStyle = scared ? '#9db4ff' : '#ddd';
@@ -637,12 +637,12 @@ const Render = (() => {
     const listW = Math.min(rect.w * 0.42, 260);
     let y = rect.y + 14;
     ctx.fillStyle = '#ffe066'; ctx.textAlign = 'left';
-    ctx.fillText(S.mode === 'versus' ? `META ${S.target}` : `NIVEL ${S.level}`, rect.x + 14, y); y += fs * 2.2;
+    ctx.fillText(S.mode === 'versus' ? tr('goalN', S.target) : tr('levelN', S.level), rect.x + 14, y); y += fs * 2.2;
     const order = [0, 1, 2, 3].sort((a, b) => S.players[b].score - S.players[a].score);
     for (const i of order) {
       const pl = S.players[i];
       ctx.fillStyle = PLAYER_COLORS[i];
-      ctx.fillText(`J${i + 1}${i === S.pac ? '*' : ''}`, rect.x + 14, y);
+      ctx.fillText(`${tr('P')}${i + 1}${i === S.pac ? '*' : ''}`, rect.x + 14, y);
       ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
       ctx.fillText(String(pl.score), rect.x + listW, y); ctx.textAlign = 'left';
       // barra de progresso até a meta
@@ -650,7 +650,7 @@ const Render = (() => {
       ctx.fillStyle = PLAYER_COLORS[i]; ctx.fillRect(rect.x + 14, y + fs + 4, (listW - 14) * Math.min(1, pl.score / S.target), 4);
       y += fs * 2.4;
     }
-    ctx.fillStyle = '#aaa'; ctx.fillText('* = COMILÃO', rect.x + 14, y + 4);
+    ctx.fillStyle = '#aaa'; ctx.fillText(tr('starPac'), rect.x + 14, y + 4);
     y += fs * 2;
     // ícone do comilão
     ctx.save();
@@ -658,7 +658,7 @@ const Render = (() => {
     ctx.translate(rect.x + 34, iconY); ctx.scale(0.9, 0.9);
     drawEater(ctx, 0, 0, 4, pc, S.time, null);
     ctx.restore();
-    ctx.fillStyle = pc; ctx.fillText(`COMILÃO: J${S.pac + 1}`, rect.x + 62, iconY - fs / 2);
+    ctx.fillStyle = pc; ctx.fillText(tr('pacIs', S.pac + 1), rect.x + 62, iconY - fs / 2);
     // mini-mapa (sem o comilão!)
     const mx = rect.x + listW + 18, mw = rect.w - listW - 30, mh = rect.h - 24;
     const sc = Math.min(mw / (m.w * TS), mh / (m.h * TS));
@@ -699,9 +699,9 @@ const Render = (() => {
     ctx.textBaseline = 'middle';
     if (S.mode === 'classic') {
       ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
-      ctx.fillText(`PONTOS ${S.players[0].score}`, rect.x + 10, rect.y + rect.h / 2);
+      ctx.fillText(tr('pointsN', S.players[0].score), rect.x + 10, rect.y + rect.h / 2);
       ctx.textAlign = 'center'; ctx.fillStyle = '#ffe066';
-      ctx.fillText(`NIVEL ${S.level}`, rect.x + rect.w / 2, rect.y + rect.h / 2);
+      ctx.fillText(tr('levelN', S.level), rect.x + rect.w / 2, rect.y + rect.h / 2);
       ctx.textAlign = 'right';
       for (let i = 0; i < Math.min(S.lives, 6); i++) {
         ctx.save(); ctx.translate(rect.x + rect.w - 18 - i * 26, rect.y + rect.h / 2); ctx.scale(0.55, 0.55);
@@ -715,7 +715,7 @@ const Render = (() => {
         ctx.fillStyle = i === S.pac ? shade(PLAYER_COLORS[i], -0.55) : '#111';
         ctx.fillRect(x + 2, rect.y + 2, bw - 4, rect.h - 4);
         ctx.fillStyle = PLAYER_COLORS[i]; ctx.textAlign = 'left';
-        ctx.fillText(`J${i + 1}${i === opts.me ? '(VC)' : ''}`, x + 8, rect.y + rect.h / 2);
+        ctx.fillText(`${tr('P')}${i + 1}${i === opts.me ? tr('youShort') : ''}`, x + 8, rect.y + rect.h / 2);
         ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
         ctx.fillText(String(pl.score), x + bw - 8, rect.y + rect.h / 2);
       }
@@ -727,8 +727,8 @@ const Render = (() => {
     const msgs = [];
     const pcol = PLAYER_COLORS[S.pac];
     if (S.phase === 'ready') {
-      msgs.push({ t: 'PRONTO!', c: '#ffe066', s: 1.3 });
-      if (S.mode === 'versus') msgs.push({ t: `COMILÃO: JOGADOR ${S.pac + 1}`, c: pcol, s: 0.8 });
+      msgs.push({ t: tr('ready'), c: '#ffe066', s: 1.3 });
+      if (S.mode === 'versus') msgs.push({ t: tr('pacPlayer', S.pac + 1), c: pcol, s: 0.8 });
     } else if (S.phase === 'swap') {
       // no celular a tela de troca é feita em HTML; na TV, pela cena animada
     } else if (S.phase === 'caught') {
@@ -736,26 +736,26 @@ const Render = (() => {
       if (S.mode === 'versus' && c != null && S.info.drawn) {
         const dur = S.info.caughtDur || 3.4, el = dur - S.phaseTimer;
         const pool = S.players.map((p, i) => i).filter(i => S.players[i].kind === 'human' && i !== S.pac);
-        msgs.push({ t: `J${c + 1} (BOT) PEGOU O COMILÃO!`, c: PLAYER_COLORS[c], s: 0.9 });
-        msgs.push({ t: '🎲 SORTEIO DO NOVO COMILÃO', c: '#ffe066', s: 0.7 });
+        msgs.push({ t: tr('botCaught', c + 1), c: PLAYER_COLORS[c], s: 0.9 });
+        msgs.push({ t: tr('draw'), c: '#ffe066', s: 0.7 });
         if (el < 2.2 && pool.length > 1) {
           const k = Math.floor(14 * el - 2.6 * el * el) % pool.length;
           const i = pool[(k + pool.length) % pool.length];
-          msgs.push({ t: `J${i + 1}`, c: PLAYER_COLORS[i], s: 1.6 });
+          msgs.push({ t: `${tr('P')}${i + 1}`, c: PLAYER_COLORS[i], s: 1.6 });
         } else {
           const n = S.info.newPac;
           const blink = Math.floor(el * 6) % 2 === 0;
-          msgs.push({ t: `J${n + 1} VIRA O COMILÃO!`, c: blink ? PLAYER_COLORS[n] : '#fff', s: 1.1 });
-          msgs.push({ t: `+${PAC_BONUS} PARA J${n + 1}`, c: '#fff', s: 0.8 });
+          msgs.push({ t: tr('becomes', n + 1), c: blink ? PLAYER_COLORS[n] : '#fff', s: 1.1 });
+          msgs.push({ t: tr('bonusFor', PAC_BONUS, n + 1), c: '#fff', s: 0.8 });
         }
       } else if (S.mode === 'versus' && c != null) {
-        msgs.push({ t: `J${c + 1} PEGOU O COMILÃO!`, c: PLAYER_COLORS[c], s: 1.1 });
+        msgs.push({ t: tr('caught', c + 1), c: PLAYER_COLORS[c], s: 1.1 });
         msgs.push({ t: `+${PAC_BONUS}`, c: '#fff', s: 0.9 });
-      } else msgs.push({ t: 'PEGO!', c: '#ff5555', s: 1.2 });
+      } else msgs.push({ t: tr('caughtSolo'), c: '#ff5555', s: 1.2 });
     } else if (S.phase === 'cleared') {
-      msgs.push({ t: 'LABIRINTO LIMPO!', c: '#7dffb0', s: 1.2 });
+      msgs.push({ t: tr('cleared'), c: '#7dffb0', s: 1.2 });
     } else if (S.phase === 'paused') {
-      msgs.push({ t: 'PAUSADO', c: '#fff', s: 1.3 });
+      msgs.push({ t: tr('paused'), c: '#fff', s: 1.3 });
     }
     if (ctxOpts && ctxOpts.extra) msgs.push(...ctxOpts.extra);
     if (!msgs.length) return;
@@ -847,7 +847,7 @@ const Render = (() => {
     drawEater(ctx, 0, 0, 4, col, now, null); ctx.restore();
     roundRect(ctx, -pw * 0.36, u * 0.55, pw * 0.72, u * 0.42, u * 0.1);
     ctx.fillStyle = pulse > 0.5 ? col : shade(col, -0.3); ctx.fill();
-    textC('COMEÇAR', 0, u * 0.76, Math.max(6, u * 0.11), '#fff');
+    textC(tr('startBtn').replace('▶ ', ''), 0, u * 0.76, Math.max(6, u * 0.11), '#fff');
     ctx.restore();
     textC('CELULAR', ph.x, ph.y - phh / 2 - u * 0.35, Math.max(10, u * 0.22), '#aab');
     // brilhos ao redor do celular
@@ -882,7 +882,7 @@ const Render = (() => {
     ctx.scale(sc, sc);
     if (e < 0.5) drawGhost(ctx, 0, 0, 4, col, now, {}); else drawEater(ctx, 0, 0, 4, col, now, null);
     ctx.restore();
-    textC(`J${to + 1}`, s1.x, s1.y - u * 0.55, Math.max(9, u * 0.2), col);
+    textC(`${tr('P')}${to + 1}`, s1.x, s1.y - u * 0.55, Math.max(9, u * 0.2), col);
     if (from != null) {
       const fc = PLAYER_COLORS[from];
       trail(phEdge, tvEdge, false, fc);
@@ -890,19 +890,19 @@ const Render = (() => {
       ctx.save(); ctx.translate(s2.x, s2.y); ctx.scale(sc, sc);
       if (e < 0.5) drawEater(ctx, 0, 0, 3, fc, now, null); else drawGhost(ctx, 0, 0, 3, fc, now, {});
       ctx.restore();
-      textC(`J${from + 1}`, s2.x, s2.y + u * 0.6, Math.max(9, u * 0.2), fc);
+      textC(`${tr('P')}${from + 1}`, s2.x, s2.y + u * 0.6, Math.max(9, u * 0.2), fc);
     }
     // textos
     const big = Math.max(14, Math.min(W / 18, u * 0.5));
-    textC(a.first ? 'PEGUE O CELULAR!' : 'TROCA DE CELULAR!', W / 2, H * 0.1, big * (1 + 0.04 * Math.sin(now * 4)), '#fff', col);
-    textC(`JOGADOR ${to + 1} (${PLAYER_NAMES[to].toUpperCase()}) VIRA O COMILÃO`, W / 2, H * 0.1 + big * 1.4, big * 0.5, col);
+    textC(a.first ? tr('grabPhone') : tr('swapPhone'), W / 2, H * 0.1, big * (1 + 0.04 * Math.sin(now * 4)), '#fff', col);
+    textC(tr('becomesLong', to + 1, pname(to).toUpperCase()), W / 2, H * 0.1 + big * 1.4, big * 0.5, col);
     const bottomY = portrait ? H * 0.9 : H * 0.86;
     if (layout.noPhone) {
-      textC('CELULAR DESCONECTADO!', W / 2, bottomY, big * 0.5, '#ff6b6b');
-      textC('CONECTE DE NOVO OU APERTE ENTER PARA JOGAR AQUI', W / 2, bottomY + big * 0.8, big * 0.36, '#ffb3b3');
+      textC(tr('noPhone'), W / 2, bottomY, big * 0.5, '#ff6b6b');
+      textC(tr('noPhoneHint'), W / 2, bottomY + big * 0.8, big * 0.36, '#ffb3b3');
     } else {
-      textC(`J${to + 1}: PEGUE O CELULAR E APERTE COMEÇAR`, W / 2, bottomY, big * 0.46, pulse > 0.3 ? '#ffe066' : '#c9a800');
-      if (from != null) textC(`J${from + 1}: VOLTE PARA O SEU CONTROLE`, W / 2, bottomY + big * 0.8, big * 0.38, PLAYER_COLORS[from]);
+      textC(tr('takePhone', to + 1), W / 2, bottomY, big * 0.46, pulse > 0.3 ? '#ffe066' : '#c9a800');
+      if (from != null) textC(tr('backCtl', from + 1), W / 2, bottomY + big * 0.8, big * 0.38, PLAYER_COLORS[from]);
     }
     ctx.restore();
   }

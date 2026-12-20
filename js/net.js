@@ -46,7 +46,7 @@ const Net = (() => {
 
   function makePeer(id) {
     if (useBC) return new BCPeer(id);
-    if (typeof Peer === 'undefined') throw new Error('Biblioteca de rede não carregou.');
+    if (typeof Peer === 'undefined') throw new Error(tr('netLib'));
     return id ? new Peer(id, { debug: 1 }) : new Peer({ debug: 1 });
   }
 
@@ -85,7 +85,7 @@ const Net = (() => {
     let peer, conn, closed = false;
     code = (code || '').trim().toUpperCase();
     try { peer = makePeer(null); } catch (e) { setTimeout(() => cb.onError && cb.onError(e.message), 0); return { send() {}, close() {} }; }
-    const timeout = setTimeout(() => { if (!conn || !conn.open) cb.onError && cb.onError('Não foi possível encontrar a sala ' + code + '.'); }, 15000);
+    const timeout = setTimeout(() => { if (!conn || !conn.open) cb.onError && cb.onError(tr('netNotFoundCode', code)); }, 15000);
     peer.on('open', () => {
       conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
       conn.on('open', () => { clearTimeout(timeout); cb.onOpen && cb.onOpen(); });
@@ -101,12 +101,12 @@ const Net = (() => {
   }
 
   function describe(err) {
-    if (!err) return 'Erro de rede.';
+    if (!err) return tr('netErr');
     const t = err.type || '';
-    if (t === 'peer-unavailable') return 'Sala não encontrada. Confira o código.';
-    if (t === 'network' || t === 'server-error' || t === 'socket-error') return 'Sem conexão com o servidor de salas. Verifique a internet.';
-    if (t === 'browser-incompatible') return 'Seu navegador não suporta jogo online (WebRTC).';
-    return 'Erro de rede: ' + (err.message || t || err);
+    if (t === 'peer-unavailable') return tr('netNoRoom');
+    if (t === 'network' || t === 'server-error' || t === 'socket-error') return tr('netServer');
+    if (t === 'browser-incompatible') return tr('netBrowser');
+    return tr('netErrX', err.message || t || err);
   }
 
   return { host, join, useBC };

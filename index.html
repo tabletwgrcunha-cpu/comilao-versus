@@ -102,30 +102,31 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 <section class="screen on" id="scr-title">
   <div class="panel">
     <canvas class="mascots" id="mascots" width="420" height="70"></canvas>
-    <h1>COMILÃO<br>VERSUS</h1>
-    <div class="sub">1 comilão contra 3 fantasmas — quem pegar o comilão vira o comilão!</div>
-    <button class="btn" data-go="local">👥 VERSUS LOCAL (MESMA TELA)</button>
-    <button class="btn" data-go="solo">🕹️ UM JOGADOR</button>
+    <h1 data-i18n="h1">COMILÃO<br>VERSUS</h1>
+    <div data-i18n="sub" class="sub">1 comilão contra 3 fantasmas — quem pegar o comilão vira o comilão!</div>
+    <button data-i18n="mLocal" class="btn" data-go="local">👥 VERSUS LOCAL (MESMA TELA)</button>
+    <button data-i18n="mSolo" class="btn" data-go="solo">🕹️ UM JOGADOR</button>
     <button class="btn alt" data-go="online">🌐 ONLINE</button>
-    <button class="btn warm" data-go="phonehost">📺 MODO CELULAR (TV + CELULAR)</button>
-    <button class="btn alt" data-go="join">📱 ENTRAR COM CODIGO</button>
-    <button class="btn small" data-go="howto">COMO JOGAR</button>
-    <button class="btn small" id="btnFsTitle">TELA CHEIA</button>
-    <button class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
-    <div class="foot">Jogo original. Personagens, labirintos e sons criados para este jogo.<br>Fonte Press Start 2P (SIL OFL).</div>
+    <button data-i18n="mPhone" class="btn warm" data-go="phonehost">📺 MODO CELULAR (TV + CELULAR)</button>
+    <button data-i18n="mJoin" class="btn alt" data-go="join">📱 ENTRAR COM CODIGO</button>
+    <button data-i18n="howto" class="btn small" data-go="howto">COMO JOGAR</button>
+    <button data-i18n="settings" class="btn small" data-go="settings">⚙️ CONFIGURAÇÕES</button>
+    <button data-i18n="fs" class="btn small" id="btnFsTitle">TELA CHEIA</button>
+    <button data-i18n="rotate" class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
+    <div data-i18n="foot" class="foot">Jogo original. Personagens, labirintos e sons criados para este jogo.<br>Fonte Press Start 2P (SIL OFL).</div>
   </div>
 </section>
 
 <!-- UM JOGADOR -->
 <section class="screen" id="scr-solo">
   <div class="panel">
-    <h2>UM JOGADOR</h2>
-    <button class="btn warm" id="btnClassic">CLÁSSICO<br><span style="font-size:9px;color:#ccc">Você é sempre o Comilão, com vidas e níveis</span></button>
-    <button class="btn" id="btnModern">MODERNO (VERSUS COM BOTS)<br><span style="font-size:9px;color:#ccc">Comilão sorteado; pegue o comilão para virar ele</span></button>
-    <div class="row"><span class="tag">META</span>
+    <h2 data-i18n="hSolo">UM JOGADOR</h2>
+    <button class="btn warm" id="btnClassic" data-i18n="classic">CLÁSSICO<br><span style="font-size:9px;color:#ccc">Você é sempre o Comilão, com vidas e níveis</span></button>
+    <button class="btn" id="btnModern" data-i18n="modern">MODERNO (VERSUS COM BOTS)<br><span style="font-size:9px;color:#ccc">Comilão sorteado; pegue o comilão para virar ele</span></button>
+    <div class="row"><span data-i18n="goal" class="tag">META</span>
       <select id="soloTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
-    <div class="row"><span class="tag">CONTROLE</span><span style="font-size:9px;color:#aab">Setas / WASD / Controle / Deslizar</span></div>
-    <button class="btn small" data-go="title">◀ VOLTAR</button>
+    <div class="row"><span data-i18n="control" class="tag">CONTROLE</span><span data-i18n="controlDesc" style="font-size:9px;color:#aab">Setas / WASD / Controle / Deslizar</span></div>
+    <button data-i18n="back" class="btn small" data-go="title">◀ VOLTAR</button>
   </div>
 </section>
 
@@ -134,24 +135,24 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
   <div class="panel">
     <h2 id="localTitle">VERSUS LOCAL</h2>
     <div id="phoneBox" style="display:none">
-      <p>📷 Aponte a câmera do celular para o QR Code:</p>
+      <p data-i18n="phoneQr">📷 Aponte a câmera do celular para o QR Code:</p>
       <canvas class="qr" id="phoneQR" width="240" height="240"></canvas>
-      <p style="font-size:9px">ou abra o jogo no celular, toque em <b>ENTRAR COM CODIGO</b> e digite:</p>
+      <p data-i18n="phoneOr" style="font-size:9px">ou abra o jogo no celular, toque em <b>ENTRAR COM CODIGO</b> e digite:</p>
       <div class="code" id="phoneCode">····</div>
       <div class="status" id="phoneStatus">Criando sala...</div>
-      <p style="font-size:9px;color:#aab">Os fantasmas jogam aqui na TV/computador. Quem for o Comilão pega o celular!</p>
+      <p data-i18n="phoneNote" style="font-size:9px;color:#aab">Os fantasmas jogam aqui na TV/computador. Quem for o Comilão pega o celular!</p>
     </div>
     <div id="slots"></div>
     <div class="grid2">
-      <div class="row"><span class="tag">META</span>
+      <div class="row"><span data-i18n="goal" class="tag">META</span>
         <select id="localTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
-      <div class="row"><span class="tag">LABIRINTO</span>
-        <select id="localMaze"><option value="-1">Rodízio</option></select></div>
+      <div class="row"><span data-i18n="maze" class="tag">LABIRINTO</span>
+        <select id="localMaze"><option data-i18n="rotation" value="-1">Rodízio</option></select></div>
     </div>
-    <label class="row opt" id="localNoBotRow"><input type="checkbox" id="localNoBot"><span>🎲 BOTS NÃO VIRAM COMILÃO<br><span style="color:#aab;font-size:8px">Se um bot pegar o comilão, sorteia um jogador fantasma. Precisa de 2+ jogadores.</span></span></label>
+    <label class="row opt" id="localNoBotRow"><input type="checkbox" id="localNoBot"><span data-i18n="nobot">🎲 BOTS NÃO VIRAM COMILÃO<br><span style="color:#aab;font-size:8px">Se um bot pegar o comilão, sorteia um jogador fantasma. Precisa de 2+ jogadores.</span></span></label>
     <div class="status err" id="localWarn"></div>
-    <button class="btn warm" id="btnStartLocal">▶ COMEÇAR</button>
-    <button class="btn small" id="btnBackLocal">◀ VOLTAR</button>
+    <button data-i18n="start" class="btn warm" id="btnStartLocal">▶ COMEÇAR</button>
+    <button data-i18n="back" class="btn small" id="btnBackLocal">◀ VOLTAR</button>
   </div>
 </section>
 
@@ -159,30 +160,30 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 <section class="screen" id="scr-online">
   <div class="panel">
     <h2>ONLINE</h2>
-    <p>Crie uma sala e passe o código para seus amigos. Vagas vazias viram bots.</p>
-    <button class="btn alt" id="btnCreateRoom">CRIAR SALA</button>
-    <p style="margin-top:20px">Ou entre numa sala:</p>
-    <input type="text" id="joinCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off">
-    <button class="btn" id="btnJoin">ENTRAR</button>
+    <p data-i18n="onlineP">Crie uma sala e passe o código para seus amigos. Vagas vazias viram bots.</p>
+    <button data-i18n="createRoom" class="btn alt" id="btnCreateRoom">CRIAR SALA</button>
+    <p data-i18n="onlineOr" style="margin-top:20px">Ou entre numa sala:</p>
+    <input type="text" id="joinCode" maxlength="4" placeholder="CÓDIGO" data-i18n-ph="phJoin" autocomplete="off">
+    <button data-i18n="join" class="btn" id="btnJoin">ENTRAR</button>
     <div class="status" id="onlineStatus"></div>
-    <button class="btn small" data-go="title">◀ VOLTAR</button>
+    <button data-i18n="back" class="btn small" data-go="title">◀ VOLTAR</button>
   </div>
 </section>
 
 <!-- SALA DO ANFITRIÃO -->
 <section class="screen" id="scr-lobby">
   <div class="panel">
-    <h2>SALA ONLINE</h2>
+    <h2 data-i18n="hLobby">SALA ONLINE</h2>
     <canvas class="qr" id="lobbyQR" width="200" height="200"></canvas>
-    <p>Leia o QR Code ou use o código da sala:</p>
+    <p data-i18n="lobbyP">Leia o QR Code ou use o código da sala:</p>
     <div class="code" id="lobbyCode">····</div>
     <div class="status" id="lobbyStatus">Criando sala...</div>
     <div id="lobbySlots"></div>
-    <div class="row"><span class="tag">META</span>
+    <div class="row"><span data-i18n="goal" class="tag">META</span>
       <select id="lobbyTarget"><option>5000</option><option selected>7000</option><option>10000</option><option>15000</option></select></div>
-    <label class="row opt" id="lobbyNoBotRow"><input type="checkbox" id="lobbyNoBot"><span>🎲 BOTS NÃO VIRAM COMILÃO<br><span style="color:#aab;font-size:8px">Se um bot pegar o comilão, sorteia um jogador fantasma. Precisa de 2+ jogadores.</span></span></label>
-    <button class="btn warm" id="btnStartOnline">▶ COMEÇAR</button>
-    <button class="btn small" id="btnLeaveLobby">◀ SAIR</button>
+    <label class="row opt" id="lobbyNoBotRow"><input type="checkbox" id="lobbyNoBot"><span data-i18n="nobot">🎲 BOTS NÃO VIRAM COMILÃO<br><span style="color:#aab;font-size:8px">Se um bot pegar o comilão, sorteia um jogador fantasma. Precisa de 2+ jogadores.</span></span></label>
+    <button data-i18n="start" class="btn warm" id="btnStartOnline">▶ COMEÇAR</button>
+    <button data-i18n="leave" class="btn small" id="btnLeaveLobby">◀ SAIR</button>
   </div>
 </section>
 
@@ -192,15 +193,28 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <h2 id="waitTitle">CONECTANDO...</h2>
     <div class="status" id="waitStatus"></div>
     <div id="waitSlots"></div>
-    <button class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
-    <button class="btn small" id="btnLeaveWait">◀ SAIR</button>
+    <button data-i18n="rotate" class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
+    <button data-i18n="leave" class="btn small" id="btnLeaveWait">◀ SAIR</button>
+  </div>
+</section>
+
+<!-- CONFIGURAÇÕES -->
+<section class="screen" id="scr-settings">
+  <div class="panel">
+    <h2 data-i18n="hSettings">CONFIGURAÇÕES</h2>
+    <div class="row"><span class="tag" data-i18n="language">IDIOMA</span>
+      <select id="setLang"><option value="en">English</option><option value="pt">Português</option></select></div>
+    <div class="row"><span class="tag" data-i18n="sound">SOM</span>
+      <button class="btn small" id="setSound">ON</button></div>
+    <button data-i18n="back" class="btn small" data-go="title">◀ VOLTAR</button>
   </div>
 </section>
 
 <!-- COMO JOGAR -->
 <section class="screen" id="scr-howto">
   <div class="panel howto">
-    <h2>COMO JOGAR</h2>
+    <h2 data-i18n="howto">COMO JOGAR</h2>
+    <div data-i18n="howtoBody">
     <p>• Um jogador é o <b>Comilão</b> e os outros três são <b>fantasmas</b>. Quem começa como Comilão é <b>sorteado</b> e já ganha <b>1600 pontos</b>.</p>
     <p>• Cada jogador tem sempre a mesma cor: <span style="color:#ff3b3b">J1 vermelho</span>, <span style="color:#3b8bff">J2 azul</span>, <span style="color:#ff79d6">J3 rosa</span>, <span style="color:#ff9f1c">J4 laranja</span> — seja comilão ou fantasma.</p>
     <p>• O <b>Comilão vê o labirinto inteiro</b>. Os <b>fantasmas só enxergam ao redor de si</b> (cada um na sua telinha). Fique de olho no radar: bolinhas sumindo mostram onde o comilão está!</p>
@@ -211,7 +225,8 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <p>• <b>Bots não viram Comilão</b> (opção com 2+ jogadores): se um bot pegar o Comilão, um jogador fantasma é sorteado para virar o Comilão e ganha os 1600 pontos.</p>
     <p>• No celular, se a tela ficar deitada, use <b>↻ GIRAR TELA</b>.</p>
     <p>• <b>Controles:</b> Setas, WASD, IJKL, Numpad (8 4 5 6), controles (direcional/analógico) ou deslizar o dedo. <b>Esc/P</b> pausa. <b>M</b> liga/desliga o som. <b>F</b> tela cheia.</p>
-    <button class="btn small" data-go="title">◀ VOLTAR</button>
+    </div>
+    <button data-i18n="back" class="btn small" data-go="title">◀ VOLTAR</button>
   </div>
 </section>
 
@@ -220,7 +235,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
   <div class="panel results">
     <h2 id="resTitle">FIM DE JOGO</h2>
     <div id="resList"></div>
-    <button class="btn warm" id="btnAgain">JOGAR DE NOVO</button>
+    <button data-i18n="again" class="btn warm" id="btnAgain">JOGAR DE NOVO</button>
     <button class="btn small" id="btnResMenu">MENU</button>
   </div>
 </section>
@@ -228,11 +243,12 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 <!-- PAUSA -->
 <section class="screen" id="scr-pause" style="background:#000b">
   <div class="panel">
-    <h2>PAUSADO</h2>
-    <button class="btn" id="btnResume">CONTINUAR</button>
+    <h2 data-i18n="hPaused">PAUSADO</h2>
+    <button data-i18n="resume" class="btn" id="btnResume">CONTINUAR</button>
     <button class="btn small" id="btnMute">SOM: LIGADO</button>
-    <button class="btn small" id="btnFs">TELA CHEIA</button>
-    <button class="btn small" id="btnQuit">SAIR PARA O MENU</button>
+    <button data-i18n="fs" class="btn small" id="btnFs">TELA CHEIA</button>
+    <button class="btn small" id="btnLangPause">🌐</button>
+    <button data-i18n="quit" class="btn small" id="btnQuit">SAIR PARA O MENU</button>
   </div>
 </section>
 
@@ -246,8 +262,8 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
   <canvas class="pxbg" id="piBg"></canvas>
   <canvas id="piCanvas" class="pxcv" width="96" height="56"></canvas>
   <h3 id="piName">O BOT VAI SER O COMILÃO</h3>
-  <p>Não precisa do celular agora.<br>Pode deixar ele de lado e assistir!</p>
-  <p class="small">Quando um jogador virar o Comilão, o celular vibra e avisa.</p>
+  <p data-i18n="piP1">Não precisa do celular agora.<br>Pode deixar ele de lado e assistir!</p>
+  <p data-i18n="piP2" class="small">Quando um jogador virar o Comilão, o celular vibra e avisa.</p>
 </div>
 
 <!-- CELULAR: tela de vez do Comilão (modo TV) -->
@@ -256,14 +272,15 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
   <p id="ptFrom"></p>
   <canvas id="ptCanvas" class="pxcv" width="96" height="56"></canvas>
   <h3 id="ptName">JOGADOR 1</h3>
-  <p>VOCÊ VIROU O COMILÃO!<br>Segure o celular em pé e coma tudo.</p>
+  <p data-i18n="ptP">VOCÊ VIROU O COMILÃO!<br>Segure o celular em pé e coma tudo.</p>
   <button id="ptGo" class="pxbtn">▶ COMEÇAR</button>
-  <button class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
+  <button data-i18n="rotate" class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
 </div>
 </div>
 
 <script src="js/peerjs.min.js"></script>
 <script src="js/qrcode.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/maze.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>

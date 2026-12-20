@@ -20,6 +20,11 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
   os jogadores; se um bot pegar o Comilão, um jogador fantasma é sorteado, vira o Comilão e recebe os 1600 pontos.
 - No celular, se a tela ficar deitada (por exemplo, dentro da página do itch.io), toque em **↻ GIRAR TELA**.
 
+## Idioma
+- O jogo abre em **inglês** (em inglês o Comilão se chama *Chomper* e o título vira *Chomper Versus*).
+- Para jogar em português: **⚙️ SETTINGS → LANGUAGE → Português**. A escolha fica salva no navegador.
+- Também dá para trocar no menu de pausa (botão 🌐).
+
 ## Música e gráficos
 - Músicas chiptune originais, sintetizadas no próprio jogo (sem arquivos de áudio): uma de menu, quatro de fase
   (mudam a cada fase/labirinto) e uma tensa enquanto a superbolinha está ativa. O celular do modo TV não toca música.

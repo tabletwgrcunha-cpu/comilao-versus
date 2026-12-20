@@ -52,6 +52,7 @@
       c.classList.add('ready');
     } catch (e) { c.classList.remove('ready'); }
   }
+  const devLabel = (d) => d.id.startsWith('gp:') ? tr('gp', +d.id.slice(3) + 1) : tr(d.id);
   const colorDot = (i) => `<span class="dot" style="background:${PLAYER_COLORS[i]}"></span>`;
 
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
@@ -64,8 +65,12 @@
     else if (go === 'online') { $('#onlineStatus').textContent = ''; show('scr-online'); }
     else if (go === 'join') { $('#onlineStatus').textContent = ''; show('scr-online'); setTimeout(() => $('#joinCode').focus(), 50); }
     else if (go === 'howto') show('scr-howto');
+    else if (go === 'settings') { $('#setLang').value = I18N.lang; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
   }));
   $('#btnFsTitle').onclick = fullscreen;
+  $('#setLang').onchange = () => { I18N.set($('#setLang').value); $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); };
+  $('#setSound').onclick = () => { Sfx.unlock(); const m = Sfx.toggleMute(); $('#setSound').textContent = tr(m ? 'off' : 'on'); };
+  $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
   $('#btnFs').onclick = fullscreen;
 
   // mascotes animados no título
@@ -89,15 +94,16 @@
   animateMascots();
 
   // ------------------------------------------------------------ config local / modo celular
-  MAZE_DEFS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = m.name; $('#localMaze').appendChild(o); });
+  MAZE_DEFS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = tr('mazes')[i] || m.name; $('#localMaze').appendChild(o); });
+  I18N.onChange(() => { $('#localMaze').querySelectorAll('option').forEach(o => { if (+o.value >= 0) o.textContent = tr('mazes')[+o.value]; }); });
   let localSlots = [{ type: 'local', device: 'kb:main' }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
 
   function renderLocalSlots() {
     const box = $('#slots'); box.innerHTML = '';
     localSlots.forEach((s, i) => {
       const row = document.createElement('div'); row.className = 'row';
-      const opts = ['<option value="bot">🤖 Bot</option>'].concat(Input.DEVICES.map(d => `<option value="${d.id}">${d.label}</option>`));
-      row.innerHTML = `<span class="tag" style="color:${PLAYER_COLORS[i]}">${colorDot(i)}J${i + 1}</span><select>${opts.join('')}</select>`;
+      const opts = ['<option value="bot">🤖 Bot</option>'].concat(Input.DEVICES.map(d => `<option value="${d.id}">${devLabel(d)}</option>`));
+      row.innerHTML = `<span class="tag" style="color:${PLAYER_COLORS[i]}">${colorDot(i)}${tr('P')}${i + 1}</span><select>${opts.join('')}</select>`;
       const sel = row.querySelector('select');
       sel.value = s.type === 'bot' ? 'bot' : s.device;
       sel.onchange = () => { localSlots[i] = sel.value === 'bot' ? { type: 'bot' } : { type: 'local', device: sel.value }; checkLocal(); };
@@ -122,41 +128,41 @@
   function checkLocal() {
     setOpt('localNoBot', localSlots.filter(s => s.type === 'local').length);
     let w = '';
-    if (deviceConflict(localSlots)) w = 'Dois jogadores estão usando as mesmas teclas/controle!';
-    if (phoneMode && !phoneConn) w = w || 'Conecte o celular para começar.';
+    if (deviceConflict(localSlots)) w = tr('devConflict');
+    if (phoneMode && !phoneConn) w = w || tr('needPhone');
     $('#localWarn').textContent = w;
   }
 
   function openLocal(phone) {
     cleanupAll();
     phoneMode = phone;
-    $('#localTitle').textContent = phone ? 'MODO CELULAR' : 'VERSUS LOCAL';
+    $('#localTitle').textContent = tr(phone ? 'phoneTitle' : 'localTitle');
     $('#phoneBox').style.display = phone ? 'block' : 'none';
     renderLocalSlots();
     show('scr-local');
     if (phone) {
       $('#phoneCode').textContent = '····'; $('#phoneQR').classList.remove('ready');
-      $('#phoneStatus').textContent = 'Criando sala...'; $('#phoneStatus').className = 'status';
+      $('#phoneStatus').textContent = tr('creating'); $('#phoneStatus').className = 'status';
       hostNet = Net.host({
-        onReady: (code) => { $('#phoneCode').textContent = code; drawQR('#phoneQR', code); $('#phoneStatus').textContent = 'Aguardando o celular...'; },
+        onReady: (code) => { $('#phoneCode').textContent = code; drawQR('#phoneQR', code); $('#phoneStatus').textContent = tr('waitPhone'); },
         onData: (conn, m) => {
           if (m.t === 'hello') {
-            if (phoneConn && phoneConn !== conn) { hostNet.send(conn, { t: 'full', why: 'Já tem um celular conectado.' }); return; }
+            if (phoneConn && phoneConn !== conn) { hostNet.send(conn, { t: 'full', why: 'phone' }); return; }
             phoneConn = conn;
             hostNet.send(conn, { t: 'welcome', role: 'phone' });
-            $('#phoneStatus').textContent = '✔ Celular conectado!';
+            $('#phoneStatus').textContent = tr('phoneOk');
             checkLocal();
             if (game) hostNet.send(conn, startMsg(-1, 'phone'));
-            toast('📱 Celular conectado!');
+            toast(tr('phoneOkToast'));
           } else if (m.t === 'in' && conn === phoneConn) phoneDir = m.d | 0;
           else if (m.t === 'go' && conn === phoneConn && game) game.go();
         },
         onLeave: (conn) => {
           if (conn === phoneConn) {
             phoneConn = null; phoneDir = 0;
-            $('#phoneStatus').textContent = 'Celular desconectado. Aguardando...';
+            $('#phoneStatus').textContent = tr('phoneLost');
             checkLocal();
-            toast('📱 Celular desconectou! Use o mesmo código para reconectar.', 4000);
+            toast(tr('phoneLostToast'), 4000);
           }
         },
         onError: (msg) => { $('#phoneStatus').textContent = msg; $('#phoneStatus').className = 'status err'; },
@@ -197,20 +203,20 @@
     phoneMode = false;
     slots = [{ type: 'local', device: 'any' }, { type: 'bot' }, { type: 'bot' }, { type: 'bot' }];
     $('#lobbyCode').textContent = '····'; $('#lobbyQR').classList.remove('ready');
-    $('#lobbyStatus').textContent = 'Criando sala...'; $('#lobbyStatus').className = 'status';
+    $('#lobbyStatus').textContent = tr('creating'); $('#lobbyStatus').className = 'status';
     renderLobby();
     show('scr-lobby');
     hostNet = Net.host({
-      onReady: (code) => { $('#lobbyCode').textContent = code; drawQR('#lobbyQR', code); $('#lobbyStatus').textContent = 'Sala aberta! Esperando jogadores...'; broadcastLobby(); },
+      onReady: (code) => { $('#lobbyCode').textContent = code; drawQR('#lobbyQR', code); $('#lobbyStatus').textContent = tr('roomOpen'); broadcastLobby(); },
       onData: (conn, m) => {
         if (m.t === 'hello') {
-          if (game) { hostNet.send(conn, { t: 'full', why: 'A partida já começou. Espere a próxima!' }); return; }
+          if (game) { hostNet.send(conn, { t: 'full', why: 'started' }); return; }
           const i = slots.findIndex((s, k) => k > 0 && s.type === 'bot');
-          if (i < 0) { hostNet.send(conn, { t: 'full', why: 'A sala está cheia (4 jogadores).' }); return; }
+          if (i < 0) { hostNet.send(conn, { t: 'full', why: 'room' }); return; }
           slots[i] = { type: 'remote', conn, dir: 0, touch: !!m.touch };
           hostNet.send(conn, { t: 'welcome', role: 'player', slot: i });
           renderLobby(); broadcastLobby();
-          toast(`J${i + 1} entrou na sala!`);
+          toast(tr('joined', i + 1));
         } else if (m.t === 'in') {
           const s = slots && slots.find(s => s.conn === conn);
           if (s) s.dir = m.d | 0;
@@ -221,7 +227,7 @@
         const i = slots.findIndex(s => s.conn === conn);
         if (i < 0) return;
         slots[i] = { type: 'bot' };
-        if (game) { game.players[i].kind = 'bot'; toast(`J${i + 1} saiu — um bot assumiu.`, 3500); }
+        if (game) { game.players[i].kind = 'bot'; toast(tr('left', i + 1), 3500); }
         renderLobby(); broadcastLobby();
       },
       onError: (msg) => { $('#lobbyStatus').textContent = msg; $('#lobbyStatus').className = 'status err'; },
@@ -230,8 +236,8 @@
   function lobbyList() { return slots.map((s, i) => ({ kind: i === 0 ? 'host' : s.type })); }
   function slotRowsHtml(list, me) {
     return list.map((s, i) => {
-      const what = s.kind === 'host' ? 'Anfitrião' : s.kind === 'remote' ? 'Conectado' : '🤖 Bot (vaga livre)';
-      return `<div class="row"><span class="tag" style="color:${PLAYER_COLORS[i]}">${colorDot(i)}J${i + 1}${i === me ? ' (VOCÊ)' : ''}</span><span style="font-size:10px">${what}</span></div>`;
+      const what = s.kind === 'host' ? tr('host') : s.kind === 'remote' ? tr('connected') : tr('botFree');
+      return `<div class="row"><span class="tag" style="color:${PLAYER_COLORS[i]}">${colorDot(i)}${tr('P')}${i + 1}${i === me ? tr('you') : ''}</span><span style="font-size:10px">${what}</span></div>`;
     }).join('');
   }
   function renderLobby() {
@@ -260,18 +266,18 @@
   $('#btnJoin').onclick = () => {
     Sfx.unlock();
     const code = $('#joinCode').value.trim().toUpperCase();
-    if (code.length !== 4) { $('#onlineStatus').textContent = 'O código tem 4 letras.'; $('#onlineStatus').className = 'status err'; return; }
+    if (code.length !== 4) { $('#onlineStatus').textContent = tr('code4'); $('#onlineStatus').className = 'status err'; return; }
     cleanupAll();
     if (Input.isTouch) { try { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); } catch (e) {} }
     myRole = null; mySlot = -1;
-    $('#waitTitle').textContent = 'CONECTANDO...';
-    $('#waitStatus').textContent = `Procurando a sala ${code}...`; $('#waitStatus').className = 'status';
+    $('#waitTitle').textContent = tr('connecting');
+    $('#waitStatus').textContent = tr('looking', code); $('#waitStatus').className = 'status';
     $('#waitSlots').innerHTML = '';
     show('scr-wait');
     clientNet = Net.join(code, {
-      onOpen: () => { clientNet.send({ t: 'hello', touch: Input.isTouch }); $('#waitStatus').textContent = 'Conectado! Esperando resposta...'; },
+      onOpen: () => { clientNet.send({ t: 'hello', touch: Input.isTouch }); $('#waitStatus').textContent = tr('gotConn'); },
       onData: onClientMsg,
-      onClose: () => { if (mode === 'client' || clientNet) { cleanupAll(); show('scr-title'); toast('A conexão com a sala foi encerrada.', 4000); } },
+      onClose: () => { if (mode === 'client' || clientNet) { cleanupAll(); show('scr-title'); toast(tr('connClosed'), 4000); } },
       onError: (msg) => { $('#waitStatus').textContent = msg; $('#waitStatus').className = 'status err'; },
     });
   };
@@ -283,15 +289,15 @@
         myRole = m.role; mySlot = m.slot != null ? m.slot : -1;
         if (myRole === 'phone') {
           Viewport.portrait();
-          $('#waitTitle').innerHTML = '📱 CELULAR CONECTADO!';
-          $('#waitStatus').textContent = 'Quando você for o Comilão, este celular é o seu controle. Aguardando a TV começar...';
+          $('#waitTitle').innerHTML = tr('phoneJoined');
+          $('#waitStatus').textContent = tr('phoneJoinedP');
         } else {
-          $('#waitTitle').innerHTML = `<span style="color:${PLAYER_COLORS[mySlot]}">VOCÊ É O J${mySlot + 1} (${PLAYER_NAMES[mySlot].toUpperCase()})</span>`;
-          $('#waitStatus').textContent = 'Aguardando o anfitrião começar a partida...';
+          $('#waitTitle').innerHTML = `<span style="color:${PLAYER_COLORS[mySlot]}">${tr('youAre', mySlot + 1, pname(mySlot).toUpperCase())}</span>`;
+          $('#waitStatus').textContent = tr('waitHost');
         }
         break;
       case 'full':
-        $('#waitStatus').textContent = m.why || 'Sala cheia.'; $('#waitStatus').className = 'status err';
+        $('#waitStatus').textContent = tr('full_' + (m.why || '')); $('#waitStatus').className = 'status err';
         break;
       case 'lobby':
         if (myRole === 'player') $('#waitSlots').innerHTML = slotRowsHtml(m.slots, mySlot);
@@ -299,7 +305,7 @@
       case 'start': startClient(m); break;
       case 's': applySnapshot(m); break;
       case 'end':
-        cleanupAll(); show('scr-title'); toast('O anfitrião encerrou a partida.', 4000);
+        cleanupAll(); show('scr-title'); toast(tr('hostEnded'), 4000);
         break;
     }
   }
@@ -426,7 +432,7 @@
           break;
         case 'newpac':
           Sfx.swap(); Input.resetTouch();
-          if (mode === 'client' && myRole === 'player' && ev.p === mySlot) toast('VOCÊ É O COMILÃO! COMA TUDO!');
+          if (mode === 'client' && myRole === 'player' && ev.p === mySlot) toast(tr('youPac'));
           break;
         case 'start': Sfx.start(); break;
         case 'go': Sfx.click(); Sfx.life(); break;
@@ -473,17 +479,17 @@
     Sfx.stopSiren();
     const list = $('#resList');
     if (S.mode === 'classic') {
-      $('#resTitle').textContent = 'FIM DE JOGO';
-      list.innerHTML = `<div class="row">${colorDot(0)}PONTOS<span class="sc">${S.players[0].score}</span></div><div class="row">NIVEL<span class="sc">${S.level}</span></div>`;
+      $('#resTitle').textContent = tr('gameOver');
+      list.innerHTML = `<div class="row">${colorDot(0)}${tr('points')}<span class="sc">${S.players[0].score}</span></div><div class="row">${tr('level')}<span class="sc">${S.level}</span></div>`;
     } else {
       const win = S.info.winner;
-      $('#resTitle').innerHTML = win != null ? `<span style="color:${PLAYER_COLORS[win]}">J${win + 1} VENCEU!</span>` : 'FIM DE JOGO';
+      $('#resTitle').innerHTML = win != null ? `<span style="color:${PLAYER_COLORS[win]}">${tr('won', win + 1)}</span>` : tr('gameOver');
       const order = [0, 1, 2, 3].sort((a, b) => S.players[b].score - S.players[a].score);
-      list.innerHTML = order.map((i, k) => `<div class="row" style="border-color:${PLAYER_COLORS[i]}">${k === 0 ? '<span class="crown">👑</span>' : `<span>${k + 1}º</span>`}${colorDot(i)}<span style="color:${PLAYER_COLORS[i]}">J${i + 1}${S.players[i].kind === 'bot' ? ' BOT' : ''}${mode === 'client' && i === mySlot ? ' (VOCÊ)' : ''}</span><span class="sc">${S.players[i].score}</span></div>`).join('');
+      list.innerHTML = order.map((i, k) => `<div class="row" style="border-color:${PLAYER_COLORS[i]}">${k === 0 ? '<span class="crown">👑</span>' : `<span>${tr('place', k + 1)}</span>`}${colorDot(i)}<span style="color:${PLAYER_COLORS[i]}">${tr('P')}${i + 1}${S.players[i].kind === 'bot' ? ' BOT' : ''}${mode === 'client' && i === mySlot ? tr('you') : ''}</span><span class="sc">${S.players[i].score}</span></div>`).join('');
     }
     const canAgain = mode !== 'client';
     $('#btnAgain').style.display = canAgain ? 'block' : 'none';
-    if (!canAgain) $('#resTitle').insertAdjacentHTML('beforeend', '<div class="status">Aguarde o anfitrião começar outra partida...</div>');
+    if (!canAgain) $('#resTitle').insertAdjacentHTML('beforeend', '<div class="status">' + tr('waitAgain') + '</div>');
     show('scr-results');
   }
   $('#btnAgain').onclick = () => {
@@ -502,19 +508,19 @@
   function openPause() {
     if (!canPause()) return;
     if (mode === 'local' || mode === 'classic') paused = true;
-    $('#btnMute').textContent = 'SOM: ' + (Sfx.muted ? 'DESLIGADO' : 'LIGADO');
+    $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); $('#btnLangPause').textContent = tr('langBtn');
     show('scr-pause'); Sfx.stopSiren();
   }
   function closePause() { paused = false; show(null); }
   $('#btnResume').onclick = closePause;
   $('#hbPause').onclick = openPause;
-  $('#btnMute').onclick = () => { const m = Sfx.toggleMute(); $('#btnMute').textContent = 'SOM: ' + (m ? 'DESLIGADO' : 'LIGADO'); };
+  $('#btnMute').onclick = () => { const m = Sfx.toggleMute(); $('#btnMute').textContent = tr('soundBtn', !m); };
   $('#btnQuit').onclick = () => { cleanupAll(); show('scr-title'); };
   Input.onKey((e) => {
     if (/INPUT|SELECT/.test((e.target && e.target.tagName) || '')) return;
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if ($('#scr-pause').classList.contains('on')) closePause(); else openPause();
-    } else if (e.code === 'KeyM') { Sfx.toggleMute(); toast(Sfx.muted ? 'Som desligado' : 'Som ligado', 1200); }
+    } else if (e.code === 'KeyM') { Sfx.toggleMute(); toast(tr('soundToast', !Sfx.muted), 1200); }
     else if (e.code === 'KeyF') fullscreen();
     else if (e.code === 'Enter' && game && phoneMode && !phoneConn && game.phase === 'swap') game.go();
     Sfx.unlock();
@@ -580,7 +586,7 @@
     const p = S.pac;
     if (piShownFor !== p) {
       piShownFor = p;
-      $('#piName').innerHTML = `O BOT <span style="color:${PLAYER_COLORS[p]}">J${p + 1}</span> VAI SER O COMILÃO`;
+      $('#piName').innerHTML = tr('botIsPac', PLAYER_COLORS[p], p + 1);
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
     }
     const t = now / 1000;
@@ -609,9 +615,9 @@
     if (ptShownFor !== to) {
       ptShownFor = to;
       el._t0 = now;
-      $('#ptName').textContent = `JOGADOR ${to + 1} (${PLAYER_NAMES[to].toUpperCase()})`;
-      $('#ptFrom').textContent = from != null ? `J${from + 1} passou o celular para você!` : 'Primeiro Comilão da partida!';
-      $('#ptGo').disabled = false; $('#ptGo').textContent = '▶ COMEÇAR';
+      $('#ptName').textContent = tr('playerN', to + 1, pname(to).toUpperCase());
+      $('#ptFrom').textContent = from != null ? tr('passedTo', from + 1) : tr('firstPac');
+      $('#ptGo').disabled = false; $('#ptGo').textContent = tr('startBtn');
       $('#ptGo').style.background = PLAYER_COLORS[to];
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
       Input.resetTouch();
@@ -652,7 +658,7 @@
   $('#ptGo').onclick = () => {
     Sfx.unlock(); Sfx.click();
     if (clientNet) clientNet.send({ t: 'go' });
-    $('#ptGo').disabled = true; $('#ptGo').textContent = 'COMEÇANDO...';
+    $('#ptGo').disabled = true; $('#ptGo').textContent = tr('starting');
     if (navigator.vibrate) navigator.vibrate(60);
   };
 
@@ -685,7 +691,7 @@
     if (document.body.classList.contains('retro') !== (myRole === 'phone')) document.body.classList.toggle('retro', myRole === 'phone');
     if (mode === 'client' && S) {
       S.time += dt; interpolate(dt); sendInput(now);
-      if (lastSnapRecv && now - lastSnapRecv > 6000 && !resultsShown) { cleanupAll(); show('scr-title'); toast('Conexão perdida com o anfitrião.', 4000); }
+      if (lastSnapRecv && now - lastSnapRecv > 6000 && !resultsShown) { cleanupAll(); show('scr-title'); toast(tr('hostLost'), 4000); }
     }
     Sfx.stopSiren();
     Sfx.music(wantMusic());
