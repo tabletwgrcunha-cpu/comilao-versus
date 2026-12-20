@@ -239,6 +239,8 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <h2 data-i18n="hSettings">CONFIGURAÇÕES</h2>
     <div class="row"><span class="tag" data-i18n="language">IDIOMA</span>
       <select id="setLang"><option value="en">English</option><option value="pt">Português</option></select></div>
+    <div class="row"><span class="tag" data-i18n="gfx">GRÁFICOS</span>
+      <select id="setGfx"><option value="normal" data-i18n="gfxNormal">Normal</option><option value="pixel" data-i18n="gfxPixel">Sprites 8-bit</option></select></div>
     <div class="row"><span class="tag" data-i18n="sound">SOM</span>
       <button class="btn small" id="setSound">ON</button></div>
     <button data-i18n="back" class="btn small" data-go="title">◀ VOLTAR</button>
@@ -282,6 +284,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <button data-i18n="resume" class="btn" id="btnResume">CONTINUAR</button>
     <button class="btn small" id="btnMute">SOM: LIGADO</button>
     <button data-i18n="fs" class="btn small" id="btnFs">TELA CHEIA</button>
+    <button class="btn small" id="btnGfxPause">🎨</button>
     <button class="btn small" id="btnLangPause">🌐</button>
     <button data-i18n="quit" class="btn small" id="btnQuit">SAIR PARA O MENU</button>
   </div>

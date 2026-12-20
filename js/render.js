@@ -673,8 +673,12 @@ const Render = (() => {
 
   // ---------- tela do Comilão: mapa inteiro
   // normal: os desenhos lisos de sempre; retro (celular do modo TV): sprites 8-bit
+  // estilo da tela do Comilão no jogo normal: 'normal' (desenhos lisos) ou 'pixel' (sprites 8-bit)
+  let gfxStyle = 'normal';
+  try { if (localStorage.getItem('cv-gfx') === 'pixel') gfxStyle = 'pixel'; } catch (e) {}
+  function setGfx(v) { gfxStyle = v === 'pixel' ? 'pixel' : 'normal'; try { localStorage.setItem('cv-gfx', gfxStyle); } catch (e) {} }
   function fullView(S, rect, retro) {
-    if (retro) return fullView8(S, rect);
+    if (retro || gfxStyle === 'pixel') return fullView8(S, rect);
     const m = S.maze;
     const scale = Math.min(rect.w / (m.w * TS), rect.h / (m.h * TS));
     drawWorld(S, rect, { x: (m.w - 1) / 2, y: (m.h - 1) / 2 }, scale, { showPac: true, wrap: false });
@@ -875,6 +879,13 @@ const Render = (() => {
       ctx.fillText(tr('levelN', S.level), rect.x + rect.w / 2, rect.y + rect.h / 2);
       ctx.textAlign = 'right';
       for (let i = 0; i < Math.min(S.lives, 6); i++) {
+        if (gfxStyle === 'pixel') {
+          const spr = Pix.eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(1, Math.round(fs / 9));
+          ctx.save(); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(spr, Math.round(rect.x + rect.w - 18 - i * 26 - spr.width * k / 2), Math.round(rect.y + rect.h / 2 - spr.height * k / 2), spr.width * k, spr.height * k);
+          ctx.restore();
+          continue;
+        }
         ctx.save(); ctx.translate(rect.x + rect.w - 18 - i * 26, rect.y + rect.h / 2); ctx.scale(0.55, 0.55);
         drawEater(ctx, 0, 0, 4, PLAYER_COLORS[0], 0.05, null); ctx.restore();
       }
@@ -1149,5 +1160,5 @@ const Render = (() => {
     if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.45)) swapScene(S, layout, swapAnim);
   }
 
-  return { init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
+  return { setGfx, get gfx() { return gfxStyle; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
 })();

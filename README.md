@@ -36,6 +36,11 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
   **Vulcão** (lava brilhando e brasas), **Gelo** (neve e pinheiros) e **Neon**.
 - No versus cada partida começa num tema sorteado e troca a cada labirinto limpo; no clássico começa pelo Jardim.
 
+## Gráficos
+- Em **⚙️ CONFIGURAÇÕES → GRÁFICOS** dá para escolher a tela do Comilão: **Normal** (desenhos lisos) ou
+  **Sprites 8-bit** (pixel art, como no celular do modo TV). Também dá para trocar no menu de pausa (🎨).
+- As telas 3D dos fantasmas não mudam, e o celular do modo TV é sempre 8-bit.
+
 ## Idioma
 - O jogo abre em **inglês** (em inglês o Comilão se chama *Chomper* e o título vira *Chomper Versus*).
 - Para jogar em português: **⚙️ SETTINGS → LANGUAGE → Português**. A escolha fica salva no navegador.

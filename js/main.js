@@ -65,12 +65,14 @@
     else if (go === 'online') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); }
     else if (go === 'join') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); setTimeout(() => $('#joinCode').focus(), 50); }
     else if (go === 'howto') show('scr-howto');
-    else if (go === 'settings') { $('#setLang').value = I18N.lang; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
+    else if (go === 'settings') { $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
   }));
   $('#btnFsTitle').onclick = fullscreen;
+  $('#setGfx').onchange = () => Render.setGfx($('#setGfx').value);
+  $('#btnGfxPause').onclick = () => { Render.setGfx(Render.gfx === 'pixel' ? 'normal' : 'pixel'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); };
   $('#setLang').onchange = () => { I18N.set($('#setLang').value); $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); };
   $('#setSound').onclick = () => { Sfx.unlock(); const m = Sfx.toggleMute(); $('#setSound').textContent = tr(m ? 'off' : 'on'); };
-  $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
+  $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
   $('#btnFs').onclick = fullscreen;
 
   // mascotes animados no título
@@ -711,7 +713,7 @@
   function openPause() {
     if (!canPause()) return;
     if (mode === 'local' || mode === 'classic') paused = true;
-    $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); $('#btnLangPause').textContent = tr('langBtn');
+    $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel');
     show('scr-pause'); Sfx.stopSiren();
   }
   function closePause() { paused = false; show(null); }
