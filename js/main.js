@@ -527,7 +527,17 @@
     gpStartPrev = pressed;
   }
 
-  // tela "sua vez" no celular do modo TV
+  // qual música deve tocar agora (nunca no celular do modo TV)
+  function wantMusic() {
+    if (Sfx.muted) return null;
+    if (myRole === 'phone') return null;
+    if (!S || mode === 'menu') return 'menu';
+    if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught') return null;
+    if (S.power > 0 && S.phase === 'play') return 'power';
+    return 'stage' + ((S.round || 0) % 4);
+  }
+
+    // tela "sua vez" no celular do modo TV
   let ptShownFor = null;
   let piShownFor = null;
   function updatePhoneIdle(now) {
@@ -615,7 +625,8 @@
       S.time += dt; interpolate(dt); sendInput(now);
       if (lastSnapRecv && now - lastSnapRecv > 6000 && !resultsShown) { cleanupAll(); show('scr-title'); toast('Conexão perdida com o anfitrião.', 4000); }
     }
-    if (S && S.phase === 'play' && !paused && !Sfx.muted) Sfx.sirenOn(S.power > 0); else Sfx.stopSiren();
+    Sfx.stopSiren();
+    Sfx.music(wantMusic());
     Render.frame(S && S.maze ? S : null, computeLayout(), dt);
     requestAnimationFrame(loop);
   }

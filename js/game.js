@@ -569,6 +569,15 @@ class Game {
       if (g < gHere) s -= 8;
       if (pD && gHere <= 7 && pD[n] >= 0 && pD[here] >= 0) s += (pD[here] - pD[n]) * 14;
       if (fD && fD[n] >= 0 && fD[here] >= 0 && fD[here] < 14) s += (fD[here] - fD[n]) * 25;
+      // fuga: quanto do labirinto o comilão alcança antes dos fantasmas indo por aqui?
+      // (evita entrar ou ficar preso em becos e anéis com uma saída só)
+      if (gD && gHere <= 6) {
+        const pd = bfs(m, [{ x: cx + DX[k], y: cy + DY[k] }], (t, x, y) => t === T_PATH && !(x === ((cx % m.w) + m.w) % m.w && y === cy));
+        let area = 0;
+        for (let i = 0; i < pd.length; i++) if (pd[i] >= 0 && (gD[i] < 0 || pd[i] + 1 < gD[i])) area++;
+        s += Math.min(area, 12) * 0.5;
+        if (area < 8) s -= 120;
+      }
       if (k === OPP[e.dir]) s -= 2.5;
       s += Math.random() * 1.2;
       if (s > bv) { bv = s; best = k; }

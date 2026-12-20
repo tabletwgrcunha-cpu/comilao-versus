@@ -159,6 +159,131 @@ const Render = (() => {
     g.restore();
   }
 
+  // ---------- personagens com volume (telas 3D dos fantasmas)
+  // dir: 1 = indo para longe (costas), 2 = vindo para a câmera (frente), 3/4 = de lado
+  function eyeBall(g, x, y, rx, ry, px, py, pupil) {
+    const gr = g.createRadialGradient(x - rx * 0.35, y - ry * 0.4, rx * 0.1, x, y, Math.max(rx, ry) * 1.1);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.7, '#eef0ff'); gr.addColorStop(1, '#a9adc8');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = pupil; g.beginPath(); g.ellipse(x + px, y + py, rx * 0.5, ry * 0.45, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(x + px - rx * 0.18, y + py - ry * 0.18, rx * 0.15, 0, Math.PI * 2); g.fill();
+  }
+  function sphereFill(g, r, color) {
+    const gr = g.createRadialGradient(-r * 0.38, -r * 0.42, r * 0.05, -r * 0.1, -r * 0.1, r * 1.15);
+    gr.addColorStop(0, shade(color, 0.7)); gr.addColorStop(0.35, shade(color, 0.15)); gr.addColorStop(0.8, color); gr.addColorStop(1, shade(color, -0.6));
+    return gr;
+  }
+  function drawEater3D(g, px, py, dir, color, t, death) {
+    const r = TS * 0.5;
+    g.save(); g.translate(px, py);
+    let mouth = 0.1 + 0.55 * Math.abs(Math.sin(t * 16)), scale = 1;
+    if (death != null) { mouth = Math.min(Math.PI * 0.98, 0.3 + death * 3.2); scale = Math.max(0, 1 - Math.max(0, death - 0.7) * 2); }
+    g.scale(scale, scale);
+    if (death != null) dir = dir === 1 || dir === 2 ? 4 : dir;
+    const tuft = (cx) => {
+      for (let i = -1; i <= 1; i++) {
+        const gx = cx + i * r * 0.26;
+        const gr = g.createLinearGradient(gx - r * 0.1, 0, gx + r * 0.1, 0);
+        gr.addColorStop(0, shade(color, -0.2)); gr.addColorStop(1, shade(color, -0.6));
+        g.fillStyle = gr; g.beginPath();
+        g.moveTo(gx - r * 0.13, -r * 0.84); g.lineTo(gx + i * r * 0.08, -r * 1.3); g.lineTo(gx + r * 0.13, -r * 0.86); g.fill();
+      }
+    };
+    if (dir === 3 || dir === 4) {
+      if (dir === 3) g.scale(-1, 1);
+      tuft(-r * 0.15);
+      // cavidade da boca (fundo escuro + língua)
+      g.fillStyle = '#2a0008'; g.beginPath(); g.moveTo(-r * 0.05, 0); g.arc(0, 0, r * 0.97, -mouth / 2, mouth / 2); g.closePath(); g.fill();
+      g.fillStyle = '#ff6f91'; g.beginPath(); g.ellipse(r * 0.45, r * 0.12 + mouth * r * 0.1, r * 0.35, r * 0.12, 0.2, 0, Math.PI * 2); g.fill();
+      // corpo esférico
+      g.fillStyle = sphereFill(g, r, color);
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, mouth / 2, Math.PI * 2 - mouth / 2); g.closePath(); g.fill();
+      // lábios com espessura
+      g.strokeStyle = shade(color, -0.45); g.lineWidth = r * 0.09;
+      g.beginPath(); g.moveTo(r * 0.98 * Math.cos(mouth / 2), r * 0.98 * Math.sin(mouth / 2)); g.lineTo(0, 0); g.lineTo(r * 0.98 * Math.cos(mouth / 2), -r * 0.98 * Math.sin(mouth / 2)); g.stroke();
+      eyeBall(g, r * 0.12, -r * 0.48, r * 0.2, r * 0.25, r * 0.08, 0, '#111');
+    } else if (dir === 2) {
+      // de frente: boca abrindo na horizontal
+      tuft(0);
+      g.fillStyle = sphereFill(g, r, color); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+      const mh = r * (0.08 + mouth * 0.75);
+      g.fillStyle = '#2a0008'; g.beginPath(); g.ellipse(0, r * 0.28, r * 0.68, mh, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ff6f91'; g.beginPath(); g.ellipse(0, r * 0.28 + mh * 0.5, r * 0.4, mh * 0.4, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = shade(color, -0.45); g.lineWidth = r * 0.08; g.beginPath(); g.ellipse(0, r * 0.28, r * 0.68, mh, 0, 0, Math.PI * 2); g.stroke();
+      eyeBall(g, -r * 0.32, -r * 0.4, r * 0.2, r * 0.25, 0, r * 0.06, '#111');
+      eyeBall(g, r * 0.32, -r * 0.4, r * 0.2, r * 0.25, 0, r * 0.06, '#111');
+    } else {
+      // de costas: só o corpo e o topete
+      g.fillStyle = sphereFill(g, r, color); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+      tuft(0);
+      g.strokeStyle = shade(color, -0.5); g.lineWidth = r * 0.06;
+      g.beginPath(); g.arc(0, r * 0.15, r * 0.85, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+    }
+    g.restore();
+  }
+  function drawGhost3D(g, px, py, dir, color, t, st) {
+    const r = TS * 0.48;
+    g.save(); g.translate(px, py);
+    const eyesOnly = st.eyes;
+    let body = color;
+    if (st.fright) body = st.flash ? '#f2f2ff' : '#3434d0';
+    if (!eyesOnly) {
+      const path = () => {
+        g.beginPath(); g.arc(0, -r * 0.1, r, Math.PI, 0); g.lineTo(r, r * 0.8);
+        const waves = 4, ph = t * 10;
+        for (let i = waves; i >= 0; i--) {
+          const x = -r + (2 * r * i) / waves;
+          g.lineTo(x, r * 0.8 + Math.sin(ph + i * 1.7) * r * 0.16 + (i % 2 ? r * 0.12 : 0));
+        }
+        g.closePath();
+      };
+      // ponta da chama
+      const sway = Math.sin(t * 7 + px) * r * 0.25;
+      g.fillStyle = shade(body, -0.1); g.beginPath(); g.moveTo(-r * 0.35, -r * 0.55);
+      g.quadraticCurveTo(sway, -r * 1.55, r * 0.35 + sway * 0.3, -r * 0.6); g.fill();
+      // corpo cilíndrico
+      path();
+      const cyl = g.createLinearGradient(-r, 0, r, 0);
+      cyl.addColorStop(0, shade(body, -0.55)); cyl.addColorStop(0.3, shade(body, 0.25)); cyl.addColorStop(0.55, body); cyl.addColorStop(1, shade(body, -0.65));
+      g.fillStyle = cyl; g.fill();
+      // topo arredondado iluminado e base em sombra
+      g.save(); path(); g.clip();
+      const top = g.createRadialGradient(-r * 0.35, -r * 0.6, r * 0.05, -r * 0.2, -r * 0.3, r * 1.1);
+      top.addColorStop(0, 'rgba(255,255,255,0.55)'); top.addColorStop(0.5, 'rgba(255,255,255,0.08)'); top.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = top; g.fillRect(-r, -r * 1.2, r * 2, r * 2.4);
+      const bot = g.createLinearGradient(0, r * 0.3, 0, r);
+      bot.addColorStop(0, 'rgba(0,0,0,0)'); bot.addColorStop(1, 'rgba(0,0,0,0.45)');
+      g.fillStyle = bot; g.fillRect(-r, r * 0.3, r * 2, r);
+      g.restore();
+      if (st.fright) { g.strokeStyle = color; g.lineWidth = 3; path(); g.stroke(); }
+    }
+    if (st.fright && !eyesOnly) {
+      if (dir !== 1) {
+        g.fillStyle = st.flash ? '#e02020' : '#ffd2a1';
+        g.beginPath(); g.arc(-r * 0.3, -r * 0.25, r * 0.12, 0, Math.PI * 2); g.arc(r * 0.3, -r * 0.25, r * 0.12, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = g.fillStyle; g.lineWidth = 2; g.beginPath();
+        for (let i = 0; i <= 6; i++) g.lineTo(-r * 0.6 + i * r * 0.2, r * 0.3 + (i % 2 ? -r * 0.12 : 0));
+        g.stroke();
+      }
+    } else {
+      const pupil = eyesOnly ? color : '#1b1b4a';
+      if (dir === 2 || dir === 0) {
+        eyeBall(g, -r * 0.36, -r * 0.18, r * 0.27, r * 0.33, 0, r * 0.1, pupil);
+        eyeBall(g, r * 0.36, -r * 0.18, r * 0.27, r * 0.33, 0, r * 0.1, pupil);
+      } else if (dir === 3 || dir === 4) {
+        const sd = dir === 4 ? 1 : -1;
+        // olho de trás menor (perspectiva), olho da frente maior
+        eyeBall(g, sd * r * 0.05, -r * 0.2, r * 0.2, r * 0.3, sd * r * 0.1, 0, pupil);
+        eyeBall(g, sd * r * 0.55, -r * 0.2, r * 0.24, r * 0.33, sd * r * 0.12, 0, pupil);
+      } else if (eyesOnly) {
+        // de costas, só olhos: aparecem pelas costas
+        eyeBall(g, -r * 0.36, -r * 0.3, r * 0.25, r * 0.3, 0, -r * 0.12, pupil);
+        eyeBall(g, r * 0.36, -r * 0.3, r * 0.25, r * 0.3, 0, -r * 0.12, pupil);
+      }
+    }
+    g.restore();
+  }
+
   function drawFruit(g, px, py, type, t) {
     const r = TS * 0.32;
     const colors = ['#ff2a4a', '#ff3d6e', '#ff9a1f', '#ff4d3d', '#9b4dff', '#3ccf4e'];
@@ -241,8 +366,8 @@ const Render = (() => {
 
   function world3D(S, rect, eye, visPac) {
     const m = S.maze;
-    const A = 0.92, sinA = Math.sin(A), cosA = Math.cos(A);
-    const DIST = 8.5, WALLH = 0.8;
+    const A = 1.02, sinA = Math.sin(A), cosA = Math.cos(A);
+    const DIST = 8.5, WALLH = 0.6;
     const F = DIST * Math.min(rect.w, rect.h * 1.7) / 10.5;
     const cx = rect.x + rect.w / 2, cy = rect.y + rect.h * 0.62;
     const camX = eye.x, camY = Math.max(3, Math.min(m.h - 3, eye.y));
@@ -304,8 +429,8 @@ const Render = (() => {
       if (sp.fruit) drawFruit(ctx, 0, 0, sp.fruit.type, S.time);
       else if (sp.e.role === 'pac') {
         const death = S.phase === 'caught' ? Math.min(1, Math.max(0, ((S.info.caughtDur || 1.8) - S.phaseTimer) / 1.8)) : null;
-        drawEater(ctx, 0, 0, sp.e.dir || sp.e.face || 4, PLAYER_COLORS[S.pac], S.phase === 'play' ? S.time : 0.05, death);
-      } else drawGhost(ctx, 0, 0, sp.e.dir, PLAYER_COLORS[sp.i], S.time, { fright: sp.e.fright, flash, eyes: sp.e.gs === GS_EYES || sp.e.gs === GS_ENTER });
+        drawEater3D(ctx, 0, 0, sp.e.dir || sp.e.face || 4, PLAYER_COLORS[S.pac], S.phase === 'play' && sp.e.dir ? S.time : 0.05, death);
+      } else drawGhost3D(ctx, 0, 0, sp.e.dir, PLAYER_COLORS[sp.i], S.time, { fright: sp.e.fright, flash, eyes: sp.e.gs === GS_EYES || sp.e.gs === GS_ENTER });
       ctx.restore();
     };
     let si = 0;
@@ -326,6 +451,12 @@ const Render = (() => {
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, q.k * 0.22, 0, Math.PI * 2); ctx.fill();
         }
       }
+      // porta da casa
+      if (m.door.y === ty) {
+        const dx = wrapDx(m.door.x - ox, m.w), dy = ty - oy;
+        ctx.globalAlpha = light(m.door.x, ty);
+        quad([proj(dx - 0.5, dy, 0), proj(dx + 0.5, dy, 0), proj(dx + 0.5, dy, 0.18), proj(dx - 0.5, dy, 0.18)], '#ffb3e6');
+      }
       // personagens que estão atrás desta linha de paredes
       while (si < sprites.length && sprites[si].y < ty + 0.5) drawSprite(sprites[si++]);
       // paredes da linha, de fora para dentro
@@ -341,14 +472,18 @@ const Render = (() => {
         quad([proj(dx - 0.52, dy - 0.52, WALLH), proj(dx + 0.52, dy - 0.52, WALLH), proj(dx + 0.52, dy + 0.52, WALLH), proj(dx - 0.52, dy + 0.52, WALLH)], cTop);
         if (m.door && m.door.y === ty + 1 && m.door.x === tx) {} // porta desenhada abaixo
       }
-      // porta da casa
-      if (m.door.y === ty) {
-        const dx = wrapDx(m.door.x - ox, m.w), dy = ty - oy;
-        ctx.globalAlpha = light(m.door.x, ty);
-        quad([proj(dx - 0.5, dy, 0), proj(dx + 0.5, dy, 0), proj(dx + 0.5, dy, 0.25), proj(dx - 0.5, dy, 0.25)], '#ffb3e6');
-      }
     }
     while (si < sprites.length) drawSprite(sprites[si++]);
+    // "raio-X": o próprio fantasma aparece por cima mesmo atrás de paredes
+    const me = sprites.find(sp => sp.e && sp.i === eye.i);
+    if (me) {
+      const q = proj(wrapDx(eye.x - ox, m.w), eye.y - oy, 0.45);
+      if (q) {
+        ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(q.x, q.y); const sc = q.k / TS; ctx.scale(sc, sc);
+        drawGhost3D(ctx, 0, 0, eye.dir, PLAYER_COLORS[eye.i], S.time, { fright: eye.fright, flash, eyes: eye.gs === GS_EYES || eye.gs === GS_ENTER });
+        ctx.restore();
+      }
+    }
     ctx.globalAlpha = 1;
     // pontuações flutuantes
     for (const f of fx) {
@@ -773,5 +908,5 @@ const Render = (() => {
     if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.45)) swapScene(S, layout, swapAnim);
   }
 
-  return { init, frame, addFx, drawEater, drawGhost, get W() { return W; }, get H() { return H; } };
+  return { init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
 })();

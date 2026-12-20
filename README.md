@@ -20,6 +20,13 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
   os jogadores; se um bot pegar o Comilão, um jogador fantasma é sorteado, vira o Comilão e recebe os 1600 pontos.
 - No celular, se a tela ficar deitada (por exemplo, dentro da página do itch.io), toque em **↻ GIRAR TELA**.
 
+## Música e gráficos
+- Músicas chiptune originais, sintetizadas no próprio jogo (sem arquivos de áudio): uma de menu, quatro de fase
+  (mudam a cada fase/labirinto) e uma tensa enquanto a superbolinha está ativa. O celular do modo TV não toca música.
+  A tecla **M** (ou o menu de pausa) liga/desliga o som.
+- Tela do Comilão: mapa inteiro pixelado, estilo portátil. Telas dos fantasmas: câmera 3D inclinada, com o Comilão
+  e os fantasmas desenhados com volume (frente, lado e costas conforme a direção).
+
 ## Publicar no itch.io
 1. Envie o arquivo `comilao-versus-itch.zip` em *Upload new project* → *Kind of project: HTML*.
 2. Marque **"This file will be played in the browser"**.
