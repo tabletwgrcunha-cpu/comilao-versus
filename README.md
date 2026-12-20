@@ -53,6 +53,13 @@ São 5 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
   Quando uma fruta aparece, surge um aviso **FRUTA!** em cada círculo.
 - **Comilão:** mapa à esquerda e painel laranja à direita com a meta e um cartão por jogador. No celular em pé o
   painel vira uma faixa em cima do mapa. No clássico o painel mostra nível, pontos e vidas.
+- **Online (estilo portátil de duas telas):** em cima, a sua visão 3D num círculo grande, a meta, o seu
+  personagem e as bolinhas que faltam; nos ovais dos lados, a visão de cima dos outros fantasmas (2D ou 8-bit,
+  conforme os gráficos). Embaixo, o mapa inteiro e os cartões dos jogadores. Os fantasmas veem o mapa sem o
+  Comilão; o Comilão vê tudo e não tem os ovais dos fantasmas. No celular em pé as duas telas ficam uma em cima da
+  outra; no computador (16:9) ficam lado a lado. O Comilão pode desligar a visão 3D e ficar só com o mapa grande
+  (**⚙️ CONFIGURAÇÕES → COMILÃO 3D**, botão 🧊 na pausa ou tecla **V**).
+- **Rastro do Comilão:** em todas as telas 3D o chão por onde o Comilão passa fica da cor dele por alguns segundos.
 - **Total:** depois de cada captura, um círculo por jogador com GANHOU/PERDEU, os pontos e o que mudou na rodada.
 - **Passar a vez:** depois do total, quem pegou o Comilão brilha com raios e quem foi pego treme.
   No modo TV um celular desliza até quem vai pegar o celular ("Pegue o celular e aperte COMEÇAR"), e o celular do

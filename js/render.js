@@ -467,6 +467,22 @@ const Render = (() => {
     ctx.restore();
   }
 
+  // rastro do Comilão (hora em que ele passou por cada casa)
+  const TRAIL_T = 9;
+  let trail = null, trailKey = '', trailCol = '#f00';
+  function updTrail(S) {
+    const m = S.maze, key = S.mazeIndex + ':' + S.pac + ':' + m.w + 'x' + m.h;
+    if (!trail || trail.length !== m.w * m.h) trail = new Float64Array(m.w * m.h);
+    if (trailKey !== key || S.phase === 'ready' || S.phase === 'gameover') { trail.fill(-1e9); trailKey = key; }
+    trailCol = PLAYER_COLORS[S.pac] || '#f00';
+    const p = S.ents[S.pac];
+    if (!p || S.phase !== 'play') return;
+    const tx = ((Math.round(p.x) % m.w) + m.w) % m.w, ty = Math.round(p.y);
+    if (ty < 0 || ty >= m.h) return;
+    const i = ty * m.w + tx;
+    if (trail[i] > S.time) trail.fill(-1e9); // relógio voltou (nova partida)
+    trail[i] = S.time;
+  }
   function world3D(S, rect, eye, visPac) {
     const m = S.maze;
     const A = 1.02, sinA = Math.sin(A), cosA = Math.cos(A);
@@ -621,6 +637,16 @@ const Render = (() => {
       ctx.globalAlpha = light(tx, ty);
       quad([proj(dx - 0.5, dy - 0.5, 0), proj(dx + 0.5, dy - 0.5, 0), proj(dx + 0.5, dy + 0.5, 0), proj(dx - 0.5, dy + 0.5, 0)],
         ((tx + ty) & 1) ? th.floor[0] : th.floor[1]);
+      // rastro do Comilão: o chão por onde ele passou fica da cor dele e vai apagando
+      if (trail && ty >= 0 && ty < m.h) {
+        const age = S.time - trail[ty * m.w + wrapX(tx)];
+        if (age >= 0 && age < TRAIL_T) {
+          const lt = ctx.globalAlpha;
+          ctx.globalAlpha = lt * 0.75 * (age < TRAIL_T * 0.6 ? 1 : 1 - (age - TRAIL_T * 0.6) / (TRAIL_T * 0.4));
+          quad([proj(dx - 0.5, dy - 0.5, 0.005), proj(dx + 0.5, dy - 0.5, 0.005), proj(dx + 0.5, dy + 0.5, 0.005), proj(dx - 0.5, dy + 0.5, 0.005)], trailCol);
+          ctx.globalAlpha = lt;
+        }
+      }
       floorDetail(th, wrapX(tx), ty, dx, dy);
     }
     // personagens por linha
@@ -700,7 +726,8 @@ const Render = (() => {
       const q = proj(wrapDx(eye.x - ox, m.w), eye.y - oy, 0.45);
       if (q) {
         ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(q.x, q.y); const sc = q.k / TS; ctx.scale(sc, sc);
-        drawGhost3D(ctx, 0, 0, eye.dir, PLAYER_COLORS[eye.i], S.time, { fright: eye.fright, flash, eyes: eye.gs === GS_EYES || eye.gs === GS_ENTER });
+        if (eye.role === 'pac') drawEater3D(ctx, 0, 0, eye.dir || eye.face || 4, PLAYER_COLORS[S.pac], S.time, null);
+        else drawGhost3D(ctx, 0, 0, eye.dir, PLAYER_COLORS[eye.i], S.time, { fright: eye.fright, flash, eyes: eye.gs === GS_EYES || eye.gs === GS_ENTER });
         ctx.restore();
       }
     }
@@ -727,16 +754,21 @@ const Render = (() => {
   let gfxStyle = 'normal';
   try { if (localStorage.getItem('cv-gfx') === 'pixel') gfxStyle = 'pixel'; } catch (e) {}
   function setGfx(v) { gfxStyle = v === 'pixel' ? 'pixel' : 'normal'; try { localStorage.setItem('cv-gfx', gfxStyle); } catch (e) {} }
-  function fullView(S, rect, retro) {
-    if (retro || gfxStyle === 'pixel') return fullView8(S, rect);
+  function fullView(S, rect, retro, hidePac) {
+    if (retro || gfxStyle === 'pixel') return fullView8(S, rect, !hidePac);
     const m = S.maze;
     const scale = Math.min(rect.w / (m.w * TS), rect.h / (m.h * TS));
-    drawWorld(S, rect, { x: (m.w - 1) / 2, y: (m.h - 1) / 2 }, scale, { showPac: true, wrap: false });
+    drawWorld(S, rect, { x: (m.w - 1) / 2, y: (m.h - 1) / 2 }, scale, { showPac: !hidePac, wrap: false });
   }
 
   const T8 = 8;
   let lowCv = null, lowCtx = null;
-  function fullView8(S, rect) {
+  function fullView8(S, rect, showPac = true) {
+    const { ow, oh } = renderLow8(S, showPac);
+    blitLow8(rect, ow, oh);
+  }
+  // desenha o labirinto em 8-bit no canvas pequeno (showPac: mostra o Comilão?)
+  function renderLow8(S, showPac) {
     const m = S.maze;
     const ow = m.w * T8, oh = m.h * T8;
     if (!lowCv) { lowCv = document.createElement('canvas'); lowCtx = lowCv.getContext('2d'); }
@@ -776,7 +808,7 @@ const Render = (() => {
       put(Pix.ghost(PLAYER_COLORS[i], e.dir, anim, mode), e.x, e.y, -1);
     });
     const pac = S.ents[S.pac];
-    if (pac) {
+    if (pac && showPac) {
       const color = PLAYER_COLORS[S.pac];
       if (S.phase === 'caught') {
         const death = Math.min(1, Math.max(0, ((S.info.caughtDur || 1.8) - S.phaseTimer) / 1.8));
@@ -793,6 +825,9 @@ const Render = (() => {
       const y = (f.y + 0.5) * T8 - 4 - Math.floor((1.3 - f.t) * 6);
       Pix.text(g, f.text, (f.x + 0.5) * T8, y, f.color);
     }
+    return { ow, oh };
+  }
+  function blitLow8(rect, ow, oh) {
     // amplia sem suavizar, em escala inteira quando cabe bem
     const kd = Math.min(rect.w / ow, rect.h / oh) * dpr;
     const ki = Math.floor(kd);
@@ -1422,7 +1457,7 @@ const Render = (() => {
         return;
       }
       // fantasmas: da fileira para o seu círculo na tela dos fantasmas
-      const gi = L.ghosts.indexOf(i), dst = L.circles[gi];
+      const dst = a.targets ? a.targets[i] : L.circles[L.ghosts.indexOf(i)];
       const m = !dst ? 0 : Math.min(1, Math.max(0, (t - 0.75) / 0.85));
       const e = m < 0.5 ? 2 * m * m : 1 - Math.pow(-2 * m + 2, 2) / 2;
       const cx = dst ? p.x + (dst.x - p.x) * e : p.x, cy = dst ? p.y + (dst.y - p.y) * e : p.y;
@@ -1583,7 +1618,7 @@ const Render = (() => {
   }
 
   // ---------- cena animada de troca entre TV e celular (modo TV)
-  let swapAnim = null, outroAnim = null, ghostRect = null, eaterRect = null;
+  let swapAnim = null, outroAnim = null, ghostRect = null, eaterRect = null, dsTargets = null;
   function roundRect(g, x, y, w, h, r) {
     g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
@@ -1793,7 +1828,7 @@ const Render = (() => {
     const tw = Math.max(tab === 'c' ? ts * 1.5 : ts, lwid + fs * (tab === 'c' ? 2 : 1.2));
     if (tab === 'r') tx = c.x + c.r - tw;
     else if (tab === 'c') tx = c.x - tw / 2;
-    ctx.fillStyle = rim; roundRect(ctx, tx, ty, tw, ts, ts * 0.22); ctx.fill();
+    if (tab !== 'n') { ctx.fillStyle = rim; roundRect(ctx, tx, ty, tw, ts, ts * 0.22); ctx.fill(); }
     ctx.textBaseline = 'top';
     ctx.lineWidth = 4; ctx.strokeStyle = '#000';
     const lx = tab === 'r' ? tx + tw - fs * 0.5 : tab === 'c' ? tx + tw / 2 : tx + fs * 0.5;
@@ -1842,7 +1877,7 @@ const Render = (() => {
     // nome da aba por cima de tudo
     ctx.font = `${fs * 1.15}px "Press Start 2P", monospace`; ctx.textBaseline = 'top'; ctx.textAlign = tabAlign;
     ctx.lineWidth = 4; ctx.strokeStyle = '#000';
-    ctx.strokeText(label, lx, ty + fs * 0.5); ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ty + fs * 0.5);
+    if (tab !== 'n') { ctx.strokeText(label, lx, ty + fs * 0.5); ctx.fillStyle = '#fff'; ctx.fillText(label, lx, ty + fs * 0.5); }
     ctx.restore();
   }
   // placar: uma pílula por jogador
@@ -1951,6 +1986,167 @@ const Render = (() => {
     return { ghosts, circles, panel, radar, badge };
   }
 
+
+  // ================= modo online: telas no estilo do portátil de duas telas =================
+  let eater3D = true;
+  try { if (localStorage.getItem('cv-eater3d') === '0') eater3D = false; } catch (e) {}
+  function setEater3D(v) { eater3D = !!v; try { localStorage.setItem('cv-eater3d', eater3D ? '1' : '0'); } catch (e) {} }
+  function orangeBg(r) {
+    const gr = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    gr.addColorStop(0, '#ffc040'); gr.addColorStop(1, '#ff9a1a');
+    ctx.fillStyle = gr; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    for (let yy = r.y; yy < r.y + r.h; yy += 8) ctx.fillRect(r.x, yy, r.w, 3);
+  }
+  function ellPath(o) { ctx.beginPath(); ctx.ellipse(o.x, o.y, o.rx, o.ry, 0, 0, Math.PI * 2); }
+  // moldura de oval azul (vazia ou com conteúdo desenhado por fn)
+  function dsOval(o, fn, rim) {
+    ctx.save();
+    ellPath({ x: o.x, y: o.y, rx: o.rx + o.b * 1.6, ry: o.ry + o.b * 1.6 }); ctx.fillStyle = '#ffd36b'; ctx.fill();
+    ellPath({ x: o.x, y: o.y, rx: o.rx + o.b * 0.7, ry: o.ry + o.b * 0.7 }); ctx.fillStyle = rim || '#c86a00'; ctx.fill();
+    ellPath(o); ctx.fillStyle = '#1d4f96'; ctx.fill();
+    if (fn) { ctx.save(); ellPath(o); ctx.clip(); fn(); ctx.restore(); }
+    ellPath(o); ctx.lineWidth = Math.max(2, o.b * 0.5); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+    ctx.restore();
+  }
+  function canSee(S, e) {
+    if (S.phase === 'caught' || S.phase === 'gameover') return true;
+    if (!e || (e.gs !== GS_ACTIVE && e.gs !== GS_LEAVING)) return false;
+    const pac = S.ents[S.pac]; if (!pac) return false;
+    const dx = wrapDx(pac.x - e.x, S.maze.w), dy = pac.y - e.y, vr = e.eagle ? VISION_EAGLE : VISION;
+    return dx * dx + dy * dy <= vr * vr;
+  }
+  // visão de cima (2D ou sprites 8-bit, conforme os gráficos) em volta de um fantasma
+  function miniView(S, o, p) {
+    const e = S.ents[p], m = S.maze, see = canSee(S, e);
+    const tiles = 7.5;
+    if (gfxStyle === 'pixel') {
+      const { ow, oh } = renderLow8(S, see);
+      const k = (o.rx * 2) / (tiles * T8);
+      const dx = o.x - (e.x + 0.5) * T8 * k, dy = o.y - (e.y + 0.5) * T8 * k;
+      ctx.fillStyle = '#000'; ctx.fillRect(o.x - o.rx, o.y - o.ry, o.rx * 2, o.ry * 2);
+      ctx.imageSmoothingEnabled = false;
+      for (const off of [-ow * k, 0, ow * k]) ctx.drawImage(lowCv, dx + off, dy, ow * k, oh * k);
+      ctx.imageSmoothingEnabled = true;
+    } else {
+      drawWorld(S, { x: o.x - o.rx, y: o.y - o.ry, w: o.rx * 2, h: o.ry * 2 }, { x: e.x, y: Math.max(0, Math.min(m.h - 1, e.y)) }, (o.rx * 2) / (tiles * TS), { showPac: see, wrap: true });
+    }
+    // escurece o que está fora da visão do fantasma
+    const vr = (e.eagle ? VISION_EAGLE : VISION) * (o.rx * 2 / tiles);
+    const g = ctx.createRadialGradient(o.x, o.y, vr * 0.55, o.x, o.y, vr);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)');
+    ctx.fillStyle = g; ctx.fillRect(o.x - o.rx, o.y - o.ry, o.rx * 2, o.ry * 2);
+    const pl = S.players[p], fs = Math.max(7, Math.min(12, o.rx * 0.17));
+    const label = pl.label ? pl.label.slice(0, 6) : tr('P') + (p + 1) + (pl.kind === 'bot' ? ' BOT' : '');
+    ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const bw = ctx.measureText(label).width + fs;
+    ctx.fillStyle = PLAYER_COLORS[p]; roundRect(ctx, o.x - bw / 2, o.y + o.ry * 0.62, bw, fs * 1.8, fs * 0.4); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(label, o.x, o.y + o.ry * 0.62 + fs * 0.95);
+    ctx.fillStyle = '#fff'; ctx.fillText(label, o.x, o.y + o.ry * 0.62 + fs * 0.95);
+  }
+  // visão 3D atrás do Comilão, recortada no círculo grande
+  function eaterCircle(S, c) {
+    const pac = S.ents[S.pac];
+    ctx.save();
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.clip();
+    world3D(S, { x: c.x - c.r, y: c.y - c.r, w: c.r * 2, h: c.r * 2 }, Object.assign({}, pac, { eagle: true }), () => true);
+    if (S.power > 0 && S.phase === 'play') textC(`${tr('powerOn')} ${Math.ceil(S.power)}s`, c.x, c.y + c.r * 0.72, Math.max(8, c.r * 0.09), '#8ea0ff');
+    ctx.restore();
+    ctx.save();
+    ctx.lineWidth = Math.max(4, c.r * 0.055); ctx.strokeStyle = PLAYER_COLORS[S.pac];
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  function dotsLeft(S) { let n = 0; for (let i = 0; i < S.dots.length; i++) if (S.dots[i]) n++; return n; }
+  // geometria da tela de cima
+  function dsTopGeom(S, r, me) {
+    const eater = me === S.pac;
+    const s = Math.min(r.h * 0.085, r.w * 0.075);
+    const badge = { x: r.x + r.w / 2, y: r.y + r.h * 0.01, s };
+    const top = r.y + s * 2.05;
+    const cr = eater ? Math.min((r.y + r.h - top) * 0.47, r.w * 0.31) : Math.min((r.y + r.h - top) * 0.46, r.w * 0.3);
+    const circle = { x: r.x + r.w / 2, y: top + (r.y + r.h - top) / 2 + r.h * 0.005, r: cr };
+    const side = (r.w / 2 - cr) ;
+    const orx = Math.max(16, Math.min(side * 0.78, r.w * 0.16)), b = Math.max(3, orx * 0.07);
+    const ox = (k) => k ? r.x + r.w - orx - b * 2.2 : r.x + orx + b * 2.2;
+    const ory = Math.min(r.h * 0.22, orx * 2.1);
+    const ovals = [0, 1].map(k => ({ x: ox(k), y: r.y + b * 2 + ory + r.h * 0.02, rx: orx, ry: ory, b }));
+    const lry = Math.min(r.h * 0.17, orx * 1.6);
+    const lows = [0, 1].map(k => ({ x: ox(k), y: r.y + r.h - lry - b * 2.5, rx: orx * 0.9, ry: lry, b }));
+    const others = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none' && i !== S.pac && i !== me);
+    return { badge, circle, ovals, lows, others, eater };
+  }
+  function dsTop(S, r, me) {
+    const G = dsTopGeom(S, r, me);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+    orangeBg(r);
+    // faixas decorativas atrás do círculo
+    ctx.fillStyle = 'rgba(200,100,0,0.35)';
+    ctx.fillRect(r.x, G.circle.y - G.circle.r * 0.18, r.w, G.circle.r * 0.36);
+    if (!G.eater) G.ovals.forEach((o, k) => { const p = G.others[k]; dsOval(o, p != null ? () => miniView(S, o, p) : null, p != null ? PLAYER_COLORS[p] : null); });
+    // ovais de baixo: personagem do jogador (esq.) e bolinhas restantes (dir.)
+    const [lo, ro] = G.lows;
+    dsOval(lo, () => {
+      const e = S.ents[me], col = PLAYER_COLORS[me];
+      ctx.save(); ctx.translate(lo.x, lo.y - lo.ry * 0.12); const k = lo.rx * 1.05 / TS; ctx.scale(k, k);
+      if (me === S.pac) drawEater(ctx, 0, 0, 4, col, S.time, null);
+      else drawGhost(ctx, 0, 0, 4, col, S.time, { fright: e && e.fright && S.power > 0, eyes: e && (e.gs === GS_EYES || e.gs === GS_ENTER) });
+      ctx.restore();
+      const fs = Math.max(7, Math.min(13, lo.rx * 0.22));
+      ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      let t = tr('youShort'), c = '#ffe066';
+      if (e && e.eagle) { t = tr('eagle'); c = Math.floor(S.time * 3) % 2 ? '#ffe066' : '#fff'; }
+      else if (me !== S.pac && e && e.fright && S.power > 0) { t = Math.ceil(S.power) + 's'; c = '#9db4ff'; }
+      ctx.fillStyle = c; ctx.fillText(t, lo.x, lo.y + lo.ry * 0.62);
+    });
+    dsOval(ro, () => {
+      ctx.fillStyle = '#ffd21f'; ctx.beginPath(); ctx.arc(ro.x, ro.y - ro.ry * 0.38, ro.rx * 0.18, 0, Math.PI * 2); ctx.fill();
+      arcadeText(String(dotsLeft(S)), ro.x, ro.y + ro.ry * 0.15, Math.max(8, Math.min(ro.rx * 0.42, ro.ry * 0.36)), '#ffe66b', '#ffb21a', '#3a1600');
+    });
+    // círculo grande: a minha visão
+    const c = G.circle;
+    ctx.save(); ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 1.07, 0, Math.PI * 2); ctx.fillStyle = '#ffd36b'; ctx.fill();
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 1.035, 0, Math.PI * 2); ctx.fillStyle = '#c86a00'; ctx.fill(); ctx.restore();
+    if (G.eater) eaterCircle(S, c); else circleView(S, c, me, 'n');
+    goalBadge(S, G.badge.x, G.badge.y, G.badge.s);
+    ctx.restore();
+    return G;
+  }
+  function dsBottom(S, r, me) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+    orangeBg(r);
+    ctx.fillStyle = '#c45a00'; ctx.fillRect(r.x, r.y, r.w, Math.max(3, r.h * 0.008));
+    const pad = Math.max(4, Math.min(r.w, r.h) * 0.02);
+    const cw = Math.min(r.w * 0.34, Math.max(r.w * 0.26, r.w - r.h * 0.95));
+    const mapR = { x: r.x + pad, y: r.y + pad * 1.5, w: r.w - cw - pad * 2.5, h: r.h - pad * 2.5 };
+    ctx.fillStyle = '#000'; roundRect(ctx, mapR.x - 3, mapR.y - 3, mapR.w + 6, mapR.h + 6, 6); ctx.fill();
+    fullView(S, mapR, false, me !== S.pac); // fantasmas: o mesmo mapa, mas sem o Comilão
+    const ids = [0, 1, 2, 3], gap = pad * 0.8;
+    const ch = Math.min((r.h - pad * 2.5 - gap * 3) / 4, cw * 0.62);
+    const fs = Math.max(6, Math.min(14, ch * 0.17, cw / 14));
+    const x0 = r.x + r.w - cw - pad * 0.5, y0 = r.y + pad * 1.5 + (r.h - pad * 2.5 - (ch * 4 + gap * 3)) / 2;
+    ids.forEach((i, k) => playerCard(S, i, { x: x0, y: y0 + k * (ch + gap), w: cw, h: ch }, { me }, fs));
+    ctx.restore();
+    return mapR;
+  }
+  // monta as duas "telas": deitado lado a lado, em pé uma em cima da outra
+  function dsScreen(S, layout) {
+    const AH = H - (layout.bottom || 0);
+    let topR, botR;
+    if (W >= AH * 1.1) { const tw = Math.round(W * 0.53); topR = { x: 0, y: 0, w: tw, h: AH }; botR = { x: tw, y: 0, w: W - tw, h: AH }; }
+    else { const th = Math.round(AH * 0.5); topR = { x: 0, y: 0, w: W, h: th }; botR = { x: 0, y: th, w: W, h: AH - th }; }
+    const G = dsTop(S, topR, layout.me);
+    const mapR = dsBottom(S, botR, layout.me);
+    ctx.fillStyle = '#7a3a00';
+    if (botR.x > 0) ctx.fillRect(botR.x - 2, 0, 4, AH); else ctx.fillRect(0, botR.y - 2, W, 4);
+    // destinos dos fantasmas na animação de troca
+    const targets = {};
+    if (!G.eater) { targets[layout.me] = G.circle; G.others.forEach((p, k) => { const o = G.ovals[k]; if (o) targets[p] = { x: o.x, y: o.y, r: o.rx }; }); }
+    return { mapR, targets };
+  }
+
   function addFx(f) { fx.push(Object.assign({ t: 1.3, color: '#fff' }, f)); }
 
   function frame(S, layout, dt) {
@@ -1962,7 +2158,8 @@ const Render = (() => {
     const hudH = Math.max(26, Math.min(40, H * 0.06));
     const L = layout.type;
     ghostRect = L === 'ghosts' ? full : null;
-    eaterRect = null;
+    eaterRect = null; dsTargets = null;
+    updTrail(S);
     if (L === 'full') {
       const bottom = layout.bottom || 0;
       if (W >= H * 1.15) {
@@ -1978,6 +2175,9 @@ const Render = (() => {
         eaterRect = { x: 0, y: ph, w: W, h: H - ph - bottom };
         fullView(S, eaterRect, layout.retro);
       }
+    } else if (L === 'ds') {
+      const D = dsScreen(S, layout);
+      eaterRect = D.mapR; dsTargets = D.targets; ghostRect = null;
     } else if (L === 'ghosts') {
       ghostGrid(S, full, layout);
     } else if (L === 'split') {
@@ -2009,7 +2209,7 @@ const Render = (() => {
       swapAnim.eater = eaterRect;
     } else if (swapAnim && !swapAnim.end) {
       swapAnim.end = now;
-      if (S.phase === 'ready') outroAnim = { start: now, to: swapAnim.to, prev: swapAnim.prev, morphed: !!swapAnim.dev, dev: swapAnim.dev, rect: ghostRect, eater: eaterRect };
+      if (S.phase === 'ready') outroAnim = { start: now, to: swapAnim.to, prev: swapAnim.prev, morphed: !!swapAnim.dev, dev: swapAnim.dev, rect: ghostRect, eater: eaterRect, targets: dsTargets };
     }
     if (outroAnim && (now - outroAnim.start > OUTRO || S.phase === 'swap')) outroAnim = null;
     if (outroAnim) phoneOutro(S, outroAnim, now - outroAnim.start);
@@ -2022,5 +2222,5 @@ const Render = (() => {
     } else vicStart = null;
   }
 
-  return { stageIcon, setGfx, get gfx() { return gfxStyle; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
+  return { stageIcon, setGfx, get gfx() { return gfxStyle; }, setEater3D, get eater3D() { return eater3D; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
 })();

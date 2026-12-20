@@ -65,14 +65,21 @@
     else if (go === 'online') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); }
     else if (go === 'join') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); setTimeout(() => $('#joinCode').focus(), 50); }
     else if (go === 'howto') show('scr-howto');
-    else if (go === 'settings') { $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
+    else if (go === 'settings') { $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setEater3d').value = Render.eater3D ? '1' : '0'; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
   }));
   $('#btnFsTitle').onclick = fullscreen;
   $('#setGfx').onchange = () => Render.setGfx($('#setGfx').value);
-  $('#btnGfxPause').onclick = () => { Render.setGfx(Render.gfx === 'pixel' ? 'normal' : 'pixel'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); };
+  $('#setEater3d').onchange = () => Render.setEater3D($('#setEater3d').value === '1');
+  $('#btn3dPause').onclick = () => { Render.setEater3D(!Render.eater3D); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
+  window.addEventListener('keydown', (e) => {
+    if ((e.key === 'v' || e.key === 'V') && S && (mode === 'host' || mode === 'client') && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) {
+      Render.setEater3D(!Render.eater3D); toast(tr('eater3dBtn', Render.eater3D), 1500);
+    }
+  });
+  $('#btnGfxPause').onclick = () => { Render.setGfx(Render.gfx === 'pixel' ? 'normal' : 'pixel'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
   $('#setLang').onchange = () => { I18N.set($('#setLang').value); $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); };
   $('#setSound').onclick = () => { Sfx.unlock(); const m = Sfx.toggleMute(); $('#setSound').textContent = tr(m ? 'off' : 'on'); };
-  $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
+  $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
   $('#btnFs').onclick = fullscreen;
 
   // mascotes animados no título
@@ -707,6 +714,11 @@
     }
   }
 
+  // online: tela no estilo do portátil de duas telas; o Comilão pode desligar a visão 3D e ver só o mapa
+  function onlineLayout(me, bottom) {
+    if (S.pac === me && !Render.eater3D) return { type: 'full', me, bottom };
+    return { type: 'ds', me, bottom };
+  }
   function computeLayout() {
     if (!S) return { type: 'full' };
     const touchBottom = (Input.isTouch && Render.H > Render.W * 1.15) ? 230 : 0;
@@ -714,10 +726,10 @@
       if (myRole === 'phone') {
         return { type: 'full', me: S.players[S.pac].kind === 'human' ? S.pac : null, bottom: touchBottom, retro: true };
       }
-      return S.pac === mySlot ? { type: 'full', me: mySlot, bottom: touchBottom } : { type: 'ghosts', me: mySlot };
+      return onlineLayout(mySlot, touchBottom);
     }
     if (mode === 'classic') return { type: 'full', bottom: touchBottom };
-    if (mode === 'host') return S.pac === 0 ? { type: 'full', me: 0, bottom: touchBottom } : { type: 'ghosts', me: 0 };
+    if (mode === 'host') return onlineLayout(0, touchBottom);
     if (phoneMode) return { type: 'ghosts', noPhone: !phoneConn };
     const humans = slots.filter(s => s.type === 'local').length;
     const pacHuman = slots[S.pac].type === 'local';
@@ -775,7 +787,8 @@
   function openPause() {
     if (!canPause()) return;
     if (mode === 'local' || mode === 'classic') paused = true;
-    $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel');
+    $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D);
+    $('#btn3dPause').style.display = (mode === 'host' || mode === 'client') ? '' : 'none';
     show('scr-pause'); Sfx.stopSiren();
   }
   function closePause() { paused = false; show(null); }
