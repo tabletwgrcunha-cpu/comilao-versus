@@ -216,8 +216,9 @@ const Render = (() => {
     gr.addColorStop(0, shade(color, 0.7)); gr.addColorStop(0.35, shade(color, 0.15)); gr.addColorStop(0.8, color); gr.addColorStop(1, shade(color, -0.6));
     return gr;
   }
-  function drawEater3D(g, px, py, dir, color, t, death) {
-    const r = TS * 0.5;
+  // q: três-quartos (0 = de frente/costas reto; usado no Mania, onde subir/descer é na diagonal da tela)
+  function drawEater3D(g, px, py, dir, color, t, death, q) {
+    const r = TS * 0.5; q = q || 0;
     g.save(); g.translate(px, py);
     let mouth = 0.1 + 0.55 * Math.abs(Math.sin(t * 16)), scale = 1;
     if (death != null) { mouth = Math.min(Math.PI * 0.98, 0.3 + death * 3.2); scale = Math.max(0, 1 - Math.max(0, death - 0.7) * 2); }
@@ -247,20 +248,46 @@ const Render = (() => {
       eyeBall(g, r * 0.12, -r * 0.48, r * 0.2, r * 0.25, r * 0.08, 0, '#111');
     } else if (dir === 2) {
       // de frente: boca abrindo na horizontal
-      tuft(0);
+      // (com q, o rosto vira para a esquerda: três-quartos de frente)
+      const fx = -q * r * 0.34;
+      tuft(fx * 0.5);
       g.fillStyle = sphereFill(g, r, color); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
-      const mh = r * (0.08 + mouth * 0.75);
-      g.fillStyle = '#2a0008'; g.beginPath(); g.ellipse(0, r * 0.28, r * 0.68, mh, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#ff6f91'; g.beginPath(); g.ellipse(0, r * 0.28 + mh * 0.5, r * 0.4, mh * 0.4, 0, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = shade(color, -0.45); g.lineWidth = r * 0.08; g.beginPath(); g.ellipse(0, r * 0.28, r * 0.68, mh, 0, 0, Math.PI * 2); g.stroke();
-      eyeBall(g, -r * 0.32, -r * 0.4, r * 0.2, r * 0.25, 0, r * 0.06, '#111');
-      eyeBall(g, r * 0.32, -r * 0.4, r * 0.2, r * 0.25, 0, r * 0.06, '#111');
+      const mh = r * (0.08 + mouth * 0.75), mw = r * 0.68 * (1 - q * 0.18), mx = fx * 1.05;
+      g.fillStyle = '#2a0008'; g.beginPath(); g.ellipse(mx, r * 0.28, mw, mh, q * 0.12, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ff6f91'; g.beginPath(); g.ellipse(mx, r * 0.28 + mh * 0.5, mw * 0.6, mh * 0.4, q * 0.12, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = shade(color, -0.45); g.lineWidth = r * 0.08; g.beginPath(); g.ellipse(mx, r * 0.28, mw, mh, q * 0.12, 0, Math.PI * 2); g.stroke();
+      eyeBall(g, -r * 0.32 + fx * 1.1, -r * 0.4, r * 0.2 * (1 + q * 0.08), r * 0.25, -q * r * 0.05, r * 0.06, '#111');
+      eyeBall(g, r * 0.32 + fx * 0.85, -r * 0.4, r * 0.2 * (1 - q * 0.3), r * 0.25, -q * r * 0.05, r * 0.06, '#111');
     } else {
-      // de costas: só o corpo e o topete
-      g.fillStyle = sphereFill(g, r, color); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
-      tuft(0);
+      // de costas: a cabeça abre para trás ao comer (cantos da boca aparecem nos lados)
+      const gap = r * Math.min(0.5, mouth * 0.42), fill = sphereFill(g, r, color);
+      // cantos da boca (fundo escuro + língua) nos lados
+      // (com q, a cabeça está virada para a direita: o canto direito da boca aparece mais)
+      const wk = (sd) => sd > 0 ? 1 + q * 0.5 : 1 - q * 0.6;
+      g.fillStyle = '#2a0008';
+      for (const sd of [-1, 1]) {
+        const k = wk(sd);
+        g.beginPath(); g.moveTo(sd * r * (1 - 0.55 * k), 0); g.lineTo(sd * r * 1.0, -gap * 1.15 * k); g.lineTo(sd * r * 1.0, r * 0.05); g.closePath(); g.fill();
+      }
+      g.fillStyle = '#ff6f91';
+      for (const sd of [-1, 1]) { const k = wk(sd); g.beginPath(); g.ellipse(sd * r * 0.84, -gap * 0.15 * k, r * 0.1 * k, Math.max(0.5, gap * 0.35 * k), 0, 0, Math.PI * 2); g.fill(); }
+      // queixo (metade de baixo)
+      g.save(); g.beginPath(); g.rect(-r * 1.2, 0, r * 2.4, r * 1.2); g.clip();
+      g.fillStyle = fill; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.restore();
+      // nuca que liga as duas metades
+      g.fillStyle = fill; g.beginPath();
+      g.moveTo(-r * 0.62, -gap - 1); g.lineTo(r * 0.62, -gap - 1); g.lineTo(r * 0.97, 1); g.lineTo(-r * 0.97, 1); g.closePath(); g.fill();
+      // cabeça (metade de cima), levantada pela abertura
+      g.save(); g.translate(0, -gap);
+      g.beginPath(); g.rect(-r * 1.2, -r * 1.6, r * 2.4, r * 1.6); g.clip();
+      g.fillStyle = fill; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.restore();
+      g.save(); g.translate(0, -gap); tuft(q * r * 0.22);
+      // olho espiando pela borda direita (três-quartos de costas)
+      if (q > 0) eyeBall(g, r * 0.8, -r * 0.48, r * 0.1 * q + r * 0.02, r * 0.22, r * 0.05, 0, '#111');
+      g.restore();
+      // dobra da nuca
       g.strokeStyle = shade(color, -0.5); g.lineWidth = r * 0.06;
-      g.beginPath(); g.arc(0, r * 0.15, r * 0.85, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+      g.beginPath(); g.arc(-q * r * 0.15, r * 0.15, r * 0.85, Math.PI * (0.15 + q * 0.05), Math.PI * (0.85 + q * 0.05)); g.stroke();
     }
     g.restore();
   }
@@ -300,19 +327,21 @@ const Render = (() => {
       g.restore();
       if (st.fright) { g.strokeStyle = color; g.lineWidth = 3; path(); g.stroke(); }
     }
+    // st.q: três-quartos (Mania): de frente o rosto vira para a esquerda, de costas para a direita
+    const q = st.q || 0, fx = dir === 2 || dir === 0 ? -q * r * 0.26 : 0;
     if (st.fright && !eyesOnly) {
       if (dir !== 1) {
         g.fillStyle = st.flash ? '#e02020' : '#ffd2a1';
-        g.beginPath(); g.arc(-r * 0.3, -r * 0.25, r * 0.12, 0, Math.PI * 2); g.arc(r * 0.3, -r * 0.25, r * 0.12, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(-r * 0.3 + fx, -r * 0.25, r * 0.12, 0, Math.PI * 2); g.arc(r * 0.3 + fx * 0.8, -r * 0.25, r * 0.12 * (1 - q * 0.25), 0, Math.PI * 2); g.fill();
         g.strokeStyle = g.fillStyle; g.lineWidth = 2; g.beginPath();
-        for (let i = 0; i <= 6; i++) g.lineTo(-r * 0.6 + i * r * 0.2, r * 0.3 + (i % 2 ? -r * 0.12 : 0));
+        for (let i = 0; i <= 6; i++) g.lineTo(-r * 0.6 + fx + i * r * 0.2 * (1 - q * 0.12), r * 0.3 + (i % 2 ? -r * 0.12 : 0));
         g.stroke();
       }
     } else {
       const pupil = eyesOnly ? color : '#1b1b4a';
       if (dir === 2 || dir === 0) {
-        eyeBall(g, -r * 0.36, -r * 0.18, r * 0.27, r * 0.33, 0, r * 0.1, pupil);
-        eyeBall(g, r * 0.36, -r * 0.18, r * 0.27, r * 0.33, 0, r * 0.1, pupil);
+        eyeBall(g, -r * 0.36 + fx * 1.1, -r * 0.18, r * 0.27, r * 0.33, -q * r * 0.07, r * 0.1, pupil);
+        eyeBall(g, r * 0.36 + fx * 0.8, -r * 0.18, r * 0.27 * (1 - q * 0.3), r * 0.33, -q * r * 0.07, r * 0.1, pupil);
       } else if (dir === 3 || dir === 4) {
         const sd = dir === 4 ? 1 : -1;
         // olho de trás menor (perspectiva), olho da frente maior
@@ -320,8 +349,11 @@ const Render = (() => {
         eyeBall(g, sd * r * 0.55, -r * 0.2, r * 0.24, r * 0.33, sd * r * 0.12, 0, pupil);
       } else if (eyesOnly) {
         // de costas, só olhos: aparecem pelas costas
-        eyeBall(g, -r * 0.36, -r * 0.3, r * 0.25, r * 0.3, 0, -r * 0.12, pupil);
-        eyeBall(g, r * 0.36, -r * 0.3, r * 0.25, r * 0.3, 0, -r * 0.12, pupil);
+        eyeBall(g, -r * 0.36 + q * r * 0.2, -r * 0.3, r * 0.25 * (1 - q * 0.3), r * 0.3, q * r * 0.06, -r * 0.12, pupil);
+        eyeBall(g, r * 0.36 + q * r * 0.2, -r * 0.3, r * 0.25, r * 0.3, q * r * 0.06, -r * 0.12, pupil);
+      } else if (q > 0) {
+        // três-quartos de costas: um olho espiando pela borda direita
+        eyeBall(g, r * 0.82, -r * 0.2, r * 0.08 + r * 0.08 * q, r * 0.3, r * 0.06, 0, pupil);
       }
     }
     g.restore();

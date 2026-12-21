@@ -228,14 +228,19 @@ const Arcade = (() => {
       A.ghosts.push({ k: 4, gold: true, x: m.door.x, y: m.houseY, homeX: m.door.x, dir: 4, next: 4, gs: GS_HOUSE, timer: 8, fright: true, rev: false, eatenT: 0, mega: 0, merged: false, seek: false });
     }
     A.power = 0; A.combo = 0; A.fruit = null;
+    // superbolinha bônus que aparece de vez em quando no meio do mapa (Remix e Mania)
+    A.bonus = null; A.bonusCD = 18 + Math.random() * 10;
     A.megaCD = remix() && A.level >= 3 ? 14 : 1e9;
     A.modeIdx = 0; A.modeT = MODES[0] * Math.max(0.45, 1 - (A.level - 1) * 0.05); A.scatter = true;
   }
 
   // velocidades (casas por segundo)
   const lvScale = () => Math.min(1 + 0.04 * (A.level - 1), 1.34);
-  const eaterSpeed = () => 7.2 * Math.min(1 + 0.02 * (A.level - 1), 1.12) * (A.power > 0 ? 1.06 : 1);
-  function ghostSpeed(g) {
+  // Mania: tudo um pouco mais lento, para dar tempo de reagir com a visão de perto
+  const MANIA_SPEED = 0.8;
+  const eaterSpeed = () => 7.2 * Math.min(1 + 0.02 * (A.level - 1), 1.12) * (A.power > 0 ? 1.06 : 1) * (mania() ? MANIA_SPEED : 1);
+  function ghostSpeed(g) { return ghostSpeed0(g) * (mania() ? MANIA_SPEED : 1); }
+  function ghostSpeed0(g) {
     const m = A.maze;
     if (g.gs === GS_EYES) return 14;
     if (g.gs !== GS_ACTIVE) return 3.2;
@@ -247,7 +252,8 @@ const Arcade = (() => {
     if (tunnel) s *= 0.5;
     return s;
   }
-  const frightTime = () => remix() ? Math.max(2, 7 - 0.35 * (A.level - 1)) : Math.max(0.8, 6.5 - 0.5 * (A.level - 1));
+  // no Mania o jogo é mais lento, então o susto dura mais na mesma proporção
+  const frightTime = () => remix() ? Math.max(2, 7 - 0.35 * (A.level - 1)) : Math.max(0.8, 6.5 - 0.5 * (A.level - 1)) / (mania() ? MANIA_SPEED : 1);
 
   // ------------------------------------------------------------------ movimento
   function moveEnt(e, dist, can, onCenter, canRev) {
@@ -356,7 +362,7 @@ const Arcade = (() => {
   }
 
   function ghostJump(g, h) {
-    if (g.z > 0 || g.vz > 0) { g.vz -= GRAV * h; g.z += g.vz * h; if (g.z <= 0) { g.z = 0; g.vz = 0; } }
+    if (g.z > 0 || g.vz > 0) { g.vz -= GRAV * h; g.z += g.vz * h; if (g.z <= 0) { g.z = 0; g.vz = 0; g.landT = A.time; } }
     if (g.k !== 4 || g.gs !== GS_ACTIVE || g.fright) return;
     g.jcd -= h;
     if (g.jcd > 0 || g.z > 0) return;
@@ -515,6 +521,13 @@ const Arcade = (() => {
     if (remix() && pl.score >= 100000) unlock('score100k');
   }
   function popup(x, y, text, color) { A.fx.push({ x, y, text, color, t: 1.3 }); }
+  // aviso na tela (no Mania não dá para ver o mapa inteiro)
+  function notice(text, color) { A.notice = { text, color, t: 2.6 }; }
+  function bonusSpot() {
+    const m = A.maze, y = m.door.y - 1;
+    for (const dx of [0, -1, 1, -2, 2, -3, 3]) { const x = m.door.x + dx; if (m.tile(x, y) !== T_WALL) return { x, y }; }
+    return { x: m.pac.x, y: m.pac.y };
+  }
   // Remix: cada fantasma comido vale 1 crédito
   function gainCredit(x, y) {
     if (!remix()) return;
@@ -548,6 +561,7 @@ const Arcade = (() => {
     }
     if ((A.eatenDots === 70 || A.eatenDots === 170) && !A.fruit && !bossRound()) {
       A.fruit = { x: m.pac.x, y: m.pac.y, type: Math.min(A.level - 1, FRUITS.length - 1), t: 9.5 };
+      notice(tr('noticeFruit'), '#ffb8ff');
     }
   }
 
@@ -572,6 +586,10 @@ const Arcade = (() => {
         const pts = FRUITS[A.fruit.type].pts;
         addScore(e.p, pts); popup(A.fruit.x, A.fruit.y, '' + pts, '#ffb8ff'); Sfx.fruit(); A.fruit = null;
         if (remix()) { stats.fruits++; store.set('cv-remix-stats', stats); if (stats.fruits >= 10) unlock('fruits10'); }
+      }
+      if (A.bonus && (!mania() || (e.z || 0) < 0.35) && Math.abs(wrapDx(A.bonus.x - e.x, w)) < 0.7 && Math.abs(A.bonus.y - e.y) < 0.7) {
+        addScore(e.p, 50); popup(A.bonus.x, A.bonus.y, 'POWER!', '#7fe9ff'); Sfx.power(); startPower(false);
+        A.bonus = null; A.bonusCD = 22 + Math.random() * 12;
       }
       if (e.inv > 0) continue;
       for (const g of A.ghosts) {
@@ -672,6 +690,14 @@ const Arcade = (() => {
       A.megaCD -= h;
     }
     if (A.fruit) { A.fruit.t -= h; if (A.fruit.t <= 0) A.fruit = null; }
+    if (A.notice) { A.notice.t -= h; if (A.notice.t <= 0) A.notice = null; }
+    if ((remix() || mania()) && !bossRound()) {
+      if (A.bonus) { A.bonus.t -= h; if (A.bonus.t <= 0) { A.bonus = null; A.bonusCD = 22 + Math.random() * 12; } }
+      else if ((A.bonusCD -= h) <= 0 && A.remaining > 20) {
+        const sp = bonusSpot(); A.bonus = { x: sp.x, y: sp.y, t: 10 };
+        notice(tr('noticePower'), '#7fe9ff'); Sfx.click();
+      }
+    }
     // Remix: quem morreu renasce depois da animação
     for (const e of A.eaters) {
       if (e.alive) { if (e.inv > 0) e.inv -= h; continue; }
@@ -693,9 +719,9 @@ const Arcade = (() => {
       if (mania()) {
         // pulo: aperta para pular (segurar não pula de novo)
         const j = Input.jump(A.players[e.p].dev);
-        if (j && !e.jp && e.z <= 0) { e.vz = JUMP_V; Sfx.click(); }
+        if (j && !e.jp && e.z <= 0) { e.vz = JUMP_V; e.jumpT = A.time; Sfx.click(); }
         e.jp = j;
-        if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * h; e.z += e.vz * h; if (e.z <= 0) { e.z = 0; e.vz = 0; } }
+        if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * h; e.z += e.vz * h; if (e.z <= 0) { e.z = 0; e.vz = 0; e.landT = A.time; } }
       }
       moveEnt(e, sp, eaterCan, null, true);
       if (!e.z || e.z < 0.35) eat(e);
@@ -838,6 +864,16 @@ const Arcade = (() => {
           return yy - T * 0.62 * s;
         },
         fruit(g, x, y, type) { const [cx, cy] = foot(x, y); Render.drawFruit(g, cx, tilt ? cy - T * 0.35 : cy, type, A.time); },
+        bonus(g, x, y, left) {
+          const [cx, cy0] = foot(x, y), cy = (tilt ? cy0 - T * 0.4 : cy0) + Math.sin(A.time * 4) * 2;
+          if (left < 3 && Math.floor(A.time * 8) % 2) return;
+          const r = T * (0.36 + 0.05 * Math.sin(A.time * 9));
+          const gl = g.createRadialGradient(cx, cy, 0, cx, cy, r * 2); gl.addColorStop(0, 'rgba(127,233,255,0.6)'); gl.addColorStop(1, 'rgba(127,233,255,0)');
+          g.fillStyle = gl; g.beginPath(); g.arc(cx, cy, r * 2, 0, Math.PI * 2); g.fill();
+          const bd = g.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
+          bd.addColorStop(0, '#ffffff'); bd.addColorStop(0.5, '#bff6ff'); bd.addColorStop(1, '#39b8e6');
+          g.fillStyle = bd; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+        },
         text(g, str, x, y, color) {
           g.font = '14px "Press Start 2P", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
           g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(str, x * T, y * T + tilt); g.fillStyle = color; g.fillText(str, x * T, y * T + tilt);
@@ -900,6 +936,14 @@ const Arcade = (() => {
         return put(g, spr, x, y, -1, s);
       },
       fruit(g, x, y, type) { put(g, SP.fruit(type), x, y); },
+      bonus(g, x, y, left) {
+        if (left < 3 && Math.floor(A.time * 8) % 2) return;
+        const cx = Math.round((x + 0.5) * T), cy = Math.round(tilt ? tilt + (y + 0.42) * T - T * 0.45 : (y + 0.5) * T) + (Math.floor(A.time * 4) % 2);
+        const big = Math.floor(A.time * 6) % 2, rr = Math.round(T * 0.42) + big;
+        g.fillStyle = '#39b8e6'; g.fillRect(cx - rr, cy - rr + 2, rr * 2, rr * 2 - 4); g.fillRect(cx - rr + 2, cy - rr, rr * 2 - 4, rr * 2);
+        g.fillStyle = '#bff6ff'; g.fillRect(cx - rr + 2, cy - rr + 2, rr * 2 - 5, rr * 2 - 5);
+        g.fillStyle = '#ffffff'; g.fillRect(cx - rr + 3, cy - rr + 3, 2, 2);
+      },
       text(g, str, x, y, color) { Pix.text(g, str, x * T, y * T - 4 + tilt, color); },
     };
   }
@@ -919,6 +963,7 @@ const Arcade = (() => {
     const items = [];
     const add = (y, fn) => items.push({ y, fn });
     if (A.fruit) add(A.fruit.y, () => D.fruit(g, A.fruit.x, A.fruit.y, A.fruit.type));
+    if (A.bonus) { const b = A.bonus; add(b.y, () => D.bonus(g, b.x, b.y, b.t)); }
     const showGhosts = A.phase === 'play' || A.phase === 'ready' || (A.phase === 'dying' && A.phaseT > 1.6);
     if (showGhosts) {
       const white = A.power > 0 && A.power < 2 && Math.floor(A.time * 6) % 2 === 0;
@@ -1165,36 +1210,70 @@ const Arcade = (() => {
         poly([P(x - 0.5, y - 0.5, 0), P(x + 0.5, y - 0.5, 0), P(x + 0.5, y + 0.5, 0), P(x - 0.5, y + 0.5, 0)], t === T_HOUSE || t === T_DOOR ? shadeHex(th.floor[0], -0.3) : ((x + y) & 1) ? th.floor[0] : th.floor[1]);
       }
     }
+    // sombras no chão (antes das paredes, que podem tapar): quanto mais alto, menor e mais clara
+    const shadow = (it) => {
+      if (Math.abs(it.x - cam.x) > m.w / 2) return;
+      if (it.alive === false && !(A.phase === 'dying' && A.dying === it)) return;
+      const z = it.z || 0, b = P(it.x, it.y, 0), k = Math.max(0.45, 1 - z * 0.35);
+      ctx.fillStyle = `rgba(0,0,0,${(0.6 - Math.min(0.2, z * 0.15)).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(b.x, b.y, T * 0.4 * k, T * 0.15 * k, 0, 0, Math.PI * 2); ctx.fill();
+      if (z > 0.05) { // no ar: contorno claro marca o lugar onde vai cair
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = Math.max(1.5, T * 0.05);
+        ctx.beginPath(); ctx.ellipse(b.x, b.y, T * 0.4 * k, T * 0.15 * k, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    };
+    for (const q of A.eaters) shadow(q);
+    for (const g of A.ghosts) if (!g.merged && !(g.gs === GS_EYES || g.gs === GS_ENTER)) shadow(g);
     // personagens (ordenados por fileira)
     const spr = [];
     for (const q of A.eaters) spr.push({ e: q, y: q.y });
     for (const g of A.ghosts) if (!g.merged) spr.push({ g, y: g.y });
     if (A.fruit) spr.push({ f: A.fruit, y: A.fruit.y });
+    if (A.bonus) spr.push({ b: A.bonus, y: A.bonus.y });
     spr.sort((a, b) => a.y - b.y);
     let si = 0;
     const flash = A.power > 0 && A.power < 2 && Math.floor(A.time * 6) % 2 === 0;
     const drawSpr = (o) => {
-      const it = o.e || o.g || o.f;
+      const it = o.e || o.g || o.f || o.b;
       let x = it.x;
       if (Math.abs(x - cam.x) > m.w / 2) return; // do outro lado do portal
-      const z = it.z || 0;
-      const base = P(x, it.y, 0), sc = T / Render.TS;
-      // sombra (menor quando está no ar)
-      const sh = Math.max(0.35, 1 - z * 0.45);
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, T * 0.36 * sh, T * 0.13 * sh, 0, 0, Math.PI * 2); ctx.fill();
-      const c = P(x, it.y, z + 0.5);
-      ctx.save(); ctx.translate(c.x, c.y); ctx.scale(sc, sc);
+      const z = it.z || 0, sc = T / Render.TS;
+      if (o.f || o.b) { const b = P(x, it.y, 0); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(b.x, b.y, T * 0.3, T * 0.11, 0, 0, Math.PI * 2); ctx.fill(); }
+      // esticar ao subir, amassar ao aterrissar; andando, um quique leve
+      let sx = 1, sy = 1, bob = 0;
+      const sinceLand = A.time - (it.landT == null ? -9 : it.landT);
+      if (z > 0) { const st = Math.max(-0.12, Math.min(0.2, (it.vz || 0) * 0.026)); sy = 1 + st; sx = 1 - st * 0.6; }
+      else if (sinceLand < 0.2) { const a = Math.sin((sinceLand / 0.2) * Math.PI) * 0.22; sy = 1 - a; sx = 1 + a * 0.8; }
+      else if (o.e && it.dir && A.phase === 'play') bob = Math.abs(Math.sin(A.time * 12)) * 0.06;
+      if (sinceLand < 0.3 && !o.f && !o.b) { // poeirinha da aterrissagem
+        const b = P(x, it.y, 0), u = sinceLand / 0.3;
+        ctx.fillStyle = `rgba(255,255,255,${(0.5 * (1 - u)).toFixed(3)})`;
+        for (let i = 0; i < 6; i++) { const an = (i / 6) * Math.PI * 2; ctx.beginPath(); ctx.arc(b.x + Math.cos(an) * T * (0.3 + u * 0.35), b.y + Math.sin(an) * T * (0.11 + u * 0.13), T * 0.07 * (1 - u * 0.5), 0, Math.PI * 2); ctx.fill(); }
+      }
+      const foot = P(x, it.y, z + bob);
+      ctx.save(); ctx.translate(foot.x, foot.y); ctx.scale(sx, sy); ctx.translate(0.5 * ZSX * T, -0.5 * ZUP * T);
+      ctx.scale(sc, sc);
       if (o.f) Render.drawFruit(ctx, 0, 0, o.f.type, A.time);
+      else if (o.b) {
+        if (!(o.b.t < 3 && Math.floor(A.time * 8) % 2)) {
+          const TS = Render.TS, r = TS * (0.32 + 0.04 * Math.sin(A.time * 9)), yy = Math.sin(A.time * 4) * TS * 0.1;
+          const gl = ctx.createRadialGradient(0, yy, 0, 0, yy, r * 2.2); gl.addColorStop(0, 'rgba(127,233,255,0.65)'); gl.addColorStop(1, 'rgba(127,233,255,0)');
+          ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, yy, r * 2.2, 0, Math.PI * 2); ctx.fill();
+          const bd = ctx.createRadialGradient(-r * 0.35, yy - r * 0.35, r * 0.1, 0, yy, r);
+          bd.addColorStop(0, '#ffffff'); bd.addColorStop(0.5, '#bff6ff'); bd.addColorStop(1, '#39b8e6');
+          ctx.fillStyle = bd; ctx.beginPath(); ctx.arc(0, yy, r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
       else if (o.e) {
         const pl = A.players[it.p];
         if (it.inv > 0 && Math.floor(A.time * 10) % 2) { ctx.restore(); return; }
         const dying = !it.alive && A.phase === 'dying' && A.dying === it;
         if (!it.alive && !dying) { ctx.restore(); return; }
         const death = dying ? Math.min(1, (2.2 - A.phaseT) / 1.8) : null;
-        Render.drawEater3D(ctx, 0, 0, it.face || 4, pl.color, A.phase === 'play' && it.dir ? A.time : 0.05, death);
+        Render.drawEater3D(ctx, 0, 0, it.face || 4, pl.color, A.phase === 'play' && it.dir ? A.time : 0.05, death, 0.8);
       } else {
         const g = it, col = g.color || A.ghostCols[g.k] || '#fff';
-        Render.drawGhost3D(ctx, 0, 0, g.dir || 2, col, A.time, { fright: g.fright && A.power > 0, flash, eyes: g.gs === GS_EYES || g.gs === GS_ENTER });
+        Render.drawGhost3D(ctx, 0, 0, g.dir || 2, col, A.time, { fright: g.fright && A.power > 0, flash, eyes: g.gs === GS_EYES || g.gs === GS_ENTER, q: 0.8 });
         if (g.k === 4 && !(g.gs === GS_EYES || g.gs === GS_ENTER)) {
           // molinha embaixo do Saltador
           ctx.strokeStyle = '#d9d9e6'; ctx.lineWidth = 3; ctx.beginPath();
@@ -1258,6 +1337,28 @@ const Arcade = (() => {
       txt(f.text, q.x, q.y, f.color, Math.max(9, T * 0.32));
       ctx.globalAlpha = 1;
     }
+    // setas na borda apontando para fruta / superbolinha fora da tela
+    const pointTo = (it, col, draw) => {
+      let dx = wrapDx(it.x - cam.x, m.w);
+      const hf = Math.max(9, Math.min(20, Math.min(R.w, R.h) * 0.035));
+      const q = P(cam.x + dx, it.y, 0.5), mg = Math.max(22, T * 0.7), mx = Math.max(mg, hf * 2.2), my = Math.max(mg, hf * 4.6);
+      if (q.x > R.x + mg && q.x < R.x + R.w - mg && q.y > R.y + mg && q.y < R.y + R.h - mg) return;
+      const vx = q.x - ox, vy = q.y - oy;
+      const kx = vx > 0 ? (R.x + R.w - mx - ox) / vx : vx < 0 ? (R.x + mx - ox) / vx : 1e9;
+      const ky = vy > 0 ? (R.y + R.h - my - oy) / vy : vy < 0 ? (R.y + my - oy) / vy : 1e9;
+      const k = Math.max(0, Math.min(kx, ky));
+      const ax = ox + vx * k, ay = oy + vy * k, an = Math.atan2(vy, vx), sz = Math.max(10, T * 0.32) * (1 + 0.12 * Math.sin(A.time * 8));
+      ctx.save(); ctx.translate(ax, ay);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(0, 0, sz * 1.25, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, sz * 0.14); ctx.stroke();
+      draw(sz);
+      ctx.rotate(an); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sz * 1.95, 0); ctx.lineTo(sz * 1.35, -sz * 0.5); ctx.lineTo(sz * 1.35, sz * 0.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    };
+    if (A.phase === 'play') {
+      if (A.fruit) pointTo(A.fruit, '#ffb8ff', (sz) => { ctx.save(); const k = sz * 1.5 / Render.TS; ctx.scale(k, k); Render.drawFruit(ctx, 0, 0, A.fruit.type, 0); ctx.restore(); });
+      if (A.bonus) pointTo(A.bonus, '#7fe9ff', (sz) => { ctx.fillStyle = '#bff6ff'; ctx.beginPath(); ctx.arc(0, 0, sz * 0.55, 0, Math.PI * 2); ctx.fill(); });
+    }
     // vinheta
     const vg = ctx.createRadialGradient(ox, oy, Math.min(R.w, R.h) * 0.35, ox, oy, Math.max(R.w, R.h) * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
@@ -1285,6 +1386,17 @@ const Arcade = (() => {
     }
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
     outT(tr('levelN', A.level), R.x + R.w - pad, R.y + R.h - pad, '#ffe066');
+    // quantas bolinhas ainda faltam (não dá para ver o mapa inteiro)
+    {
+      const left = Math.max(0, A.remaining), bx = R.x + R.w / 2, by = R.y + R.h - pad - fs * 0.5;
+      const label = tr('maniaDotsLeft', left);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(label).width + fs * 2.2;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(bx - tw / 2, by - fs * 0.95, tw, fs * 1.9);
+      ctx.fillStyle = A.theme ? A.theme.dot : '#ffe0b0';
+      ctx.beginPath(); ctx.arc(bx - tw / 2 + fs * 0.85, by, fs * 0.32, 0, Math.PI * 2); ctx.fill();
+      outT(label, bx + fs * 0.45, by + 1, left <= 20 ? '#ff8a5c' : '#ffffff');
+    }
     // avisos
     const cx = R.x + R.w / 2, cyy = R.y + R.h * 0.42, s1 = Math.max(12, Math.min(30, R.w / 18));
     if (A.phase === 'ready') {
@@ -1295,6 +1407,11 @@ const Arcade = (() => {
     }
     if (A.phase === 'gameover') txt('GAME OVER', cx, cyy, '#ff3b3b', s1);
     if (A.phase === 'cleared') txt(tr('maniaClear'), cx, cyy, '#7dffb0', s1 * 0.9);
+    if (A.notice && A.phase === 'play' && Math.floor(A.notice.t * 4) % 2 === 0 || (A.notice && A.notice.t < 1.6 && A.phase === 'play')) {
+      const ns = Math.max(10, Math.min(22, R.w / 30)), ny = R.y + R.h * 0.2;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(R.x, ny - ns * 1.1, R.w, ns * 2.2);
+      txt(A.notice.text, cx, ny, A.notice.color, ns);
+    }
     if (pl.lives <= 0 && A.phase === 'play' && A.players.length > 1) txt(tr('arcP', pi + 1) + ' GAME OVER', cx, cyy, pl.color, s1 * 0.7);
     ctx.restore();
   }

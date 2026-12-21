@@ -30,6 +30,11 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Mania, Remix 
   - **Pulo:** pule por cima dos fantasmas para escapar. Teclas: Espaço/Shift esquerdo/Q/E (WASD), Enter/Shift direito/Ctrl direito (setas), botão A do controle, ou toque rápido na tela no celular. No ar o Comilão não come bolinhas.
   - **Fantasmas novos:** além dos 4 de sempre, entra o **Saltador** (roxo, a partir do nível 2), que também pula quando você chega perto, e o **Veloz** (verde-limão, a partir do nível 3), mais rápido que os outros.
   - **7 ambientações originais**, uma por nível, com blocos e música próprios: Doceria, Jardim, Gelo, Oásis, Neon, Vulcão e Nuvens.
+  - **Visão na diagonal:** subindo ou descendo, o Comilão e os fantasmas aparecem de três-quartos (virados na diagonal, igual ao mapa). O Comilão também anima de costas (a cabeça abre ao comer).
+  - **Pulo com sombra:** a sombra fica no chão com um contorno claro enquanto você está no ar, e o Comilão estica ao subir, amassa ao cair e solta uma poeirinha.
+  - **Superbolinha bônus:** de tempos em tempos aparece uma superbolinha no meio do mapa (acima da casinha) por 10 s. Também aparece no Remix.
+  - **Avisos:** quando surge uma fruta ou a superbolinha bônus, aparece um aviso na tela e uma seta na borda aponta onde ela está. Embaixo, um contador mostra quantas bolinhas ainda faltam.
+  - **Ritmo:** o Mania é 20% mais lento que o Clássico, e o susto dos fantasmas dura mais na mesma proporção.
   - **2 jogadores:** tela dividida (lado a lado na tela deitada, um em cima do outro na tela em pé), cada um com a própria câmera para explorar partes diferentes do mapa.
   - Funciona em qualquer tamanho de tela.
 - **Comilão Remix**: 15 rounds com final. Gráficos moderno, 8-bit ou 32 bits.
@@ -37,6 +42,7 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Mania, Remix 
     - As paredes têm altura e os personagens ficam de pé.
     - Eles aparecem de frente quando descem, de costas quando sobem e de lado nos lados, com sprites próprios nos 3 estilos.
   - **Labirintos:** rounds 1–14 usam as 6 fases do Versus e o labirinto do Clássico, cada vez mais rápido.
+  - **Superbolinha bônus:** de tempos em tempos aparece uma superbolinha extra no meio do mapa (acima da casinha) por 10 s.
   - **Fantasma dourado (5º fantasma):** sempre aparece azul e comestível. Comer ele dá 500 pontos e assusta todos os outros.
   - **Megafantasma:** a partir do round 3, o dourado procura um fantasma e se funde com ele, virando um megafantasma gigante (dobro do tamanho, mais rápido) por 10 s. Comer o megafantasma com a superbolinha vale 3000 pontos.
   - **Round 15:** o **Rei Fantasma** (chefão de coroa, que voa por cima das paredes), numa arena com superbolinhas que reaparecem.
