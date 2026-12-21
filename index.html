@@ -128,6 +128,23 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 #chatBar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 25; display: none; gap: 6px; width: min(90vw, 560px); background: #000d; padding: 8px; border-radius: 10px; border: 2px solid #8b5cff; }
 #chatBar.on { display: flex; }
 #chatBar .btn { margin: 0; }
+.hubCards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 14px; }
+@media (max-width: 620px) { .hubCards { grid-template-columns: 1fr; } }
+.gameCard { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; color: #fff; background: #1d1645; border: 3px solid var(--c, #8b5cff); border-radius: 14px; cursor: pointer; box-shadow: 0 5px 0 #0008; font-size: clamp(11px, 2.4vw, 13px); line-height: 1.5; transition: transform .08s; }
+.gameCard:hover, .gameCard:focus { transform: translateY(-3px); outline: none; background: #261d5c; }
+.gameCard canvas { width: 120px; height: 80px; image-rendering: pixelated; }
+.gameCard small { font-size: 8px; color: #bbc; line-height: 1.7; }
+.gameCard.soon { opacity: .55; cursor: default; }
+.seg { display: flex; gap: 6px; }
+.seg button { min-width: 44px; padding: 8px 10px; font-size: 12px; color: #fff; background: #1d1645; border: 2px solid #4a3a9a; border-radius: 8px; cursor: pointer; }
+.seg button.sel { border-color: #ffe066; background: #3a2c8a; }
+.arcPl { flex-wrap: wrap; }
+.arcPl .colorPick { max-width: 100%; justify-content: flex-start; }
+.arcPl .colorPick button, #arcGh .colorPick button { width: 22px; height: 22px; }
+details.row { display: block; }
+details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
+#arcGh .row { background: #0007; }
+.hiLine { font-size: 11px; color: #ff6b6b; margin: 10px 0; }
 .foot { font-size: 8px; color: #667; margin-top: 18px; line-height: 1.8; }
 </style>
 </head>
@@ -135,8 +152,50 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 <div id="root">
 <canvas id="game"></canvas>
 
+<!-- COLETÂNEA: escolha do jogo -->
+<section class="screen on" id="scr-hub">
+  <div class="panel">
+    <canvas class="mascots" id="hubMascots" width="420" height="70"></canvas>
+    <h1 data-i18n="hubTitle">COLETÂNEA<br>COMILÃO</h1>
+    <div data-i18n="hubSub" class="sub">Escolha um jogo</div>
+    <div class="hubCards">
+      <button class="gameCard" data-game="versus" style="--c:#8b5cff"><canvas width="120" height="80" data-gicon="versus"></canvas><span data-i18n="gVersus">COMILÃO VERSUS</span><small data-i18n="gVersusD">1 comilão contra 3 fantasmas, até 4 jogadores</small></button>
+      <button class="gameCard" data-game="classic" style="--c:#3bd16f"><canvas width="120" height="80" data-gicon="classic"></canvas><span data-i18n="gClassic">COMILÃO CLÁSSICO</span><small data-i18n="gClassicD">Arcade em pixel art, níveis infinitos, 1 ou 2 jogadores</small></button>
+      <button class="gameCard soon" data-game="remix" style="--c:#ffe23b"><canvas width="120" height="80" data-gicon="remix"></canvas><span data-i18n="gRemix">COMILÃO REMIX</span><small data-i18n="gRemixD">Em breve!</small></button>
+    </div>
+    <button data-i18n="settings" class="btn small" data-go="settings">⚙️ CONFIGURAÇÕES</button>
+    <button data-i18n="fs" class="btn small" id="btnFsHub">TELA CHEIA</button>
+    <button data-i18n="rotate" class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
+    <div data-i18n="foot" class="foot">Jogo original. Personagens, labirintos e sons criados para este jogo.<br>Fonte Press Start 2P (SIL OFL).</div>
+  </div>
+</section>
+
+<!-- ARCADE: configuração antes de jogar -->
+<section class="screen" id="scr-arc">
+  <div class="panel">
+    <h2 id="arcTitle">COMILÃO CLÁSSICO</h2>
+    <div class="row"><span class="tag" data-i18n="arcPlayers">JOGADORES</span><div class="seg" id="arcN"><button data-n="1">1</button><button data-n="2">2</button></div></div>
+    <div id="arcPl"></div>
+    <details class="row"><summary data-i18n="arcGhostCols">🎨 CORES DOS FANTASMAS</summary><div id="arcGh"></div></details>
+    <div class="row"><span class="tag" data-i18n="gfx">GRÁFICOS</span><select id="arcGfx"></select></div>
+    <div class="hiLine" id="arcHi"></div>
+    <button class="btn warm" id="btnArcGo" data-i18n="arcPlay">▶ JOGAR</button>
+    <button data-i18n="back" class="btn small" data-go="hub">◀ VOLTAR</button>
+  </div>
+</section>
+
+<!-- ARCADE: fim de jogo -->
+<section class="screen" id="scr-arcover" style="background:#000c">
+  <div class="panel results">
+    <h2>GAME OVER</h2>
+    <div id="arcOverList"></div>
+    <button data-i18n="again" class="btn warm" id="btnArcAgain">JOGAR DE NOVO</button>
+    <button class="btn small" id="btnArcMenu">MENU</button>
+  </div>
+</section>
+
 <!-- TÍTULO -->
-<section class="screen on" id="scr-title">
+<section class="screen" id="scr-title">
   <div class="panel">
     <canvas class="mascots" id="mascots" width="420" height="70"></canvas>
     <h1 data-i18n="h1">COMILÃO<br>VERSUS</h1>
@@ -149,6 +208,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
     <button data-i18n="howto" class="btn small" data-go="howto">COMO JOGAR</button>
     <button data-i18n="settings" class="btn small" data-go="settings">⚙️ CONFIGURAÇÕES</button>
     <button data-i18n="fs" class="btn small" id="btnFsTitle">TELA CHEIA</button>
+    <button data-i18n="backGames" class="btn small" data-go="hub">◀ JOGOS</button>
     <button data-i18n="rotate" class="btn small rotbtn" data-rotate>↻ GIRAR TELA</button>
     <div data-i18n="foot" class="foot">Jogo original. Personagens, labirintos e sons criados para este jogo.<br>Fonte Press Start 2P (SIL OFL).</div>
   </div>
@@ -271,7 +331,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
       <select id="setEater3d"><option value="1" data-i18n="e3dOn">Mapa + 3D</option><option value="0" data-i18n="e3dOff">Só o mapa</option></select></div>
     <div class="row"><span class="tag" data-i18n="sound">SOM</span>
       <button class="btn small" id="setSound">ON</button></div>
-    <button data-i18n="back" class="btn small" data-go="title">◀ VOLTAR</button>
+    <button data-i18n="back" class="btn small" data-go="back-settings">◀ VOLTAR</button>
   </div>
 </section>
 
@@ -361,6 +421,7 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 <script src="js/pixel.js"></script>
 <script src="js/gba.js"></script>
 <script src="js/render.js"></script>
+<script src="js/arcade.js"></script>
 <script src="js/net.js"></script>
 <script src="js/main.js"></script>
 </body>

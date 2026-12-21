@@ -6,6 +6,22 @@ Quem pegar o Comilão rouba os 1600 pontos dele e vira o novo Comilão. Vence qu
 
 Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 
+## Coletânea
+O jogo abre num menu para escolher entre:
+- **Comilão Versus**: o jogo de sempre (abre o menu do Versus).
+- **Comilão Clássico**: arcade em pixel art (8-bit ou 32 bits), sem 3D.
+  - Labirinto fixo original, Comilão verde e 4 fantasmas com personalidades:
+    - **Perseguidor** (vermelho): vai direto atrás do Comilão.
+    - **Emboscador** (rosa): mira 4 casas à frente do Comilão.
+    - **Flanqueador** (azul): fecha o cerco usando a posição do Perseguidor.
+    - **Tímido** (laranja): persegue de longe e foge para o canto quando chega perto.
+  - Os fantasmas alternam entre espalhar e perseguir.
+  - Níveis infinitos: o labirinto é sempre o mesmo. A cada nível os fantasmas ficam mais rápidos, a superbolinha dura menos e a cor do labirinto muda um pouco.
+  - As cores do Comilão e dos fantasmas são personalizáveis.
+  - Até 2 jogadores cooperando, cada um com um Comilão de cor diferente e as próprias vidas. Quando um morre, os dois voltam ao começo da fase, mas só quem morreu perde a vida. Ganha +1 vida aos 10.000 pontos.
+  - Recorde salvo no aparelho. Não há créditos para continuar.
+- **Comilão Remix**: em breve.
+
 ## Modos
 - **Versus Local**: até 4 pessoas na mesma tela (teclado: Setas, WASD, IJKL, Numpad; ou controles). Vagas vazias viram bots.
   - Todos fantasmas: tela dividida em 4 (3 visões de fantasma + radar/placar).
@@ -78,8 +94,11 @@ São 6 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
   (enxerga bem mais longe na sua tela 3D) até o fim da rodada. Só o fantasma que comeu ganha a visão.
 
 ## Gráficos
-- Em **⚙️ CONFIGURAÇÕES → GRÁFICOS** dá para escolher a tela do Comilão: **Normal** (desenhos lisos) ou
-  **Sprites 8-bit** (pixel art, como no celular do modo TV). Também dá para trocar no menu de pausa (🎨).
+- Em **⚙️ CONFIGURAÇÕES → GRÁFICOS** dá para escolher a tela do Comilão:
+  - **Normal**: desenhos lisos.
+  - **Sprites 8-bit**: pixel art, como no celular do modo TV.
+  - **Sprites 32 bits**: estilo portátil avançado, com volume sombreado, contorno e paredes chanfradas.
+- Também dá para trocar no menu de pausa (🎨).
 - As telas 3D dos fantasmas não mudam, e o celular do modo TV é sempre 8-bit.
 
 ## Idioma

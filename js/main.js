@@ -23,6 +23,7 @@
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
     if (id === 'scr-title') animateMascots();
+    if (id === 'scr-hub') animateHub();
   }
   let toastT = 0;
   function toast(msg, ms = 2800) {
@@ -59,15 +60,19 @@
     Sfx.unlock(); Sfx.click();
     const go = b.dataset.go;
     if (go === 'title') { cleanupAll(); show('scr-title'); }
+    else if (go === 'hub') { cleanupAll(); show('scr-hub'); }
+    else if (go === 'back-settings') show(settingsFrom);
     else if (go === 'local') openLocal(false);
     else if (go === 'phonehost') openLocal(true);
     else if (go === 'solo') show('scr-solo');
     else if (go === 'online') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); }
     else if (go === 'join') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); setTimeout(() => $('#joinCode').focus(), 50); }
     else if (go === 'howto') show('scr-howto');
-    else if (go === 'settings') { $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setEater3d').value = Render.eater3D ? '1' : '0'; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
+    else if (go === 'settings') { const cur = document.querySelector('.screen.on'); settingsFrom = cur && cur.id !== 'scr-settings' ? cur.id : 'scr-hub'; $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setEater3d').value = Render.eater3D ? '1' : '0'; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
   }));
+  let settingsFrom = 'scr-hub';
   $('#btnFsTitle').onclick = fullscreen;
+  $('#btnFsHub').onclick = fullscreen;
   $('#setGfx').onchange = () => Render.setGfx($('#setGfx').value);
   $('#setEater3d').onchange = () => Render.setEater3D($('#setEater3d').value === '1');
   $('#btn3dPause').onclick = () => { Render.setEater3D(!Render.eater3D); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
@@ -76,7 +81,13 @@
       Render.setEater3D(!Render.eater3D); toast(tr('eater3dBtn', Render.eater3D), 1500);
     }
   });
-  $('#btnGfxPause').onclick = () => { Render.setGfx({ normal: 'pixel', pixel: 'gba', gba: 'normal' }[Render.gfx]); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
+  $('#btnGfxPause').onclick = () => {
+    if (mode === 'arcade') {
+      const list = arcGame === 'classic' ? ['pixel', 'gba'] : ['normal', 'pixel', 'gba'];
+      Arcade.style = list[(list.indexOf(Arcade.style) + 1) % list.length]; arcCfg.style = Arcade.style; saveArc();
+      $('#btnGfxPause').textContent = tr('gfxBtn', Arcade.style); return;
+    }
+    Render.setGfx({ normal: 'pixel', pixel: 'gba', gba: 'normal' }[Render.gfx]); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
   $('#setLang').onchange = () => { I18N.set($('#setLang').value); $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); };
   $('#setSound').onclick = () => { Sfx.unlock(); const m = Sfx.toggleMute(); $('#setSound').textContent = tr(m ? 'off' : 'on'); };
   $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
@@ -101,6 +112,123 @@
     mascotRaf = requestAnimationFrame(tick);
   }
   animateMascots();
+
+  // ------------------------------------------------------------ coletânea (escolha do jogo)
+  let hubRaf = 0;
+  function paintGameIcons() {
+    document.querySelectorAll('canvas[data-gicon]').forEach(c => {
+      const g = c.getContext('2d'), k = c.dataset.gicon;
+      g.imageSmoothingEnabled = false;
+      g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+      const put = (spr, x, y, s = 2) => g.drawImage(spr, Math.round(x - spr.width * s / 2), Math.round(y - spr.height * s / 2), spr.width * s, spr.height * s);
+      if (k === 'versus') {
+        g.save(); g.scale(1.2, 1.2);
+        Render.drawEater(g, 76, 34, 3, PLAYER_COLORS[0], 0.1, null);
+        Render.drawGhost(g, 24, 34, 4, PLAYER_COLORS[1], 0, {});
+        Render.drawGhost(g, 46, 24, 4, PLAYER_COLORS[2], 0, {});
+        Render.drawGhost(g, 48, 48, 4, PLAYER_COLORS[3], 0, {});
+        g.restore();
+      } else if (k === 'classic') {
+        g.fillStyle = '#ffcfb0'; for (let i = 0; i < 4; i++) g.fillRect(70 + i * 12, 39, 3, 3);
+        g.strokeStyle = '#3b6bff'; g.lineWidth = 2; g.strokeRect(3, 3, c.width - 6, c.height - 6);
+        put(Pix.eater(Arcade.DEF_EATERS[0], 4, 1, null), 56, 40);
+        put(Pix.ghost(Arcade.DEF_GHOSTS[0], 4, 0, 'n'), 22, 40);
+      } else {
+        put(Gba.eater('#3bd16f', 4, 1, null), 82, 42, 1.6);
+        put(Gba.ghost('#ffe23b', 3, 0, 'n'), 36, 40, 1.6);
+        g.fillStyle = '#fff'; g.font = '8px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillText('?', 60, 16);
+      }
+    });
+  }
+  function animateHub() {
+    cancelAnimationFrame(hubRaf);
+    paintGameIcons();
+    const c = $('#hubMascots'), g = c.getContext('2d');
+    const tick = (now) => {
+      if (!$('#scr-hub').classList.contains('on')) return;
+      const t = now / 1000;
+      g.clearRect(0, 0, c.width, c.height);
+      const x0 = ((t * 60) % 560) - 80;
+      g.save(); g.scale(1.6, 1.6);
+      Render.drawEater(g, x0 / 1.6 + 90, 22, 4, Arcade.DEF_EATERS[0], t, null);
+      Arcade.DEF_GHOSTS.forEach((col, k) => Render.drawGhost(g, x0 / 1.6 + 48 - k * 22, 22, 4, col, t, {}));
+      g.restore();
+      hubRaf = requestAnimationFrame(tick);
+    };
+    hubRaf = requestAnimationFrame(tick);
+  }
+  setTimeout(animateHub, 300); // espera a fonte carregar
+  document.querySelectorAll('.gameCard').forEach(b => b.addEventListener('click', () => {
+    Sfx.unlock(); Sfx.click();
+    const gm = b.dataset.game;
+    if (gm === 'versus') show('scr-title');
+    else if (gm === 'classic') openArc('classic');
+    else toast(tr('soon'), 2000);
+  }));
+
+  // ------------------------------------------------------------ arcade: configuração
+  let arcGame = 'classic', arcCfg = null;
+  function arcDefaults(game) {
+    return { n: 1, players: [{ color: Arcade.DEF_EATERS[0], dev: 'any' }, { color: Arcade.DEF_EATERS[1], dev: 'kb:arrows' }], ghosts: Arcade.DEF_GHOSTS.slice(), style: game === 'classic' ? 'pixel' : 'gba' };
+  }
+  function openArc(game) {
+    arcGame = game;
+    const d = arcDefaults(game), sv = store.get('cv-arc-' + game);
+    arcCfg = d;
+    try { if (sv) { const o = JSON.parse(sv); arcCfg = Object.assign(d, o); } } catch (e) {}
+    $('#arcTitle').textContent = tr(game === 'classic' ? 'gClassic' : 'gRemix');
+    renderArc();
+    show('scr-arc');
+  }
+  const saveArc = () => store.set('cv-arc-' + arcGame, JSON.stringify(arcCfg));
+  function swatches(sel, used, onPick) {
+    return COLOR_PALETTE.map(c => `<button style="background:${c}" class="${c === sel ? 'sel' : ''}${used.includes(c) && c !== sel ? ' taken' : ''}" data-c="${c}" title="${c}"></button>`).join('');
+  }
+  function renderArc() {
+    const c = arcCfg;
+    $('#arcN').querySelectorAll('button').forEach(b => { b.classList.toggle('sel', +b.dataset.n === c.n); b.onclick = () => { Sfx.click(); c.n = +b.dataset.n; if (c.n === 2 && c.players[0].dev === 'any') c.players[0].dev = 'kb:wasd'; if (c.n === 1) c.players[0].dev = 'any'; saveArc(); renderArc(); }; });
+    const devOpts = (cur) => [{ id: 'any', lab: tr('ctlAny') }].concat(Input.DEVICES.map(d => ({ id: d.id, lab: devLabel(d) })))
+      .map(o => `<option value="${o.id}"${o.id === cur ? ' selected' : ''}>${esc(o.lab)}</option>`).join('');
+    let html = '';
+    for (let i = 0; i < c.n; i++) {
+      const p = c.players[i], other = c.players[1 - i].color;
+      html += `<div class="row arcPl" style="border-color:${p.color}"><span class="tag" style="color:${p.color}">${tr('P')}${i + 1}</span><select data-dev="${i}">${devOpts(p.dev)}</select><div class="colorPick" data-pc="${i}">${swatches(p.color, c.n > 1 ? [other] : [])}</div></div>`;
+    }
+    $('#arcPl').innerHTML = html;
+    $('#arcPl').querySelectorAll('select[data-dev]').forEach(s => s.onchange = () => { c.players[+s.dataset.dev].dev = s.value; saveArc(); });
+    $('#arcPl').querySelectorAll('[data-pc] button').forEach(b => b.onclick = () => {
+      const i = +b.parentNode.dataset.pc, col = b.dataset.c;
+      if (c.n > 1 && c.players[1 - i].color === col) return;
+      Sfx.click(); c.players[i].color = col; saveArc(); renderArc();
+    });
+    const pers = tr('ghostPers');
+    $('#arcGh').innerHTML = c.ghosts.map((col, k) => `<div class="row arcPl" style="border-color:${col}"><span class="tag" style="color:${col}">${pers[k]}</span><div class="colorPick" data-gc="${k}">${swatches(col, [])}</div></div>`).join('')
+      + `<button class="btn small" id="arcGhReset">${tr('resetColors')}</button>`;
+    $('#arcGh').querySelectorAll('[data-gc] button').forEach(b => b.onclick = () => { Sfx.click(); c.ghosts[+b.parentNode.dataset.gc] = b.dataset.c; saveArc(); renderArc(); });
+    $('#arcGhReset').onclick = () => { Sfx.click(); c.ghosts = Arcade.DEF_GHOSTS.slice(); saveArc(); renderArc(); };
+    const styles = arcGame === 'classic' ? ['pixel', 'gba'] : ['normal', 'pixel', 'gba'];
+    $('#arcGfx').innerHTML = styles.map(v => `<option value="${v}"${v === c.style ? ' selected' : ''}>${tr('gfxName', v)}</option>`).join('');
+    $('#arcGfx').onchange = () => { c.style = $('#arcGfx').value; saveArc(); };
+    $('#arcHi').textContent = tr('arcHi') + ': ' + Arcade.hiscore(arcGame);
+  }
+  function startArc() {
+    cleanupAll();
+    const c = arcCfg;
+    Arcade.start({ game: arcGame, style: c.style, ghosts: c.ghosts, players: c.players.slice(0, c.n).map(p => ({ color: p.color, dev: p.dev })) });
+    mode = 'arcade'; paused = false;
+    show(null); updateHudVisibility();
+  }
+  $('#btnArcGo').onclick = () => { Sfx.unlock(); startArc(); };
+  Arcade.init(canvas);
+  Arcade.onOver = (sum) => {
+    const best = Math.max(...sum.scores.map(x => x.score));
+    $('#arcOverList').innerHTML = sum.scores.map((x, i) => `<div class="row" style="border-color:${x.color}">${'<span class="dot" style="background:' + x.color + '"></span>'}<span style="color:${x.color}">${tr('P')}${i + 1}</span><span class="sc">${x.score}</span></div>`).join('')
+      + `<div class="row">${tr('level')}<span class="sc">${sum.level}</span></div>`
+      + `<div class="row" style="color:#ff6b6b">${tr('arcHi')}${best >= sum.hi && best > 0 ? ' ★ ' + tr('newRecord') : ''}<span class="sc">${sum.hi}</span></div>`;
+    show('scr-arcover');
+  };
+  $('#btnArcAgain').onclick = () => { Sfx.unlock(); startArc(); };
+  $('#btnArcMenu').onclick = () => { cleanupAll(); openArc(arcGame); };
 
   // ------------------------------------------------------------ config local / modo celular
   // ------------------------------------------------------------ votação das fases
@@ -739,12 +867,12 @@
   }
 
   function updateHudVisibility() {
-    const inGame = !!S && mode !== 'menu';
+    const inGame = (!!S && mode !== 'menu') || mode === 'arcade';
     $('#hudBtns').style.display = inGame ? 'flex' : 'none';
     $('#hbChat').style.display = inGame && chatOn() ? '' : 'none';
     let touchCtl = false;
     if (inGame && Input.isTouch) {
-      if (mode === 'client' || mode === 'classic' || mode === 'host') touchCtl = true;
+      if (mode === 'client' || mode === 'classic' || mode === 'host' || mode === 'arcade') touchCtl = true;
       if (mode === 'local' && slots && slots.filter(s => s.type === 'local').length === 1 && !phoneMode) touchCtl = true;
     }
     $('#dpad').style.display = touchCtl ? 'block' : 'none';
@@ -783,19 +911,20 @@
   $('#btnResMenu').onclick = () => { cleanupAll(); show('scr-title'); };
 
   // ------------------------------------------------------------ pausa / teclas globais
-  function canPause() { return S && (mode === 'local' || mode === 'classic' || mode === 'host' || mode === 'client') && !resultsShown; }
+  function canPause() { if (mode === 'arcade') return Arcade.active && !$('#scr-arcover').classList.contains('on'); return S && (mode === 'local' || mode === 'classic' || mode === 'host' || mode === 'client') && !resultsShown; }
   function openPause() {
     if (!canPause()) return;
-    if (mode === 'local' || mode === 'classic') paused = true;
+    if (mode === 'local' || mode === 'classic' || mode === 'arcade') paused = true;
     $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D);
     $('#btn3dPause').style.display = (mode === 'host' || mode === 'client') ? '' : 'none';
+    if (mode === 'arcade') $('#btnGfxPause').textContent = tr('gfxBtn', Arcade.style);
     show('scr-pause'); Sfx.stopSiren();
   }
   function closePause() { paused = false; show(null); }
   $('#btnResume').onclick = closePause;
   $('#hbPause').onclick = openPause;
   $('#btnMute').onclick = () => { const m = Sfx.toggleMute(); $('#btnMute').textContent = tr('soundBtn', !m); };
-  $('#btnQuit').onclick = () => { cleanupAll(); show('scr-title'); };
+  $('#btnQuit').onclick = () => { const arc = mode === 'arcade'; cleanupAll(); if (arc) openArc(arcGame); else show('scr-title'); };
   Input.onKey((e) => {
     if (/INPUT|SELECT/.test((e.target && e.target.tagName) || '')) return;
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -818,6 +947,7 @@
   function wantMusic() {
     if (Sfx.muted) return null;
     if (myRole === 'phone') return null;
+    if (mode === 'arcade') return paused ? null : Arcade.music();
     if (!S || mode === 'menu') return 'menu';
     if (paused || resultsShown || S.phase === 'gameover' || S.phase === 'caught' || S.phase === 'tally' || S.phase === 'handoff' || S.phase === 'roulette') return null;
     if (S.power > 0 && S.phase === 'play') return 'power';
@@ -949,6 +1079,8 @@
     game = null; S = null; mode = 'menu'; paused = false; resultsShown = false;
     if (publisher) { publisher.close(); publisher = null; }
     setPlayerColors(null); lobbyColors = null;
+    if (Arcade.active) Arcade.stop();
+    if (mode === 'arcade') mode = 'menu';
     clearChat();
     phoneConn = null; phoneDir = 0; myRole = null; mySlot = -1;
     Sfx.stopSiren();
@@ -977,6 +1109,12 @@
       S.time += dt; interpolate(dt); sendInput(now);
       if (lastSnapRecv && now - lastSnapRecv > 6000 && !resultsShown) { cleanupAll(); show('scr-title'); toast(tr('hostLost'), 4000); }
     }
+    if (mode === 'arcade') {
+      Sfx.music(wantMusic());
+      Arcade.frame(dt, paused);
+      requestAnimationFrame(loop);
+      return;
+    }
     Sfx.stopSiren();
     Sfx.music(wantMusic());
     Render.frame(S && S.maze ? S : null, computeLayout(), dt);
@@ -994,5 +1132,5 @@
   }
 
   // depuração/testes automáticos
-  window.__cv = { get game() { return game; }, get S() { return S; }, get mode() { return mode; }, startGame, get slots() { return slots; }, set slots(v) { slots = v; } };
+  window.__cv = { Arcade, openArc, startArc, get arcCfg() { return arcCfg; }, get game() { return game; }, get S() { return S; }, get mode() { return mode; }, startGame, get slots() { return slots; }, set slots(v) { slots = v; } };
 })();
