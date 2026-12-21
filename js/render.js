@@ -896,26 +896,29 @@ const Render = (() => {
   }
 
   // ---------- tela do Comilão: mapa inteiro
-  // normal: os desenhos lisos de sempre; retro (celular do modo TV): sprites 8-bit
-  // estilo da tela do Comilão no jogo normal: 'normal' (desenhos lisos) ou 'pixel' (sprites 8-bit)
+  // estilo da tela do Comilão no jogo normal: 'normal' (desenhos lisos), 'pixel' (sprites 8-bit)
+  // ou 'gba' (sprites 32 bits sombreados, estilo portátil avançado)
   let gfxStyle = 'normal';
-  try { if (localStorage.getItem('cv-gfx') === 'pixel') gfxStyle = 'pixel'; } catch (e) {}
-  function setGfx(v) { gfxStyle = v === 'pixel' ? 'pixel' : 'normal'; try { localStorage.setItem('cv-gfx', gfxStyle); } catch (e) {} }
+  try { const v = localStorage.getItem('cv-gfx'); if (v === 'pixel' || v === 'gba') gfxStyle = v; } catch (e) {}
+  function setGfx(v) { gfxStyle = v === 'pixel' || v === 'gba' ? v : 'normal'; try { localStorage.setItem('cv-gfx', gfxStyle); } catch (e) {} }
   function fullView(S, rect, retro, hidePac) {
-    if (retro || gfxStyle === 'pixel') return fullView8(S, rect, !hidePac);
+    if (retro || gfxStyle !== 'normal') return fullView8(S, rect, !hidePac);
     const m = S.maze;
     const scale = Math.min(rect.w / (m.w * TS), rect.h / (m.h * TS));
     drawWorld(S, rect, { x: (m.w - 1) / 2, y: (m.h - 1) / 2 }, scale, { showPac: !hidePac, wrap: false });
   }
 
-  const T8 = 8;
+  // fornecedor de sprites dos modos em pixel: Pix (8-bit, casa de 8 px) ou Gba (32 bits, casa de 16 px)
+  let SP = Pix, T8 = 8;
+  function useSprites() { SP = gfxStyle === 'gba' ? Gba : Pix; T8 = SP.T8; }
   let lowCv = null, lowCtx = null;
   function fullView8(S, rect, showPac = true) {
     const { ow, oh } = renderLow8(S, showPac);
     blitLow8(rect, ow, oh);
   }
-  // desenha o labirinto em 8-bit no canvas pequeno (showPac: mostra o Comilão?)
+  // desenha o labirinto em pixel no canvas pequeno (showPac: mostra o Comilão?)
   function renderLow8(S, showPac) {
+    useSprites();
     const m = S.maze;
     const ow = m.w * T8, oh = m.h * T8;
     if (!lowCv) { lowCv = document.createElement('canvas'); lowCtx = lowCv.getContext('2d'); }
@@ -925,17 +928,17 @@ const Render = (() => {
     g.imageSmoothingEnabled = false;
     g.fillStyle = '#000'; g.fillRect(0, 0, ow, oh);
     const flashMaze = S.phase === 'cleared' && Math.floor(S.time * 5) % 2 === 0;
-    g.drawImage(Pix.mazeImg(m, flashMaze ? '#ffffff' : m.wall), 0, 0);
+    g.drawImage(SP.mazeImg(m, flashMaze ? '#ffffff' : m.wall), 0, 0);
     // bolinhas
     const dotCol = '#ffcfb0';
     g.fillStyle = dotCol;
     const blink = Math.floor(S.time * 4) % 2 === 0;
-    const pel = Pix.pellet(dotCol);
+    const pel = SP.pellet(dotCol), dsp = SP.dot ? SP.dot(dotCol) : null;
     for (let i = 0; i < S.dots.length; i++) {
       const d = S.dots[i];
       if (!d) continue;
       const x = (i % m.w) * T8, y = ((i / m.w) | 0) * T8;
-      if (d === 1) g.fillRect(x + 3, y + 3, 2, 2);
+      if (d === 1) { if (dsp) g.drawImage(dsp, x, y); else g.fillRect(x + 3, y + 3, 2, 2); }
       else if (blink || S.phase !== 'play') g.drawImage(pel, x, y);
     }
     const put = (spr, ex, ey, oy = 0) => {
@@ -945,26 +948,26 @@ const Render = (() => {
       if (x < 0) g.drawImage(spr, x + ow, y);
       if (x + spr.width > ow) g.drawImage(spr, x - ow, y);
     };
-    if (S.fruit) put(Pix.fruit(S.fruit.type), S.fruit.x, S.fruit.y);
+    if (S.fruit) put(SP.fruit(S.fruit.type), S.fruit.x, S.fruit.y);
     const anim = Math.floor(S.time * 8);
     const flash = S.power > 0 && S.power < 2 && Math.floor(S.time * 6) % 2 === 0;
     S.ents.forEach((e, i) => {
       if (e.role !== 'ghost') return;
       const eyes = e.gs === GS_EYES || e.gs === GS_ENTER;
       const mode = eyes ? 'e' : e.fright ? (flash ? 'w' : 'f') : 'n';
-      put(Pix.ghost(PLAYER_COLORS[i], e.dir, anim, mode), e.x, e.y, -1);
+      put(SP.ghost(PLAYER_COLORS[i], e.dir, anim, mode), e.x, e.y, -1);
     });
     const pac = S.ents[S.pac];
     if (pac && showPac) {
       const color = PLAYER_COLORS[S.pac];
       if (S.phase === 'caught') {
         const death = Math.min(1, Math.max(0, ((S.info.caughtDur || 1.8) - S.phaseTimer) / 1.8));
-        if (death < 0.85) put(Pix.eater(color, 1, 0, death / 0.85), pac.x, pac.y, -1);
-        else if (death < 1) put(Pix.burst(color, Math.min(2, Math.floor((death - 0.85) / 0.05))), pac.x, pac.y);
+        if (death < 0.85) put(SP.eater(color, 1, 0, death / 0.85), pac.x, pac.y, -1);
+        else if (death < 1) put(SP.burst(color, Math.min(2, Math.floor((death - 0.85) / 0.05))), pac.x, pac.y);
       } else {
         const moving = S.phase === 'play' && pac.dir !== 0;
         const fr = moving ? Math.floor(S.time * 14) % 4 : 1;
-        put(Pix.eater(color, pac.dir || pac.face || 4, fr, null), pac.x, pac.y, -1);
+        put(SP.eater(color, pac.dir || pac.face || 4, fr, null), pac.x, pac.y, -1);
       }
     }
     for (const f of fx) {
@@ -1118,8 +1121,8 @@ const Render = (() => {
       ctx.fillText(tr('levelN', S.level), rect.x + rect.w / 2, rect.y + rect.h / 2);
       ctx.textAlign = 'right';
       for (let i = 0; i < Math.min(S.lives, 6); i++) {
-        if (gfxStyle === 'pixel') {
-          const spr = Pix.eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(1, Math.round(fs / 9));
+        if (gfxStyle !== 'normal') {
+          const spr = (gfxStyle === 'gba' ? Gba : Pix).eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(1, Math.round(fs * 1.9 / spr.height));
           ctx.save(); ctx.imageSmoothingEnabled = false;
           ctx.drawImage(spr, Math.round(rect.x + rect.w - 18 - i * 26 - spr.width * k / 2), Math.round(rect.y + rect.h / 2 - spr.height * k / 2), spr.width * k, spr.height * k);
           ctx.restore();
@@ -1316,8 +1319,8 @@ const Render = (() => {
   function livesIcons(S, q) {
     const n = Math.min(S.lives, 6), sz = Math.min(q.h, q.w / 6.5);
     for (let i = 0; i < n; i++) {
-      if (gfxStyle === 'pixel') {
-        const spr = Pix.eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(1, Math.floor(sz / spr.height));
+      if (gfxStyle !== 'normal') {
+        const spr = (gfxStyle === 'gba' ? Gba : Pix).eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(gfxStyle === 'gba' ? 0.5 : 1, gfxStyle === 'gba' ? sz / spr.height : Math.floor(sz / spr.height));
         ctx.save(); ctx.imageSmoothingEnabled = false;
         ctx.drawImage(spr, Math.round(q.x + i * sz * 1.05), Math.round(q.y + q.h / 2 - spr.height * k / 2), spr.width * k, spr.height * k); ctx.restore();
       } else { ctx.save(); ctx.translate(q.x + sz / 2 + i * sz * 1.05, q.y + q.h / 2); const k = sz / 34; ctx.scale(k, k); drawEater(ctx, 0, 0, 4, PLAYER_COLORS[0], 0.05, null); ctx.restore(); }
@@ -2169,7 +2172,7 @@ const Render = (() => {
   function miniView(S, o, p) {
     const e = S.ents[p], m = S.maze, see = canSee(S, e);
     const tiles = 7.5;
-    if (gfxStyle === 'pixel') {
+    if (gfxStyle !== 'normal') {
       const { ow, oh } = renderLow8(S, see);
       const k = (o.rx * 2) / (tiles * T8);
       const dx = o.x - (e.x + 0.5) * T8 * k, dy = o.y - (e.y + 0.5) * T8 * k;
@@ -2470,5 +2473,5 @@ const Render = (() => {
     } else vicStart = null;
   }
 
-  return { stageIcon, setGfx, get gfx() { return gfxStyle; }, setEater3D, get eater3D() { return eater3D; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
+  return { stageIcon, mazeImage, drawFruit, TS, setGfx, get gfx() { return gfxStyle; }, setEater3D, get eater3D() { return eater3D; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
 })();

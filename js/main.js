@@ -76,10 +76,10 @@
       Render.setEater3D(!Render.eater3D); toast(tr('eater3dBtn', Render.eater3D), 1500);
     }
   });
-  $('#btnGfxPause').onclick = () => { Render.setGfx(Render.gfx === 'pixel' ? 'normal' : 'pixel'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
+  $('#btnGfxPause').onclick = () => { Render.setGfx({ normal: 'pixel', pixel: 'gba', gba: 'normal' }[Render.gfx]); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
   $('#setLang').onchange = () => { I18N.set($('#setLang').value); $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); };
   $('#setSound').onclick = () => { Sfx.unlock(); const m = Sfx.toggleMute(); $('#setSound').textContent = tr(m ? 'off' : 'on'); };
-  $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
+  $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
   $('#btnFs').onclick = fullscreen;
 
   // mascotes animados no título
@@ -787,7 +787,7 @@
   function openPause() {
     if (!canPause()) return;
     if (mode === 'local' || mode === 'classic') paused = true;
-    $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx === 'pixel'); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D);
+    $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D);
     $('#btn3dPause').style.display = (mode === 'host' || mode === 'client') ? '' : 'none';
     show('scr-pause'); Sfx.stopSiren();
   }
