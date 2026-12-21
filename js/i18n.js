@@ -159,7 +159,7 @@ const I18N = (() => {
     voteRandom: ['Random', 'Aleatória'],
     votesN: [(n) => n === 1 ? '1 vote' : `${n} votes`, (n) => n === 1 ? '1 voto' : `${n} votos`],
     stageDrawn: [(n) => `STAGE: ${n}`, (n) => `FASE: ${n}`],
-    title: ['Chomper Versus', 'Comilão Versus'],
+    title: ['Chomper Collection', 'Coletânea Comilão'],
     on: ['ON', 'LIGADO'], off: ['OFF', 'DESLIGADO'],
     soundBtn: [(on) => 'SOUND: ' + (on ? 'ON' : 'OFF'), (on) => 'SOM: ' + (on ? 'LIGADO' : 'DESLIGADO')],
     soundToast: [(on) => on ? 'Sound on' : 'Sound off', (on) => on ? 'Som ligado' : 'Som desligado'],
