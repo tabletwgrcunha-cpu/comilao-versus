@@ -134,9 +134,10 @@
         put(Pix.eater(Arcade.DEF_EATERS[0], 4, 1, null), 56, 40);
         put(Pix.ghost(Arcade.DEF_GHOSTS[0], 4, 0, 'n'), 22, 40);
       } else {
-        put(Gba.eater('#3bd16f', 4, 1, null), 82, 42, 1.6);
-        put(Gba.ghost('#ffe23b', 3, 0, 'n'), 36, 40, 1.6);
-        g.fillStyle = '#fff'; g.font = '8px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillText('?', 60, 16);
+        g.fillStyle = '#2a0a3d'; g.fillRect(0, 56, c.width, 24); g.fillStyle = '#c03bff'; g.fillRect(0, 52, c.width, 5);
+        put(Gba.ghost(Arcade.GOLD, 2, 0, 'f'), 30, 36, 1.5);
+        put(Gba.ghost('#ff3b3b', 2, 1, 'n'), 92, 34, 1.5);
+        put(Gba.eaterFB('#3bd16f', 'front', 2), 61, 40, 1.6);
       }
     });
   }
@@ -163,7 +164,7 @@
     const gm = b.dataset.game;
     if (gm === 'versus') show('scr-title');
     else if (gm === 'classic') openArc('classic');
-    else toast(tr('soon'), 2000);
+    else openArc('remix');
   }));
 
   // ------------------------------------------------------------ arcade: configuração
@@ -210,6 +211,8 @@
     $('#arcGfx').innerHTML = styles.map(v => `<option value="${v}"${v === c.style ? ' selected' : ''}>${tr('gfxName', v)}</option>`).join('');
     $('#arcGfx').onchange = () => { c.style = $('#arcGfx').value; saveArc(); };
     $('#arcHi').textContent = tr('arcHi') + ': ' + Arcade.hiscore(arcGame);
+    $('#arcRemix').style.display = arcGame === 'remix' ? '' : 'none';
+    if (arcGame === 'remix') { $('#arcCr').textContent = tr('credits', Arcade.credits); $('#arcRemixHelp').textContent = tr('remixHelp'); $('#btnAch').textContent = tr('achBtn'); }
   }
   function startArc() {
     cleanupAll();
@@ -219,15 +222,31 @@
     show(null); updateHudVisibility();
   }
   $('#btnArcGo').onclick = () => { Sfx.unlock(); startArc(); };
+  function openAch() {
+    $('#achTitle').textContent = tr('achTitle');
+    $('#achCr').textContent = tr('credits', Arcade.credits);
+    $('#achList').innerHTML = Arcade.achievements().map(a => `<div class="row ach${a.done ? '' : ' off'}"><span class="ic">${a.done ? '🏆' : '🔒'}</span><span>${esc(a.name)}<small>${esc(a.desc)}</small></span><span class="cr">+${a.cr} CR</span></div>`).join('');
+    show('scr-ach');
+  }
+  $('#btnAch').onclick = () => { Sfx.click(); openAch(); };
+  $('#btnAchBack').onclick = () => { Sfx.click(); openArc(arcGame); };
   Arcade.init(canvas);
   Arcade.onOver = (sum) => {
     const best = Math.max(...sum.scores.map(x => x.score));
     $('#arcOverList').innerHTML = sum.scores.map((x, i) => `<div class="row" style="border-color:${x.color}">${'<span class="dot" style="background:' + x.color + '"></span>'}<span style="color:${x.color}">${tr('P')}${i + 1}</span><span class="sc">${x.score}</span></div>`).join('')
       + `<div class="row">${tr('level')}<span class="sc">${sum.level}</span></div>`
-      + `<div class="row" style="color:#ff6b6b">${tr('arcHi')}${best >= sum.hi && best > 0 ? ' ★ ' + tr('newRecord') : ''}<span class="sc">${sum.hi}</span></div>`;
+      + `<div class="row" style="color:#ff6b6b">${tr('arcHi')}${best >= sum.hi && best > 0 ? ' ★ ' + tr('newRecord') : ''}<span class="sc">${sum.hi}</span></div>`
+      + (sum.game === 'remix' ? `<div class="row" style="color:#ffd23b">${tr('crEarned', sum.crEarned)}</div>` : '');
+    $('#arcOverTitle').textContent = sum.ended ? tr('theEnd') : 'GAME OVER';
+    const remixOver = sum.game === 'remix' && !sum.ended;
+    $('#btnArcCont').style.display = remixOver && sum.canContinue ? 'block' : 'none';
+    $('#btnArcCont').textContent = tr('contBtn', sum.credits);
+    $('#arcNoCr').style.display = remixOver && !sum.canContinue ? 'block' : 'none';
+    $('#arcNoCr').textContent = tr('noCredits');
     show('scr-arcover');
   };
   $('#btnArcAgain').onclick = () => { Sfx.unlock(); startArc(); };
+  $('#btnArcCont').onclick = () => { Sfx.unlock(); if (Arcade.continueGame()) { paused = false; show(null); } };
   $('#btnArcMenu').onclick = () => { cleanupAll(); openArc(arcGame); };
 
   // ------------------------------------------------------------ config local / modo celular

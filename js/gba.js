@@ -83,6 +83,46 @@ const Gba = (() => {
       return eaterPixel(bx, by, half, color, dq);
     }));
   }
+  // Comilão de frente / de costas (câmera inclinada do Remix)
+  const FB_MOUTH = [null, [3, 2], [4.6, 3.3], [3, 2]];
+  function eaterFB(color, view, frame) {
+    frame %= 4;
+    return cached(`efb|${color}|${view}|${frame}`, () => make(S_E, S_E, (x, y) => {
+      const dx = x - C_E, dy = y - C_E, d = Math.hypot(dx, dy);
+      // topete: 3 pontinhas retas para cima
+      if (dy < -9 && dy > -16) {
+        for (const [bx, len] of [[-3, 4.5], [0, 6], [3, 4.5]]) {
+          const t = (-dy - 9.5) / len;
+          if (t < 0 || t > 1) continue;
+          const w = 1.6 * (1 - t) + 0.3;
+          if (Math.abs(dx - bx) <= w) return Math.abs(dx - bx) > w - 0.8 ? tone(color, -0.7) : tone(color, -0.25);
+        }
+      }
+      if (d > R_E + 0.5) return null;
+      if (d > R_E - 0.7) return tone(color, -0.72);
+      if (view === 'front') {
+        for (const ex of [-4.3, 4.3]) {
+          const lx = dx - ex, ly = dy + 4;
+          const ov = (lx * lx) / 5.2 + (ly * ly) / 9;
+          if (ov <= 1) {
+            const px = lx - (ex < 0 ? 0.5 : -0.5), py = ly - 0.8;
+            if (px * px + py * py <= 2.1) return (px < -0.2 && py < -0.2 && px > -1.2 && py > -1.2) ? '#ffffff' : '#141428';
+            return ly > 1.6 ? '#c8d0e8' : '#ffffff';
+          }
+          if (ov <= 1.45) return tone(color, -0.65);
+        }
+        const mo = FB_MOUTH[frame];
+        if (!mo) { if (Math.abs(dy - 4) < 0.8 && Math.abs(dx) <= 3.6) return tone(color, -0.65); }
+        else {
+          const u = dx / mo[0], v = (dy - 4) / mo[1], q = u * u + v * v;
+          if (q <= 1) return (frame === 2 && dy - 4 > 0.8) ? '#ff5a6a' : '#3a0a10';
+          if (q <= 1.5) return tone(color, -0.55);
+        }
+      }
+      const v = sphereLight(dx / R_E, dy / R_E) - (view === 'back' ? 0.08 : 0);
+      return ramp(color, v, dx | 0, dy | 0);
+    }));
+  }
   function burst(color, k) {
     return cached(`b|${color}|${k}`, () => make(S_E, S_E, (x, y) => {
       const dx = x - C_E, dy = y - C_E, r = 5 + k * 3.5;
@@ -125,16 +165,17 @@ const Gba = (() => {
     }
     return best >= 0 && y <= GSK + best * 0.95;
   }
-  function ghost(color, dir, frame, mode) {
+  // back: visto de costas (câmera inclinada do Remix): sem rosto
+  function ghost(color, dir, frame, mode, back) {
     frame &= 1;
-    return cached(`g|${color}|${dir}|${frame}|${mode}`, () => {
+    return cached(`g|${color}|${dir}|${frame}|${mode}|${back ? 1 : 0}`, () => {
       const ex = dir === 3 ? -1.6 : dir === 4 ? 1.6 : 0, ey = dir === 1 ? -1.6 : dir === 2 ? 1.6 : 0;
       const inside = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && ghostIn(x + 0.5, y + 0.5, frame);
       const fr = mode === 'f' || mode === 'w';
       const body = mode === 'f' ? '#2a32e0' : mode === 'w' ? '#e8ecff' : color;
       return make(GW, GH, (x, y) => {
         const px = x + 0.5, py = y + 0.5;
-        if (!fr) {
+        if (!fr && (!back || mode === 'e')) {
           for (const e0 of [8.6, 18.4]) {
             const lx = px - (e0 + ex * 0.6), ly = py - (15 + ey * 0.6);
             const ov = (lx * lx) / 8.4 + (ly * ly) / 13.5;
@@ -151,10 +192,11 @@ const Gba = (() => {
           }
           if (mode === 'e') return null;
         }
+        if (mode === 'e') return null;
         if (!inside(x, y)) return null;
         const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
         if (edge) return fr ? color : tone(color, -0.72); // assustado: contorno na cor do jogador
-        if (fr) {
+        if (fr && !back) {
           const face = mode === 'f' ? '#ffd2a8' : '#e8202a';
           const fx = (px - 9.6) * (px - 9.6) + (py - 14.5) * (py - 14.5), fy = (px - 17.4) * (px - 17.4) + (py - 14.5) * (py - 14.5);
           if (fx <= 3.6 || fy <= 3.6) return face;
@@ -214,8 +256,9 @@ const Gba = (() => {
   // ---------------------------------------------------------------- labirinto
   // Paredes grossas com chanfro (luz em cima/esquerda, sombra embaixo/direita),
   // contorno escuro e chão com ladrilhos discretos.
-  function mazeImg(m, color) {
-    const key = `m|${m.w}x${m.h}|${color}|${m.tiles.join('')}`;
+  // wallsOnly: só as paredes, fundo transparente (para levantar as paredes na visão inclinada)
+  function mazeImg(m, color, wallsOnly) {
+    const key = `m|${m.w}x${m.h}|${color}|${wallsOnly ? 1 : 0}|${m.tiles.join('')}`;
     return cached(key, () => {
       const W = m.w * T8, H = m.h * T8;
       const isWall = (tx, ty) => {
@@ -248,6 +291,7 @@ const Gba = (() => {
       const c = make(W, H, (x, y) => {
         const e = D[y * W + x];
         if (e <= 0) {
+          if (wallsOnly) return null;
           // chão: ladrilhos com sombra das paredes vizinhas
           const lx = x % T8, ly = y % T8;
           const shadow = at(x, y - 2) > 0 || at(x - 2, y) > 0;
@@ -291,5 +335,5 @@ const Gba = (() => {
     }));
   }
 
-  return { T8, eater, burst, ghost, fruit, mazeImg, pellet, dot, text: Pix.text, phone: Pix.phone, tone, make };
+  return { T8, eater, eaterFB, burst, ghost, fruit, mazeImg, pellet, dot, text: Pix.text, phone: Pix.phone, tone, make };
 })();

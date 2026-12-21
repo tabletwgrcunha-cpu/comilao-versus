@@ -85,6 +85,33 @@ const Pix = (() => {
       return eaterPixel(bx, by, half, color, dq);
     }));
   }
+  // Comilão de frente / de costas (câmera inclinada do Remix)
+  const FB_MOUTH = [null, [1.7, 1.1], [2.7, 1.9], [1.7, 1.1]];
+  function eaterFB(color, view, frame) {
+    frame %= 4;
+    return cached(`efb|${color}|${view}|${frame}`, () => make(17, 17, (x, y) => {
+      const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy);
+      const dark = tone(color, -0.35);
+      if (dy === -7 && dx >= -1 && dx <= 1) return dark;
+      if (dy === -8 && (dx === -2 || dx === 0 || dx === 2)) return dark;
+      if (d > 6.5) return null;
+      if (view === 'front') {
+        for (const ex of [-3, 2]) {
+          if (dx >= ex && dx <= ex + 1 && dy >= -4 && dy <= -2) return (dy >= -3 && dx === (ex < 0 ? ex + 1 : ex)) ? '#101018' : '#ffffff';
+        }
+        const mo = FB_MOUTH[frame];
+        if (!mo) { if (dy === 2 && Math.abs(dx) <= 2) return tone(color, -0.6); }
+        else {
+          const u = dx / mo[0], v = (dy - 2.3) / mo[1];
+          if (u * u + v * v <= 1) return (frame === 2 && dy - 2.3 > 0.5) ? '#ff5a6a' : '#3a0a10';
+        }
+        if ((dx === -4 && dy === -1) || (dx === -5 && dy === 0)) return tone(color, 0.55);
+      } else if ((dx === -3 && dy === -4) || (dx === -4 && dy === -3)) return tone(color, 0.45);
+      if (d > 5.6) return dark;
+      if (dy >= 3 && d > 4.4) return tone(color, -0.15);
+      return view === 'back' ? tone(color, -0.08) : color;
+    }));
+  }
   // estouro no fim da morte
   function burst(color, k) {
     const key = `b|${color}|${k}`;
@@ -126,9 +153,10 @@ const Pix = (() => {
   }
   const EYE = ['.XX.', 'XXXX', 'XXXX', 'XXXX', '.XX.'];
   // mode: 'n' normal, 'f' assustado, 'w' piscando branco, 'e' só olhos
-  function ghost(color, dir, frame, mode) {
+  // back: visto de costas (câmera inclinada do Remix): sem rosto
+  function ghost(color, dir, frame, mode, back) {
     frame &= 1;
-    const key = `g|${color}|${dir}|${frame}|${mode}`;
+    const key = `g|${color}|${dir}|${frame}|${mode}|${back ? 1 : 0}`;
     return cached(key, () => {
       const mask = ghostMask(frame);
       const inMask = (x, y) => y >= 0 && y < mask.length && x >= 0 && x < 14 && mask[y][x] === 'X';
@@ -142,12 +170,13 @@ const Pix = (() => {
           const face = mode === 'f' ? '#ffcf9e' : '#e8202a';
           const edge = !inMask(x - 1, y) || !inMask(x + 1, y) || !inMask(x, y - 1) || !inMask(x, y + 1);
           if (edge) return color; // contorno na cor do jogador: dá para saber quem é
+          if (back) return body;
           if (by >= 5 && by <= 6 && (x === 4 || x === 5 || x === 8 || x === 9)) return face;
           if (x >= 2 && x <= 11 && ((by === 9 && x % 2 === 1) || (by === 10 && x % 2 === 0))) return face;
           return body;
         }
         // olhos
-        for (const e0 of [2, 8]) {
+        if (!back || mode === 'e') for (const e0 of [2, 8]) {
           const lx = x - (e0 + ex), ly = by - (3 + ey);
           if (lx >= 0 && lx < 4 && ly >= 0 && ly < 5 && EYE[ly][lx] === 'X') {
             if (lx >= ppx && lx < ppx + 2 && ly >= ppy && ly < ppy + 2) return mode === 'e' ? color : '#1d1d6e';
@@ -295,5 +324,5 @@ const Pix = (() => {
     g.fillText(str, x, y);
   }
 
-  return { T8, tone, make, eater, burst, ghost, fruit, mazeImg, pellet, phone, text };
+  return { T8, tone, make, eater, eaterFB, burst, ghost, fruit, mazeImg, pellet, phone, text };
 })();

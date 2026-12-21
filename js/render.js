@@ -106,6 +106,45 @@ const Render = (() => {
     g.restore();
   }
 
+  // Comilão de frente ou de costas (visão inclinada do Remix)
+  function drawEaterFB(g, px, py, view, color, t) {
+    const r = TS * 0.47;
+    g.save(); g.translate(px, py);
+    // topete reto para cima
+    g.fillStyle = shade(color, -0.35);
+    for (let i = -1; i <= 1; i++) {
+      g.beginPath();
+      g.moveTo(i * r * 0.3 - r * 0.13, -r * 0.82);
+      g.lineTo(i * r * 0.34, -r * (i ? 1.2 : 1.32));
+      g.lineTo(i * r * 0.3 + r * 0.13, -r * 0.82);
+      g.fill();
+    }
+    const grd = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.1);
+    grd.addColorStop(0, shade(color, view === 'back' ? 0.25 : 0.45)); grd.addColorStop(1, view === 'back' ? shade(color, -0.1) : color);
+    g.fillStyle = grd;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = shade(color, -0.45); g.lineWidth = 2; g.stroke();
+    if (view === 'front') {
+      // dois olhos e a boca abrindo e fechando
+      for (const sx of [-1, 1]) {
+        g.fillStyle = '#fff';
+        g.beginPath(); g.ellipse(sx * r * 0.36, -r * 0.35, r * 0.2, r * 0.25, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#111';
+        g.beginPath(); g.arc(sx * r * 0.3, -r * 0.3, r * 0.1, 0, Math.PI * 2); g.fill();
+      }
+      const open = Math.abs(Math.sin(t * 16));
+      g.fillStyle = '#3a0a10';
+      g.beginPath(); g.ellipse(0, r * 0.38, r * (0.3 + 0.15 * open), r * (0.06 + 0.26 * open), 0, 0, Math.PI * 2); g.fill();
+      if (open > 0.4) { g.fillStyle = '#ff5a6a'; g.beginPath(); g.ellipse(0, r * (0.38 + 0.14 * open), r * 0.2, r * 0.09 * open, 0, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * r * 0.62, r * 0.15, r * 0.13, r * 0.08, 0, 0, Math.PI * 2); g.fill(); }
+    } else {
+      g.fillStyle = 'rgba(255,255,255,0.2)';
+      g.beginPath(); g.ellipse(-r * 0.35, -r * 0.4, r * 0.25, r * 0.15, -0.5, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+
   // Fantasma: corpo de chama com ondinhas, olhos e pontinha em cima
   function drawGhost(g, px, py, dir, color, t, st) {
     const r = TS * 0.46;
@@ -139,7 +178,11 @@ const Render = (() => {
       g.fill();
       if (st.fright) { g.strokeStyle = color; g.lineWidth = 3; g.stroke(); }
     }
-    if (st.fright && !eyesOnly) {
+    if (st.back && !eyesOnly) {
+      // de costas (visão inclinada do Remix): sem rosto, só um brilho nas costas
+      g.fillStyle = 'rgba(255,255,255,0.18)';
+      g.beginPath(); g.ellipse(-r * 0.3, -r * 0.45, r * 0.25, r * 0.15, -0.5, 0, Math.PI * 2); g.fill();
+    } else if (st.fright && !eyesOnly) {
       g.fillStyle = st.flash ? '#e02020' : '#ffd2a1';
       g.fillRect(-r * 0.42, -r * 0.35, r * 0.24, r * 0.24);
       g.fillRect(r * 0.18, -r * 0.35, r * 0.24, r * 0.24);
@@ -2473,5 +2516,5 @@ const Render = (() => {
     } else vicStart = null;
   }
 
-  return { stageIcon, mazeImage, drawFruit, TS, setGfx, get gfx() { return gfxStyle; }, setEater3D, get eater3D() { return eater3D; }, init, frame, addFx, drawEater, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
+  return { stageIcon, mazeImage, drawFruit, TS, setGfx, get gfx() { return gfxStyle; }, setEater3D, get eater3D() { return eater3D; }, init, frame, addFx, drawEater, drawEaterFB, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
 })();

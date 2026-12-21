@@ -20,7 +20,20 @@ O jogo abre num menu para escolher entre:
   - As cores do Comilão e dos fantasmas são personalizáveis.
   - Até 2 jogadores cooperando, cada um com um Comilão de cor diferente e as próprias vidas. Quando um morre, os dois voltam ao começo da fase, mas só quem morreu perde a vida. Ganha +1 vida aos 10.000 pontos.
   - Recorde salvo no aparelho. Não há créditos para continuar.
-- **Comilão Remix**: em breve.
+- **Comilão Remix**: 15 rounds com final. Gráficos moderno, 8-bit ou 32 bits.
+  - **Visão:** câmera inclinada ("meio 3D"), com o mapa inteiro na tela.
+    - As paredes têm altura e os personagens ficam de pé.
+    - Eles aparecem de frente quando descem, de costas quando sobem e de lado nos lados, com sprites próprios nos 3 estilos.
+  - **Labirintos:** rounds 1–14 usam as 6 fases do Versus e o labirinto do Clássico, cada vez mais rápido.
+  - **Fantasma dourado (5º fantasma):** sempre aparece azul e comestível. Comer ele dá 500 pontos e assusta todos os outros.
+  - **Megafantasma:** a partir do round 3, o dourado procura um fantasma e se funde com ele, virando um megafantasma gigante (dobro do tamanho, mais rápido) por 10 s. Comer o megafantasma com a superbolinha vale 3000 pontos.
+  - **Round 15:** o **Rei Fantasma** (chefão de coroa, que voa por cima das paredes), numa arena com superbolinhas que reaparecem.
+    - Com a superbolinha, encoste nele para tirar vida. Ele tem 8 vidas com 1 jogador e 10 com 2.
+    - Derrotar o Rei leva ao final com créditos.
+  - **Morte:** a fase não reinicia. Quem morre renasce no começo com uns segundos piscando, e o jogo continua, mesmo com 1 jogador. Com 2, quem ficar sem vidas sai e o outro segue.
+  - **Créditos:** cada fantasma comido dá **+1 crédito**, e as **conquistas** (Primeira Mordida, Caçador Dourado, Gigante Abatido, Combo Total, Sem Arranhão, Rei Derrubado, De Primeira…) dão créditos extras.
+    - No game over, **1 crédito continua** do mesmo round, com as bolinhas que sobraram. Sem créditos, não dá para continuar.
+    - Créditos e conquistas ficam salvos no aparelho (tela 🏆 CONQUISTAS).
 
 ## Modos
 - **Versus Local**: até 4 pessoas na mesma tela (teclado: Setas, WASD, IJKL, Numpad; ou controles). Vagas vazias viram bots.
