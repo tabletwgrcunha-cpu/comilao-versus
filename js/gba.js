@@ -10,10 +10,14 @@ const Gba = (() => {
     if (!c) { c = build(); cache.set(key, c); }
     return c;
   }
-  // rampa de 5 tons a partir da cor base; v de 0 (sombra) a 1 (luz)
-  const RAMP = [-0.6, -0.32, 0, 0.3, 0.62];
-  function ramp(color, v) {
-    const i = Math.max(0, Math.min(4, Math.round(v * 4)));
+  // rampa de 7 tons a partir da cor base; v de 0 (sombra) a 1 (luz).
+  // Um pontilhado 2×2 suaviza a passagem entre os tons (sem faixas duras).
+  const RAMP = [-0.66, -0.46, -0.26, -0.06, 0.16, 0.4, 0.66];
+  const BAYER = [-0.25, 0.25, 0.375, -0.125];
+  function ramp(color, v, x, y) {
+    let f = v * 6;
+    if (x != null) f += BAYER[(x & 1) + ((y & 1) << 1)] * 0.6;
+    const i = Math.max(0, Math.min(6, Math.round(f)));
     return tone(color, RAMP[i]);
   }
   // luz de cima à esquerda, como em esfera (nx, ny em -1..1)
@@ -60,7 +64,7 @@ const Gba = (() => {
     if (d > R_E - 0.7) return tone(color, -0.72); // contorno
     // borda da boca escurecida
     if (death == null && half > 0.06 && dx > -0.5 && Math.abs(Math.atan2(dy, dx + 0.5)) < half + 0.16) return tone(color, -0.55);
-    return ramp(color, sphereLight(dx / R_E, dy / R_E));
+    return ramp(color, sphereLight(dx / R_E, dy / R_E), dx | 0, dy | 0);
   }
   function eater(color, dir, frame, death) {
     let half = MOUTH[frame % 4];
@@ -90,27 +94,36 @@ const Gba = (() => {
   }
 
   // ---------------------------------------------------------------- Fantasmas (28×31)
-  const GW = 28, GH = 31;
+  // Silhueta redonda: pontinha de chama, cúpula, laterais levemente abauladas e
+  // saia de bolinhas arredondadas que ondulam.
+  const GW = 28, GH = 31, GCX = 13.5, GDY = 15.5, GR = 11.6, GSK = 25;
+  function ghostHalfW(y) {
+    if (y < GDY) { const d = y - GDY; return d * d <= GR * GR ? Math.sqrt(GR * GR - d * d) : -1; }
+    return GR + 0.9 * Math.sin(Math.min(1, (y - GDY) / (GSK - GDY)) * Math.PI * 0.5);
+  }
   function ghostIn(x, y, frame) {
-    const cx = 13.5, top = 7.5, r = 12;
-    if (y < 3) return false;
     // pontinha de chama no alto da cabeça
-    if (y < top - 0.5) {
-      const t = (top - y) / 5; // 0 embaixo, 1 em cima
-      const sway = frame ? 1.2 : -1.2;
-      const c = cx + 0.5 + sway * t, w = 3.2 * (1 - t) + 0.4;
-      return Math.abs(x - c) <= w;
+    const top = GDY - GR;
+    if (y < top + 1.2) {
+      if (y < top - 4.5) return false;
+      const t = (top + 1.2 - y) / 5.7; // 0 embaixo, 1 em cima
+      const sway = frame ? 1.3 : -1.3;
+      const c = GCX + 0.4 + sway * t * t, w = 2.6 * (1 - t) + 0.35;
+      if (Math.abs(x - c) <= w) return true;
+      if (y < top) return false;
     }
-    if (y < top + r) {
-      const dy = y - (top + r);
-      return (x - cx) * (x - cx) + dy * dy <= r * r;
+    const hw = ghostHalfW(Math.min(y, GSK));
+    if (hw < 0 || Math.abs(x - GCX) > hw) return false;
+    if (y <= GSK) return true;
+    // saia: bolinhas redondas lado a lado, deslocadas meio passo a cada quadro
+    const left = GCX - hw, bw = (hw * 2) / 3, ph = frame ? 0.5 : 0;
+    const k = Math.floor((x - left) / bw - ph + 0.5);
+    let best = -1;
+    for (let j = k - 1; j <= k + 1; j++) {
+      const c = left + (j + 0.5 + ph) * bw, dx = x - c, rr = bw / 2;
+      if (Math.abs(dx) <= rr) best = Math.max(best, Math.sqrt(rr * rr - dx * dx));
     }
-    if (x < 1.5 || x > 25.5) return false;
-    if (y <= 25) return true;
-    // saia ondulada
-    const ph = frame ? Math.PI : 0;
-    const wav = 26.5 + 2.5 * Math.cos((x - 1.5) / 24 * Math.PI * 4 + ph);
-    return y <= wav;
+    return best >= 0 && y <= GSK + best * 0.95;
   }
   function ghost(color, dir, frame, mode) {
     frame &= 1;
@@ -122,18 +135,19 @@ const Gba = (() => {
       return make(GW, GH, (x, y) => {
         const px = x + 0.5, py = y + 0.5;
         if (!fr) {
-          for (const e0 of [8.5, 18.5]) {
+          for (const e0 of [8.6, 18.4]) {
             const lx = px - (e0 + ex * 0.6), ly = py - (15 + ey * 0.6);
-            const ov = (lx * lx) / 9 + (ly * ly) / 16;
+            const ov = (lx * lx) / 8.4 + (ly * ly) / 13.5;
             if (ov <= 1) {
               const qx = lx - ex * 0.9, qy = ly - ey * 0.9;
-              if (qx * qx + qy * qy <= 3.6) {
-                if (mode === 'e') return (qx < -0.3 && qy < -0.3 && qx > -1.4 && qy > -1.4) ? '#ffffff' : tone(color, -0.2);
-                return (qx < -0.3 && qy < -0.3 && qx > -1.4 && qy > -1.4) ? '#9ab0ff' : '#1a1e78';
+              const glint = qx < -0.2 && qy < -0.2 && qx > -1.5 && qy > -1.5;
+              if (qx * qx + qy * qy <= 3.4) {
+                if (mode === 'e') return glint ? '#ffffff' : tone(color, -0.2);
+                return glint ? '#9ab0ff' : '#1a1e78';
               }
-              return ly > 2.2 ? '#c4cce6' : '#ffffff';
+              return ly > 2 ? '#c4cce6' : '#ffffff';
             }
-            if (ov <= 1.35 && mode === 'e') return DARK;
+            if (ov <= 1.4 && mode === 'e') return DARK;
           }
           if (mode === 'e') return null;
         }
@@ -142,18 +156,24 @@ const Gba = (() => {
         if (edge) return fr ? color : tone(color, -0.72); // assustado: contorno na cor do jogador
         if (fr) {
           const face = mode === 'f' ? '#ffd2a8' : '#e8202a';
-          if ((Math.abs(px - 9.5) < 1.6 || Math.abs(px - 18.5) < 1.6) && py > 12 && py < 16.5) return face;
-          if (px > 5 && px < 23 && py > 20 && py < 23) {
-            const zig = Math.abs(((px - 5) % 4) - 2) - 1; // ziguezague
-            if (Math.abs(py - 21.5 - zig * 0.9) < 0.8) return face;
+          const fx = (px - 9.6) * (px - 9.6) + (py - 14.5) * (py - 14.5), fy = (px - 17.4) * (px - 17.4) + (py - 14.5) * (py - 14.5);
+          if (fx <= 3.6 || fy <= 3.6) return face;
+          if (px > 6 && px < 21.5 && py > 19.5 && py < 23.5) {
+            const zig = Math.abs(((px - 6) % 4) - 2) - 1; // ziguezague
+            if (Math.abs(py - 21.5 - zig * 0.9) < 0.75) return face;
           }
         }
-        // volume: cúpula como esfera, corpo como cilindro
-        const nx = (px - 13.5) / 13;
-        const ny = py < 19.5 ? (py - 19.5) / 13 : 0.15 + (py - 19.5) / 30;
-        let v = sphereLight(nx, Math.min(0.95, ny));
-        if (py > 25) v -= 0.18;
-        return ramp(body, v);
+        // brilho na cúpula
+        const hx = px - 9, hy = py - 8.2;
+        if ((hx * hx) / 5 + (hy * hy) / 2.2 <= 1) return tone(body, 0.72);
+        // volume: cúpula como esfera, corpo como cilindro arredondado
+        const hw = ghostHalfW(Math.min(py, GSK)) || GR;
+        const nx = Math.max(-0.98, Math.min(0.98, (px - GCX) / (hw + 0.6)));
+        let ny = py < GDY ? (py - GDY) / (GR + 0.6) : 0.12 + (py - GDY) / 40;
+        ny = Math.max(-0.97, Math.min(0.97, ny));
+        let v = sphereLight(nx, ny * Math.sqrt(Math.max(0, 1 - nx * nx * 0.5)));
+        if (py > GSK) v -= 0.14;
+        return ramp(body, v, x, y);
       });
     });
   }
