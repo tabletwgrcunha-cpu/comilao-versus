@@ -44,7 +44,21 @@ const Input = (() => {
       if (d) { const st = stacks[set]; const i = st.indexOf(d); if (i >= 0) st.splice(i, 1); }
     }
   });
-  window.addEventListener('blur', () => { for (const s in stacks) stacks[s].length = 0; });
+  window.addEventListener('blur', () => { for (const s in stacks) stacks[s].length = 0; held.clear(); });
+  // teclas de pulo (Comilão Mania)
+  const held = new Set(), pressT = {};
+  const JUMPKEYS = {
+    arrows: ['Enter', 'ShiftRight', 'ControlRight', 'Slash'],
+    wasd: ['Space', 'ShiftLeft', 'KeyQ', 'KeyE'],
+    ijkl: ['KeyU', 'KeyO', 'KeyH'],
+    numpad: ['Numpad0', 'NumpadEnter'],
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    held.add(e.code); if (!e.repeat) pressT[e.code] = performance.now();
+    if (jumpOn && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => held.delete(e.code));
 
   function kb(set) { const st = stacks[set]; return st.length ? st[st.length - 1] : 0; }
   function gp(i) {
@@ -66,6 +80,20 @@ const Input = (() => {
     return !!(p && p.buttons[n] && p.buttons[n].pressed);
   }
 
+  let jumpOn = false, tapT = -1;
+  const kbJump = (set) => { const now = performance.now(); return JUMPKEYS[set].some(c => held.has(c) || now - (pressT[c] || -1e9) < 120); };
+  const gpJump = (i) => gpButton(i, 0) || gpButton(i, 1) || gpButton(i, 2) || gpButton(i, 3);
+  const tapJump = () => performance.now() - tapT < 160;
+  // botão de pulo segurado? (quem chama detecta o apertar)
+  function jump(dev) {
+    if (!dev) return false;
+    if (dev === 'kb:main') return kbJump('arrows') || kbJump('wasd');
+    if (dev.startsWith('kb:')) return kbJump(dev.slice(3));
+    if (dev.startsWith('gp:')) return gpJump(+dev.slice(3));
+    if (dev === 'touch') return tapJump();
+    if (dev === 'any') return kbJump('arrows') || kbJump('wasd') || gpJump(0) || tapJump();
+    return false;
+  }
   function read(dev) {
     if (!dev) return 0;
     if (dev === 'kb:main') return kb('arrows') || kb('wasd');
@@ -79,11 +107,11 @@ const Input = (() => {
   // --- toque: deslizar o dedo em qualquer lugar da tela muda a direção (só durante o jogo)
   let swipeOn = false;
   function setupTouch(el) {
-    let sx = 0, sy = 0, active = false;
+    let sx = 0, sy = 0, active = false, t0 = 0, moved = false;
     const skip = (t) => t && t.closest && t.closest('button, select, input, textarea, a, label, #dpad, .screen.on');
     el.addEventListener('touchstart', (e) => {
       if (!swipeOn || skip(e.target)) { active = false; return; }
-      const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; active = true;
+      const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; active = true; t0 = performance.now(); moved = false;
     }, { passive: true });
     el.addEventListener('touchmove', (e) => {
       if (!active) return;
@@ -91,11 +119,12 @@ const Input = (() => {
       const [dx, dy] = (typeof Viewport !== 'undefined') ? Viewport.toLogical(t.clientX - sx, t.clientY - sy) : [t.clientX - sx, t.clientY - sy];
       if (Math.max(Math.abs(dx), Math.abs(dy)) > 16) {
         touchDir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 3 : 4) : (dy < 0 ? 1 : 2);
-        sx = t.clientX; sy = t.clientY;
+        sx = t.clientX; sy = t.clientY; moved = true;
       }
       e.preventDefault();
     }, { passive: false });
-    const end = () => { active = false; };
+    // toque rápido sem deslizar = pular (no Mania)
+    const end = () => { if (active && !moved && performance.now() - t0 < 280) tapT = performance.now(); active = false; };
     el.addEventListener('touchend', end, { passive: true });
     el.addEventListener('touchcancel', end, { passive: true });
   }
@@ -111,7 +140,9 @@ const Input = (() => {
   }
 
   return {
-    DEVICES, read, gpButton, setupTouch, setupDpad,
+    DEVICES, read, jump, gpButton, setupTouch, setupDpad,
+    setJump(v) { jumpOn = !!v; },
+    tapJump() { tapT = performance.now(); },
     onKey(f) { listeners.push(f); },
     resetTouch() { touchDir = 0; },
     hasTouch,

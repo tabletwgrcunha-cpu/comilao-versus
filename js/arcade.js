@@ -77,6 +77,19 @@ const Arcade = (() => {
   const DEF_GHOSTS = ['#ff3b3b', '#ff79d6', '#3b8bff', '#ff9f1c'];
   const DEF_EATERS = ['#3bd16f', '#2fe0e0'];
   const GOLD = '#ffd23b', BOSS = '#b04dff';
+  // Comilão Mania: dois fantasmas novos e cenários próprios
+  const MANIA_EXTRA = ['#a45bff', '#b6ff3b']; // Saltador (pula) e Veloz (corre nas retas)
+  const MANIA_MAZES = [0, 'c', 1, 2, 3, 4, 5];
+  const MANIA_THEMES = [
+    { id: 'candy', bg: ['#3a1440', '#14061a'], floor: ['#4a2050', '#421c48'], blocks: ['#ff8fc8', '#ffd9a8', '#9ef0d0'], dot: '#fff4c8', music: 'stage0' },
+    { id: 'garden', bg: ['#123a1e', '#06140b'], floor: ['#2a5a30', '#24522a'], blocks: ['#3fae4a', '#2e8f3a', '#86d65e'], dot: '#ffe9a8', music: 'stage1' },
+    { id: 'ice', bg: ['#123050', '#04101c'], floor: ['#284c70', '#234468'], blocks: ['#c8ecff', '#8fd0ff', '#eefaff'], dot: '#ffffff', music: 'stage2' },
+    { id: 'oasis', bg: ['#4a2e10', '#1c1006'], floor: ['#8a6a38', '#806232'], blocks: ['#e8b860', '#d49a48', '#f4d892'], dot: '#fff3c0', music: 'stage5' },
+    { id: 'neon', bg: ['#140a36', '#000000'], floor: ['#1c1240', '#180f38'], blocks: ['#ff3bd4', '#3bd8ff', '#b04dff'], dot: '#ffffff', music: 'stage3' },
+    { id: 'volcano', bg: ['#3a0c02', '#100300'], floor: ['#4a1a0c', '#42160a'], blocks: ['#ff6a2a', '#c43a1a', '#ffb02e'], dot: '#ffe0a0', music: 'stage4' },
+    { id: 'clouds', bg: ['#5a7ac0', '#22336a'], floor: ['#6a88c8', '#6280c0'], blocks: ['#ffffff', '#e4ecff', '#ffe4f2'], dot: '#ffd23b', music: 'stage2' },
+  ];
+  const JUMP_V = 7.6, GRAV = 24; // pulo: sobe ~1,2 casa e fica uns 0,6 s no ar
   const MODES = [7, 20, 7, 20, 5, 20, 5, 1e9]; // dispersar / perseguir alternados
   const GHOST_PTS = [200, 400, 800, 1600];
 
@@ -126,11 +139,12 @@ const Arcade = (() => {
   let canvas = null, ctx = null, low = null, lowG = null;
   let onOver = null;
   const remix = () => A.game === 'remix';
+  const mania = () => A.game === 'mania';
   const bossRound = () => remix() && A.level === LAST_ROUND;
 
   // ------------------------------------------------------------------ partida
   function start(cfg) {
-    const game = cfg.game === 'remix' ? 'remix' : 'classic';
+    const game = cfg.game === 'remix' || cfg.game === 'mania' ? cfg.game : 'classic';
     let style = cfg.style;
     if (!['normal', 'pixel', 'gba'].includes(style) || (game === 'classic' && style === 'normal')) style = game === 'classic' ? 'pixel' : 'gba';
     A = {
@@ -157,6 +171,12 @@ const Arcade = (() => {
       else if (r === 'c') def = { name: 'Classic', wall: hsl2hex((150 + 40 * n) % 360, 80, 60), wallDark: '#0a1430', dot: '#ffcfb0', rows: mirror(CLASSIC_HALF), music: 'stage0' };
       else { const d = MAZE_DEFS[r]; def = { name: d.name, wall: d.wall, wallDark: d.wallDark, dot: d.dot, rows: d.rows, music: d.music }; }
       A.mazeKey = 'rx' + n;
+    } else if (mania()) {
+      const r = MANIA_MAZES[(n - 1) % MANIA_MAZES.length];
+      const th = A.theme = MANIA_THEMES[(n - 1) % MANIA_THEMES.length];
+      const rows = r === 'c' ? mirror(CLASSIC_HALF) : MAZE_DEFS[r].rows;
+      def = { name: th.id, wall: th.blocks[0], wallDark: th.floor[0], dot: th.dot, rows, music: th.music };
+      A.mazeKey = 'mn' + n;
     } else {
       const hue = (225 + 30 * (n - 1)) % 360;
       def = { name: 'Classic', wall: hsl2hex(hue, 85, 62), wallDark: hsl2hex(hue, 70, 14), dot: '#ffcfb0', rows: mirror(CLASSIC_HALF), music: null };
@@ -184,7 +204,7 @@ const Arcade = (() => {
     // cada jogador tem as suas vidas; quem ficou sem vidas não volta para o labirinto
     A.eaters = A.players.map((p, i) => {
       const s = startPos(i);
-      return { x: s.x, y: s.y, dir: 0, next: 0, face: i ? 4 : 3, p: i, alive: true, deadT: 0, inv: 0 };
+      return { x: s.x, y: s.y, z: 0, vz: 0, jp: true, dir: 0, next: 0, face: i ? 4 : 3, p: i, alive: true, deadT: 0, inv: 0 };
     }).filter(e => A.players[e.p].lives > 0);
     const rel = [0, 1.5, 4, 7].map(t => t * Math.max(0.3, 1 - (A.level - 1) * 0.08));
     let cols = A.ghostCols;
@@ -192,8 +212,17 @@ const Arcade = (() => {
     A.ghosts = cols.map((c, k) => {
       const g = { k, gold: false, x: m.door.x + (k === 0 ? 0 : k - 2), y: k === 0 ? m.door.y - 1 : m.houseY, dir: 3, next: 3, gs: k === 0 ? GS_ACTIVE : GS_HOUSE, timer: rel[k] + (bossRound() ? 3 : 0), fright: false, rev: false, eatenT: 0, mega: 0 };
       g.homeX = k === 0 ? m.door.x : g.x;
+      g.z = 0; g.vz = 0;
       return g;
     });
+    // Mania: Saltador (a partir da fase 2) e Veloz (a partir da fase 3)
+    if (mania()) {
+      MANIA_EXTRA.forEach((c, j) => {
+        if (A.level < 2 + j) return;
+        const x = m.door.x + (j ? 1 : -1);
+        A.ghosts.push({ k: 4 + j, gold: false, x, y: m.houseY, homeX: x, dir: 3, next: 3, gs: GS_HOUSE, timer: (5 + j * 3) * Math.max(0.4, 1 - (A.level - 1) * 0.06), fright: false, rev: false, eatenT: 0, mega: 0, z: 0, vz: 0, jcd: 2, color: c });
+      });
+    }
     // Remix: 5º fantasma dourado, sempre comestível
     if (remix() && !bossRound()) {
       A.ghosts.push({ k: 4, gold: true, x: m.door.x, y: m.houseY, homeX: m.door.x, dir: 4, next: 4, gs: GS_HOUSE, timer: 8, fright: true, rev: false, eatenT: 0, mega: 0, merged: false, seek: false });
@@ -214,6 +243,7 @@ const Arcade = (() => {
     const tunnel = (tx <= 4 || tx >= m.w - 5) && m.tile(0, ty) === T_PATH;
     let s = g.gold ? 5.4 * lvScale() : g.fright ? 4.0 : 6.6 * lvScale();
     if (g.mega > 0 && !g.fright) s *= 1.1;
+    if (g.k === 5 && !g.fright) s *= 1.16; // Veloz
     if (tunnel) s *= 0.5;
     return s;
   }
@@ -290,7 +320,9 @@ const Arcade = (() => {
     const e = nearestEater(cx, cy);
     const corners = [{ x: m.w - 3, y: -3 }, { x: 2, y: -3 }, { x: m.w, y: m.h + 1 }, { x: -1, y: m.h + 1 }];
     let tx, ty;
-    if (A.scatter || !e) ({ x: tx, y: ty } = corners[g.k]);
+    if (A.scatter || !e) ({ x: tx, y: ty } = corners[g.k % 4]);
+    else if (g.k === 4) { tx = e.x + DX[e.face] * 2; ty = e.y + DY[e.face] * 2; } // Saltador: corta a frente
+    else if (g.k === 5) { tx = e.x; ty = e.y; } // Veloz: vai direto
     else if (g.k === 0) { tx = e.x; ty = e.y; }
     else if (g.k === 1) { tx = e.x + DX[e.face] * 4; ty = e.y + DY[e.face] * 4; }
     else if (g.k === 2) {
@@ -323,9 +355,21 @@ const Arcade = (() => {
     return opts[Math.floor(Math.random() * opts.length)];
   }
 
+  function ghostJump(g, h) {
+    if (g.z > 0 || g.vz > 0) { g.vz -= GRAV * h; g.z += g.vz * h; if (g.z <= 0) { g.z = 0; g.vz = 0; } }
+    if (g.k !== 4 || g.gs !== GS_ACTIVE || g.fright) return;
+    g.jcd -= h;
+    if (g.jcd > 0 || g.z > 0) return;
+    // pula quando um Comilão está perto (principalmente se ele pulou para escapar)
+    for (const e of liveEaters()) {
+      const dx = Math.abs(wrapDx(e.x - g.x, A.maze.w)), dy = Math.abs(e.y - g.y);
+      if (dx + dy < (e.z > 0.1 ? 3 : 1.8)) { g.vz = JUMP_V * 0.95; g.jcd = 1.6 + Math.random(); Sfx.click(); return; }
+    }
+  }
   function updateGhost(g, h) {
     const m = A.maze, sp = ghostSpeed(g) * h;
     if (g.merged) return;
+    if (mania()) ghostJump(g, h);
     if (g.mega > 0) {
       g.mega -= h;
       if (g.mega <= 0) splitMega(g, false);
@@ -534,6 +578,7 @@ const Arcade = (() => {
         if (g.merged || (g.gs !== GS_ACTIVE && g.gs !== GS_LEAVING)) continue;
         const r = g.mega > 0 ? 1.2 : 0.6;
         if (Math.abs(wrapDx(g.x - e.x, w)) > r || Math.abs(g.y - e.y) > r) continue;
+        if (mania() && Math.abs((e.z || 0) - (g.z || 0)) > 0.5) continue; // pulou por cima
         if (g.gold) {
           // o dourado é sempre comestível: comer ele assusta todos os outros
           addScore(e.p, 500); popup(g.x, g.y, '500', GOLD); gainCredit(g.x, g.y);
@@ -645,8 +690,15 @@ const Arcade = (() => {
       if (!e.alive) continue;
       const d = Input.read(A.players[e.p].dev);
       if (d) e.next = d;
+      if (mania()) {
+        // pulo: aperta para pular (segurar não pula de novo)
+        const j = Input.jump(A.players[e.p].dev);
+        if (j && !e.jp && e.z <= 0) { e.vz = JUMP_V; Sfx.click(); }
+        e.jp = j;
+        if (e.z > 0 || e.vz > 0) { e.vz -= GRAV * h; e.z += e.vz * h; if (e.z <= 0) { e.z = 0; e.vz = 0; } }
+      }
       moveEnt(e, sp, eaterCan, null, true);
-      eat(e);
+      if (!e.z || e.z < 0.35) eat(e);
     }
     collide();
     if (A.phase !== 'play') return;
@@ -943,12 +995,13 @@ const Arcade = (() => {
     if (!A || !ctx) return;
     if (!paused) update(dt); else acc = 0;
     // Clássico: sirene contínua (mais grave com os fantasmas assustados)
-    if (!paused && A.phase === 'play' && !remix()) Sfx.sirenOn(A.power > 0); else Sfx.stopSiren();
+    if (!paused && A.phase === 'play' && A.game === 'classic') Sfx.sirenOn(A.power > 0); else Sfx.stopSiren();
 
     const W = Render.W, H = Render.H, dpr = canvas.width / Math.max(1, W);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     if (A.phase === 'ending') { drawEnding(W, H); return; }
+    if (mania()) { drawMania(W, H, dt, paused); return; }
     const touchBottom = (Input.isTouch && H > W * 1.15) ? 230 : 0;
     const top = Math.max(30, Math.min(64, H * 0.08)), bot = Math.max(28, Math.min(56, H * 0.07));
     const area = { x: 6, y: top, w: W - 12, h: H - top - bot - touchBottom };
@@ -1058,6 +1111,194 @@ const Arcade = (() => {
     }
   }
 
+
+  // ------------------------------------------------------------------ Comilão Mania: 3D na diagonal, câmera seguindo cada jogador
+  function shadeHex(hex, f) {
+    const n = parseInt(hex.slice(1), 16);
+    let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
+    return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  }
+  const hashT = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const SHX = 0.3, SQY = 0.8, ZUP = 0.78, ZSX = 0.3, WALLH = 0.7;
+  function drawMania(W, H, dt, paused) {
+    const two = A.players.length > 1;
+    const views = [];
+    if (!two) views.push({ r: { x: 0, y: 0, w: W, h: H }, p: 0 });
+    else if (W >= H) { const hw = Math.floor(W / 2); views.push({ r: { x: 0, y: 0, w: hw - 2, h: H }, p: 0 }, { r: { x: hw + 2, y: 0, w: W - hw - 2, h: H }, p: 1 }); }
+    else { const hh = Math.floor(H / 2); views.push({ r: { x: 0, y: 0, w: W, h: hh - 2 }, p: 0 }, { r: { x: 0, y: hh + 2, w: W, h: H - hh - 2 }, p: 1 }); }
+    if (!A.cams) A.cams = [];
+    for (const v of views) maniaView(v.r, v.p, dt);
+    if (two) { ctx.fillStyle = '#000'; if (W >= H) ctx.fillRect(views[0].r.w, 0, 4, H); else ctx.fillRect(0, views[0].r.h, W, 4); }
+  }
+  function maniaView(R, pi, dt) {
+    const m = A.maze, th = A.theme || MANIA_THEMES[0];
+    // câmera: segue o Comilão do jogador (se ele saiu, segue o outro)
+    const e = A.eaters.find(q => q.p === pi) || A.eaters[0];
+    const cam = A.cams[pi] || (A.cams[pi] = { x: e ? e.x : m.pac.x, y: e ? e.y : m.pac.y });
+    if (e) {
+      if (Math.abs(e.x - cam.x) > m.w / 2) cam.x = e.x; // passou pelo portal
+      const k = Math.min(1, dt * 7);
+      cam.x += (e.x - cam.x) * k; cam.y += (e.y - cam.y) * k;
+    }
+    const T = Math.max(R.w, R.h * 1.15) / (A.players.length > 1 ? 11.5 : 14.5);
+    const ox = R.x + R.w / 2, oy = R.y + R.h * 0.56;
+    const P = (x, y, z) => ({ x: ox + ((x - cam.x) + (cam.y - y) * SHX + z * ZSX) * T, y: oy + ((y - cam.y) * SQY - z * ZUP) * T });
+    const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath(); ctx.fill(); };
+    ctx.save();
+    ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+    const bg = ctx.createLinearGradient(0, R.y, 0, R.y + R.h); bg.addColorStop(0, th.bg[0]); bg.addColorStop(1, th.bg[1]);
+    ctx.fillStyle = bg; ctx.fillRect(R.x, R.y, R.w, R.h);
+    const tunnelRow = (y) => y >= 0 && y < m.h && m.tile(0, y) !== T_WALL;
+    const out = (x) => x < 0 || x >= m.w;
+    const isW = (x, y) => { if (y < 0 || y >= m.h) return false; if (out(x)) return (x === -1 || x === m.w) && !tunnelRow(y); return m.tile(x, y) === T_WALL; };
+    const halfW = R.w / 2 / T, halfH = R.h / T / SQY;
+    const y0 = Math.max(0, Math.floor(cam.y - halfH * 0.62) - 2), y1 = Math.min(m.h - 1, Math.ceil(cam.y + halfH * 0.5) + 2);
+    const xr = (y) => { const c = cam.x - (cam.y - y) * SHX; return [Math.max(-1, Math.floor(c - halfW) - 2), Math.min(m.w, Math.ceil(c + halfW) + 2)]; };
+    const flashMaze = A.phase === 'cleared' && Math.floor(A.time * 5) % 2 === 0;
+    // chão
+    for (let y = y0; y <= y1; y++) {
+      const [a, b] = xr(y);
+      for (let x = a; x <= b; x++) {
+        if (out(x) || isW(x, y)) continue;
+        const t = m.tile(x, y);
+        poly([P(x - 0.5, y - 0.5, 0), P(x + 0.5, y - 0.5, 0), P(x + 0.5, y + 0.5, 0), P(x - 0.5, y + 0.5, 0)], t === T_HOUSE || t === T_DOOR ? shadeHex(th.floor[0], -0.3) : ((x + y) & 1) ? th.floor[0] : th.floor[1]);
+      }
+    }
+    // personagens (ordenados por fileira)
+    const spr = [];
+    for (const q of A.eaters) spr.push({ e: q, y: q.y });
+    for (const g of A.ghosts) if (!g.merged) spr.push({ g, y: g.y });
+    if (A.fruit) spr.push({ f: A.fruit, y: A.fruit.y });
+    spr.sort((a, b) => a.y - b.y);
+    let si = 0;
+    const flash = A.power > 0 && A.power < 2 && Math.floor(A.time * 6) % 2 === 0;
+    const drawSpr = (o) => {
+      const it = o.e || o.g || o.f;
+      let x = it.x;
+      if (Math.abs(x - cam.x) > m.w / 2) return; // do outro lado do portal
+      const z = it.z || 0;
+      const base = P(x, it.y, 0), sc = T / Render.TS;
+      // sombra (menor quando está no ar)
+      const sh = Math.max(0.35, 1 - z * 0.45);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, T * 0.36 * sh, T * 0.13 * sh, 0, 0, Math.PI * 2); ctx.fill();
+      const c = P(x, it.y, z + 0.5);
+      ctx.save(); ctx.translate(c.x, c.y); ctx.scale(sc, sc);
+      if (o.f) Render.drawFruit(ctx, 0, 0, o.f.type, A.time);
+      else if (o.e) {
+        const pl = A.players[it.p];
+        if (it.inv > 0 && Math.floor(A.time * 10) % 2) { ctx.restore(); return; }
+        const dying = !it.alive && A.phase === 'dying' && A.dying === it;
+        if (!it.alive && !dying) { ctx.restore(); return; }
+        const death = dying ? Math.min(1, (2.2 - A.phaseT) / 1.8) : null;
+        Render.drawEater3D(ctx, 0, 0, it.face || 4, pl.color, A.phase === 'play' && it.dir ? A.time : 0.05, death);
+      } else {
+        const g = it, col = g.color || A.ghostCols[g.k] || '#fff';
+        Render.drawGhost3D(ctx, 0, 0, g.dir || 2, col, A.time, { fright: g.fright && A.power > 0, flash, eyes: g.gs === GS_EYES || g.gs === GS_ENTER });
+        if (g.k === 4 && !(g.gs === GS_EYES || g.gs === GS_ENTER)) {
+          // molinha embaixo do Saltador
+          ctx.strokeStyle = '#d9d9e6'; ctx.lineWidth = 3; ctx.beginPath();
+          for (let i = 0; i <= 6; i++) ctx.lineTo((i % 2 ? 6 : -6), Render.TS * 0.42 + i * 2.2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    };
+    for (let y = y0; y <= y1; y++) {
+      const [a, b] = xr(y);
+      // bolinhas da fileira
+      for (let x = a; x <= b; x++) {
+        if (out(x)) continue;
+        const d = A.dots[m.idx(x, y)]; if (!d) continue;
+        if (d === 1) {
+          const q = P(x, y, 0.18); ctx.fillStyle = th.dot; ctx.beginPath(); ctx.arc(q.x, q.y, T * 0.08, 0, Math.PI * 2); ctx.fill();
+        } else {
+          const q = P(x, y, 0.32 + Math.sin(A.time * 4 + x) * 0.08);
+          const gr = ctx.createRadialGradient(q.x - T * 0.06, q.y - T * 0.06, 1, q.x, q.y, T * 0.22);
+          gr.addColorStop(0, '#fff'); gr.addColorStop(1, th.dot);
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.x, q.y, T * 0.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // porta da casinha
+      if (m.door.y === y) poly([P(m.door.x - 0.5, y, 0), P(m.door.x + 0.5, y, 0), P(m.door.x + 0.5, y, 0.22), P(m.door.x - 0.5, y, 0.22)], '#ffb3e6');
+      // personagens atrás desta fileira de blocos
+      while (si < spr.length && spr[si].y < y - 0.5) drawSpr(spr[si++]);
+      // blocos da fileira: da direita para a esquerda (a câmera está à esquerda)
+      for (let x = b; x >= a; x--) {
+        if (!isW(x, y)) continue;
+        const pick = th.blocks[Math.floor(hashT(x, y) * th.blocks.length)];
+        const top = flashMaze ? '#ffffff' : pick;
+        if (!isW(x, y + 1)) poly([P(x - 0.5, y + 0.5, 0), P(x + 0.5, y + 0.5, 0), P(x + 0.5, y + 0.5, WALLH), P(x - 0.5, y + 0.5, WALLH)], shadeHex(top, -0.28));
+        if (!isW(x - 1, y)) poly([P(x - 0.5, y - 0.5, 0), P(x - 0.5, y + 0.5, 0), P(x - 0.5, y + 0.5, WALLH), P(x - 0.5, y - 0.5, WALLH)], shadeHex(top, -0.45));
+        poly([P(x - 0.5, y - 0.5, WALLH), P(x + 0.5, y - 0.5, WALLH), P(x + 0.5, y + 0.5, WALLH), P(x - 0.5, y + 0.5, WALLH)], top);
+        // borda chanfrada: faixa clara atrás e à esquerda do topo, faixa escura na frente
+        if (!isW(x, y - 1)) poly([P(x - 0.5, y - 0.5, WALLH), P(x + 0.5, y - 0.5, WALLH), P(x + 0.5, y - 0.38, WALLH), P(x - 0.5, y - 0.38, WALLH)], shadeHex(top, 0.35));
+        if (!isW(x - 1, y)) poly([P(x - 0.5, y - 0.5, WALLH), P(x - 0.38, y - 0.5, WALLH), P(x - 0.38, y + 0.5, WALLH), P(x - 0.5, y + 0.5, WALLH)], shadeHex(top, 0.22));
+        if (!isW(x, y + 1)) poly([P(x - 0.5, y + 0.4, WALLH), P(x + 0.5, y + 0.4, WALLH), P(x + 0.5, y + 0.5, WALLH), P(x - 0.5, y + 0.5, WALLH)], shadeHex(top, -0.12));
+      }
+      // portal no fim do túnel
+      if (tunnelRow(y)) for (const px of [-0.55, m.w - 0.45]) {
+        if (Math.abs(px - cam.x) > halfW + 3) continue;
+        const c = P(px, y, 0.6), rx = T * 0.34, ry = T * 0.5;
+        ctx.fillStyle = 'rgba(160,100,255,0.45)'; const bq = P(px, y, 0); ctx.beginPath(); ctx.ellipse(bq.x, bq.y, T * 0.45, T * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+        const gr = ctx.createRadialGradient(c.x, c.y, 1, c.x, c.y, ry);
+        gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, '#a8f6ff'); gr.addColorStop(0.7, '#3f7bff'); gr.addColorStop(1, '#2a0d8a');
+        ctx.fillStyle = '#3a2a5a'; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 1.2, ry * 1.15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = Math.max(1, T * 0.035);
+        for (let arm = 0; arm < 3; arm++) { ctx.beginPath(); for (let i = 0; i <= 16; i++) { const t = i / 16, an = A.time * 3 + arm * 2.094 + t * 4.6; ctx.lineTo(c.x + Math.cos(an) * rx * t, c.y + Math.sin(an) * ry * t); } ctx.stroke(); }
+      }
+    }
+    while (si < spr.length) drawSpr(spr[si++]);
+    // pontuações flutuantes
+    for (const f of A.fx) {
+      if (Math.abs(f.x - cam.x) > halfW + 2) continue;
+      const q = P(f.x, f.y, 1.4 + (1.3 - f.t) * 0.8);
+      ctx.globalAlpha = Math.min(1, f.t / 0.4);
+      txt(f.text, q.x, q.y, f.color, Math.max(9, T * 0.32));
+      ctx.globalAlpha = 1;
+    }
+    // vinheta
+    const vg = ctx.createRadialGradient(ox, oy, Math.min(R.w, R.h) * 0.35, ox, oy, Math.max(R.w, R.h) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = vg; ctx.fillRect(R.x, R.y, R.w, R.h);
+    // placar desta tela
+    const pl = A.players[pi], fs = Math.max(9, Math.min(20, Math.min(R.w, R.h) * 0.035));
+    const pad = fs * 0.8;
+    ctx.textBaseline = 'top';
+    const blink = Math.floor(A.time * 3) % 2 === 0 || A.phase !== 'play';
+    ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'left';
+    const lab = A.players.length > 1 ? tr('arcP', pi + 1) : '1UP';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
+    const outT = (t, x, y, c) => { ctx.strokeText(t, x, y); ctx.fillStyle = c; ctx.fillText(t, x, y); };
+    if (blink) outT(lab, R.x + pad, R.y + pad, pl.color);
+    outT(String(pl.score), R.x + pad, R.y + pad + fs * 1.4, '#fff');
+    ctx.textAlign = 'right';
+    outT(tr('arcHi'), R.x + R.w - pad, R.y + pad, '#ff4b4b');
+    outT(String(Math.max(A.hi, ...A.players.map(q => q.score))), R.x + R.w - pad, R.y + pad + fs * 1.4, '#fff');
+    // vidas e fase embaixo
+    const onField = A.eaters.some(q => q.p === pi && q.alive) && (A.phase === 'ready' || A.phase === 'play');
+    const lives = Math.max(0, Math.min(pl.lives - (onField ? 1 : 0), 6)), ls = fs * 1.6;
+    for (let i = 0; i < lives; i++) {
+      ctx.save(); ctx.translate(R.x + pad + ls * 0.6 + i * ls * 1.15, R.y + R.h - pad - ls * 0.6); const k = ls / Render.TS; ctx.scale(k, k);
+      Render.drawEater3D(ctx, 0, 0, 4, pl.color, 0.1, null); ctx.restore();
+    }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    outT(tr('levelN', A.level), R.x + R.w - pad, R.y + R.h - pad, '#ffe066');
+    // avisos
+    const cx = R.x + R.w / 2, cyy = R.y + R.h * 0.42, s1 = Math.max(12, Math.min(30, R.w / 18));
+    if (A.phase === 'ready') {
+      txt(tr('levelN', A.level), cx, cyy - s1 * 1.6, '#7fe9ff', s1 * 0.75);
+      txt(tr('arcReady'), cx, cyy, '#ffe23b', s1);
+      if (A.level === 1 || A.phaseT > 3) txt(tr('maniaJumpHint'), cx, cyy + s1 * 1.8, '#ffffff', s1 * 0.45);
+      if (A.outNote >= 0) txt(tr('arcP', A.outNote + 1) + ' GAME OVER', cx, cyy + s1 * 3, A.players[A.outNote].color, s1 * 0.6);
+    }
+    if (A.phase === 'gameover') txt('GAME OVER', cx, cyy, '#ff3b3b', s1);
+    if (A.phase === 'cleared') txt(tr('maniaClear'), cx, cyy, '#7dffb0', s1 * 0.9);
+    if (pl.lives <= 0 && A.phase === 'play' && A.players.length > 1) txt(tr('arcP', pi + 1) + ' GAME OVER', cx, cyy, pl.color, s1 * 0.7);
+    ctx.restore();
+  }
+
   // final: depois de derrotar o Rei Fantasma
   function drawEnding(W, H) {
     const t = 16 - A.phaseT;
@@ -1088,7 +1329,7 @@ const Arcade = (() => {
   }
 
   function music() {
-    if (!A || !remix()) return null; // no Clássico toca a sirene, como nos fliperamas
+    if (!A || A.game === 'classic') return null; // no Clássico toca a sirene, como nos fliperamas
     if (A.phase === 'ending') return 'menu';
     if (A.phase !== 'play' && A.phase !== 'ready') return null;
     if (A.power > 0 && A.phase === 'play') return 'power';

@@ -118,7 +118,7 @@ class Game {
   ghostSpeed(e) {
     const m = this.maze;
     if (e.gs === GS_EYES) return 15;
-    if (e.gs === GS_HOUSE || e.gs === GS_LEAVING || e.gs === GS_ENTER) return 3.5;
+    if (e.gs === GS_HOUSE || e.gs === GS_LEAVING || e.gs === GS_ENTER) return this.mode === 'versus' ? 7 : 3.5;
     const ty = Math.round(e.y), tx = Math.round(e.x);
     const inTunnel = (tx <= 4 || tx >= m.w - 5) && m.tile(0, ty) === T_PATH;
     let s = (this.mode === 'classic' ? 6.6 : 6.85) * this.speedScale();
@@ -144,6 +144,11 @@ class Game {
         e.role = 'ghost';
         e.homeX = m.door.x + (k - 1);
         e.x = e.homeX; e.y = m.houseY; e.gs = GS_HOUSE; e.timer = releases[k]; e.k = k;
+        if (this.mode === 'versus') {
+          // versus: como nos fliperamas, os fantasmas já começam fora da casinha, na fileira de cima da porta
+          const sp = this.outsideSpot(k);
+          e.x = sp.x; e.y = sp.y; e.gs = GS_ACTIVE; e.dir = 0; e.next = 0;
+        }
         k++;
       }
     }
@@ -152,6 +157,18 @@ class Game {
     this.modeTimer = 0; this.modeIdx = 0; this.scatter = true;
     // pontos no começo da rodada (para a tela de total)
     this.roundStart = this.players.map(p => p.score);
+  }
+
+  // lugar de largada fora da casinha: meio, esquerda e direita da fileira acima da porta
+  outsideSpot(k) {
+    const m = this.maze, y = m.door.y - 1, off = [0, -3, 3][k] || 0;
+    const ok = (x) => x > 0 && x < m.w - 1 && m.tile(x, y) === T_PATH;
+    let x = m.door.x + off;
+    for (let d = 0; d <= 6 && !ok(x); d++) {
+      const a = m.door.x + off - Math.sign(off || 1) * d, b = m.door.x + off + Math.sign(off || 1) * d;
+      if (ok(a)) { x = a; break; } if (ok(b)) { x = b; break; }
+    }
+    return ok(x) ? { x, y } : { x: m.door.x, y };
   }
 
   get pacEnt() { return this.ents[this.pac]; }
@@ -327,7 +344,7 @@ class Game {
       if (g.y < ty - 0.01) { g.y = Math.min(ty, g.y + sp); g.x = m.door.x; }
       else if (Math.abs(g.x - g.homeX) > 0.01) g.x += Math.sign(g.homeX - g.x) * Math.min(sp, Math.abs(g.homeX - g.x));
       else if (g.hiding) { g.gs = GS_HOUSE; g.hideT = 0; } // continua assustado se a superbolinha ainda valer
-      else { g.gs = GS_HOUSE; g.timer = this.mode === 'classic' ? 0.6 : 1.2; g.fright = false; }
+      else { g.gs = GS_HOUSE; g.timer = this.mode === 'classic' ? 0.6 : 0.1; g.fright = false; } // versus: sai quase na hora
       return;
     }
     if (g.gs === GS_EYES) {

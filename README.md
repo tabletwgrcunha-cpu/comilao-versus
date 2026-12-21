@@ -13,7 +13,7 @@ Na primeira vez, o jogo pergunta **onde você vai jogar: computador ou celular**
   - **Giro automático:** o jogo segue o jeito que você segura o celular (em pé ou deitado), sem precisar do botão GIRAR TELA. Usa o sensor do celular quando o navegador não gira sozinho; no iPhone ele pede permissão ao escolher CELULAR.
   - No Modo Celular (TV + celular), quem vira o Comilão só precisa virar o celular em pé: o jogo começa sozinho (o botão COMEÇAR continua lá). Ficam escondidas as opções que precisam de teclado ou TV (Versus Local na mesma tela, Modo Celular TV + celular, 2 jogadores no Clássico/Remix).
 
-O jogo abre num menu para escolher entre (nesta ordem): Clássico, Remix e Versus.
+O jogo abre num menu para escolher entre (nesta ordem): Clássico, Mania, Remix e Versus.
 - **Comilão Versus**: o jogo de sempre (abre o menu do Versus).
 - **Comilão Clássico**: arcade em pixel art (8-bit ou 32 bits), sem 3D.
   - Labirinto fixo original, Comilão verde e 4 fantasmas com personalidades:
@@ -26,6 +26,12 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Remix e Versu
   - As cores do Comilão e dos fantasmas são personalizáveis.
   - Até 2 jogadores cooperando, cada um com um Comilão de cor diferente e as próprias vidas. Quando um morre, os dois voltam ao começo da fase, mas só quem morreu perde a vida. Ganha +1 vida aos 10.000 pontos.
   - Recorde salvo no aparelho. Não há créditos para continuar.
+- **Comilão Mania**: 3D em tela cheia, com câmera na diagonal que segue o Comilão. Você só enxerga em volta de você, não o mapa inteiro.
+  - **Pulo:** pule por cima dos fantasmas para escapar. Teclas: Espaço/Shift esquerdo/Q/E (WASD), Enter/Shift direito/Ctrl direito (setas), botão A do controle, ou toque rápido na tela no celular. No ar o Comilão não come bolinhas.
+  - **Fantasmas novos:** além dos 4 de sempre, entra o **Saltador** (roxo, a partir do nível 2), que também pula quando você chega perto, e o **Veloz** (verde-limão, a partir do nível 3), mais rápido que os outros.
+  - **7 ambientações originais**, uma por nível, com blocos e música próprios: Doceria, Jardim, Gelo, Oásis, Neon, Vulcão e Nuvens.
+  - **2 jogadores:** tela dividida (lado a lado na tela deitada, um em cima do outro na tela em pé), cada um com a própria câmera para explorar partes diferentes do mapa.
+  - Funciona em qualquer tamanho de tela.
 - **Comilão Remix**: 15 rounds com final. Gráficos moderno, 8-bit ou 32 bits.
   - **Visão:** câmera inclinada ("meio 3D"), com o mapa inteiro na tela.
     - As paredes têm altura e os personagens ficam de pé.
@@ -52,6 +58,7 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Remix e Versu
     - Esquerda: a tela do Comilão (visão de perto em cima; mapa inteiro e placar embaixo).
     - Direita: a tela dos fantasmas (visões de cada fantasma em cima, para se verem e se ajudarem; mapa sem o Comilão e placar embaixo).
     - Celular em pé: as duas telas ficam uma em cima da outra.
+- **Começo e volta dos fantasmas:** como no original, os fantasmas começam fora da casinha (na linha acima da porta). Depois de comidos, os olhos voltam para a casinha e eles saem praticamente na hora.
 - **Um jogador**: *Clássico* (sempre Comilão, com vidas, níveis e mapa inteiro) ou *Moderno* (versus contra 3 bots).
 - **Online**: crie uma sala e passe o código de 4 letras. O Comilão vê o mapa inteiro; fantasma vê só as telinhas dos fantasmas.
 - **Modo Celular**: os fantasmas jogam na TV/computador (visão 3D) e o Comilão joga no celular (mapa inteiro com sprites 8-bit, em pé, com cara de portátil).

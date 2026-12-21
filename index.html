@@ -182,6 +182,7 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
     <div class="hubCards">
       
       <button class="gameCard" data-game="classic" style="--c:#3bd16f"><canvas width="120" height="80" data-gicon="classic"></canvas><span data-i18n="gClassic">COMILÃO CLÁSSICO</span><small data-i18n="gClassicD">Arcade em pixel art, níveis infinitos, 1 ou 2 jogadores</small></button>
+      <button class="gameCard" data-game="mania" style="--c:#ff8fc8"><canvas width="120" height="80" data-gicon="mania"></canvas><span data-i18n="gMania">COMILÃO MANIA</span><small data-i18n="gManiaD">3D em tela cheia, pule por cima dos fantasmas, fantasma que pula. 2 jogadores em tela dividida</small></button>
       <button class="gameCard" data-game="remix" style="--c:#ffe23b"><canvas width="120" height="80" data-gicon="remix"></canvas><span data-i18n="gRemix">COMILÃO REMIX</span><small data-i18n="gRemixD">15 rounds, fantasma dourado, megafantasma, chefão e créditos. 1 ou 2 jogadores</small></button>
       <button class="gameCard" data-game="versus" style="--c:#8b5cff"><canvas width="120" height="80" data-gicon="versus"></canvas><span data-i18n="gVersus">COMILÃO VERSUS</span><small data-i18n="gVersusD">1 comilão contra 3 fantasmas, até 4 jogadores</small></button>
     </div>
@@ -199,7 +200,8 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
     <div class="row"><span class="tag" data-i18n="arcPlayers">JOGADORES</span><div class="seg" id="arcN"><button data-n="1">1</button><button data-n="2" class="pcOnly">2</button></div></div>
     <div id="arcPl"></div>
     <details class="row"><summary data-i18n="arcGhostCols">🎨 CORES DOS FANTASMAS</summary><div id="arcGh"></div></details>
-    <div class="row"><span class="tag" data-i18n="gfx">GRÁFICOS</span><select id="arcGfx"></select></div>
+    <div class="row" id="arcGfxRow"><span class="tag" data-i18n="gfx">GRÁFICOS</span><select id="arcGfx"></select></div>
+    <div class="sub" id="arcManiaHelp" style="display:none;margin:6px 0"></div>
     <div class="hiLine" id="arcHi"></div>
     <div id="arcRemix" style="display:none"><div class="hiLine" id="arcCr" style="color:#ffd23b"></div><div class="sub" id="arcRemixHelp" style="margin-bottom:8px"></div><button class="btn small" id="btnAch"></button></div>
     <button class="btn warm" id="btnArcGo" data-i18n="arcPlay">▶ JOGAR</button>

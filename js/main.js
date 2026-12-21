@@ -161,6 +161,18 @@
         g.strokeStyle = '#3b6bff'; g.lineWidth = 2; g.strokeRect(3, 3, c.width - 6, c.height - 6);
         put(Pix.eater(Arcade.DEF_EATERS[0], 4, 1, null), 56, 40);
         put(Pix.ghost(Arcade.DEF_GHOSTS[0], 4, 0, 'n'), 22, 40);
+      } else if (k === 'mania') {
+        // blocos na diagonal com o Comilão pulando
+        const cols = ['#ff8fc8', '#ffd9a8', '#9ef0d0'];
+        g.fillStyle = '#4a2050'; g.fillRect(0, 0, c.width, c.height);
+        for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) {
+          if ((q + r) % 3 === 1) continue;
+          const x = q * 24 - 10 + (2 - r) * 8, y = 8 + r * 26, col = cols[(q * 7 + r * 3) % 3];
+          g.fillStyle = col; g.fillRect(x, y, 20, 12); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, y + 12, 20, 8);
+        }
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(60, 66, 12, 4, 0, 0, Math.PI * 2); g.fill();
+        g.save(); g.translate(60, 36); g.scale(0.85, 0.85); Render.drawEater3D(g, 0, 0, 4, '#3bd16f', 0.2, null); g.restore();
+        g.save(); g.translate(98, 52); g.scale(0.7, 0.7); Render.drawGhost3D(g, 0, 0, 3, '#a45bff', 0, {}); g.restore();
       } else {
         g.fillStyle = '#2a0a3d'; g.fillRect(0, 56, c.width, 24); g.fillStyle = '#c03bff'; g.fillRect(0, 52, c.width, 5);
         put(Gba.ghost(Arcade.GOLD, 2, 0, 'f'), 30, 36, 1.5);
@@ -192,6 +204,7 @@
     const gm = b.dataset.game;
     if (gm === 'versus') show('scr-title');
     else if (gm === 'classic') openArc('classic');
+    else if (gm === 'mania') openArc('mania');
     else openArc('remix');
   }));
 
@@ -205,7 +218,7 @@
     const d = arcDefaults(game), sv = store.get('cv-arc-' + game);
     arcCfg = d;
     try { if (sv) { const o = JSON.parse(sv); arcCfg = Object.assign(d, o); } } catch (e) {}
-    $('#arcTitle').textContent = tr(game === 'classic' ? 'gClassic' : 'gRemix');
+    $('#arcTitle').textContent = tr(game === 'classic' ? 'gClassic' : game === 'mania' ? 'gMania' : 'gRemix');
     renderArc();
     show('scr-arc');
   }
@@ -241,6 +254,9 @@
     $('#arcGfx').onchange = () => { c.style = $('#arcGfx').value; saveArc(); };
     $('#arcHi').textContent = tr('arcHi') + ': ' + Arcade.hiscore(arcGame);
     $('#arcRemix').style.display = arcGame === 'remix' ? '' : 'none';
+    $('#arcGfxRow').style.display = arcGame === 'mania' ? 'none' : '';
+    $('#arcManiaHelp').style.display = arcGame === 'mania' ? '' : 'none';
+    $('#arcManiaHelp').textContent = tr('maniaHelp');
     if (arcGame === 'remix') { $('#arcCr').textContent = tr('credits', Arcade.credits); $('#arcRemixHelp').textContent = tr('remixHelp'); $('#btnAch').textContent = tr('achBtn'); }
   }
   function startArc() {
@@ -924,6 +940,7 @@
       if (mode === 'local' && slots && slots.filter(s => s.type === 'local').length === 1 && !phoneMode) touchCtl = true;
     }
     $('#dpad').style.display = touchCtl ? 'block' : 'none';
+    Input.setJump(mode === 'arcade' && Arcade.active && Arcade.state && Arcade.state.game === 'mania');
     Input.setSwipe(inGame && Input.isTouch);
   }
 
