@@ -118,7 +118,7 @@ São 6 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
   um ganhou ou perdeu na rodada e o total até a meta.
 - No versus os **fantasmas também comem a fruta**, mesmo assustados (depois da superbolinha do Comilão).
   - Quem pegar ganha os pontos e a **visão de águia** (enxerga bem mais longe na sua tela 3D) por **15 segundos**.
-  - Só o fantasma que comeu ganha a visão.
+  - Só o fantasma que comeu ganha a visão. Nas janelinhas 2D dos outros fantasmas, a dele se afasta para mostrar tudo o que ele enxerga, com o aro piscando e a contagem.
 - Enquanto a fruta estiver no mapa, ela aparece num quadrinho no meio da tela, embaixo da meta.
 - Quando um fantasma pega o Comilão, aparece o letreiro **EXCELENTE!** com o fantasma de quem pegou.
 - Quando alguém chega na meta, aparece **JOGO ZERADO!!** (letras caindo e quicando) antes da tela de vitória.

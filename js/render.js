@@ -2335,9 +2335,13 @@ const Render = (() => {
     return dx * dx + dy * dy <= vr * vr;
   }
   // visão de cima (2D ou sprites 8-bit, conforme os gráficos) em volta de um fantasma
+  const miniZoom = [];
   function miniView(S, o, p) {
     const e = S.ents[p], m = S.maze, see = canSee(S, e);
-    const tiles = 7.5;
+    // com a visão de águia a janelinha se afasta (zoom suave) para mostrar tudo o que o fantasma enxerga
+    const want = e.eagle ? VISION_EAGLE * 1.9 : 7.5;
+    const z = miniZoom[p] == null ? want : miniZoom[p];
+    const tiles = miniZoom[p] = z + (want - z) * 0.08;
     if (gfxStyle !== 'normal') {
       const { ow, oh } = renderLow8(S, see);
       const k = (o.rx * 2) / (tiles * T8);
@@ -2354,6 +2358,15 @@ const Render = (() => {
     const g = ctx.createRadialGradient(o.x, o.y, vr * 0.55, o.x, o.y, vr);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)');
     ctx.fillStyle = g; ctx.fillRect(o.x - o.rx, o.y - o.ry, o.rx * 2, o.ry * 2);
+    if (e.eagle) {
+      // selo da visão de águia com os segundos que faltam
+      const efs = Math.max(6, Math.min(10, o.rx * 0.13));
+      const t = tr('eagle') + (e.eagleT > 0 ? ' ' + Math.ceil(e.eagleT) + 's' : '');
+      ctx.font = `${efs}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const bw = Math.min(o.rx * 1.7, ctx.measureText(t).width + efs);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(o.x - bw / 2, o.y - o.ry * 0.72, bw, efs * 1.8);
+      ctx.fillStyle = Math.floor(S.time * 3) % 2 ? '#ffe066' : '#fff'; ctx.fillText(t, o.x, o.y - o.ry * 0.72 + efs * 0.95, bw - 4);
+    }
     const pl = S.players[p], fs = Math.max(7, Math.min(12, o.rx * 0.17));
     const label = pl.label ? pl.label.slice(0, 6) : tr('P') + (p + 1) + (pl.kind === 'bot' ? ' BOT' : '');
     ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2402,7 +2415,7 @@ const Render = (() => {
     // faixas decorativas atrás do círculo
     ctx.fillStyle = 'rgba(200,100,0,0.35)';
     ctx.fillRect(r.x, G.circle.y - G.circle.r * 0.18, r.w, G.circle.r * 0.36);
-    if (!G.eater) G.ovals.forEach((o, k) => { const p = G.others[k]; dsOval(o, p != null ? () => miniView(S, o, p) : null, p != null ? PLAYER_COLORS[p] : null); });
+    if (!G.eater) G.ovals.forEach((o, k) => { const p = G.others[k]; dsOval(o, p != null ? () => miniView(S, o, p) : null, p == null ? null : S.ents[p].eagle && Math.floor(S.time * 4) % 2 ? '#fff27a' : PLAYER_COLORS[p]); });
     // ovais de baixo: personagem do jogador (esq.) e bolinhas restantes (dir.)
     const [lo, ro] = G.lows;
     dsOval(lo, () => {
