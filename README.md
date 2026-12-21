@@ -33,15 +33,19 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Remix e Versu
   - **Morte:** a fase não reinicia. Quem morre renasce no começo com uns segundos piscando, e o jogo continua, mesmo com 1 jogador. Com 2, quem ficar sem vidas sai e o outro segue.
   - **Créditos:** cada fantasma comido dá **+1 crédito**, e as **conquistas** (Primeira Mordida, Caçador Dourado, Gigante Abatido, Combo Total, Sem Arranhão, Rei Derrubado, De Primeira…) dão créditos extras.
     - O Remix não para: no game over aparece **CONTINUAR?** com contagem de 10 s.
-      - **▲ cima:** gasta 1 crédito e continua exatamente de onde parou (fantasmas e bolinhas como estavam).
+      - **▲ cima:** gasta 1 crédito e volta exatamente no lugar onde morreu (fantasmas e bolinhas como estavam).
       - **▼ baixo:** recusa e é game over.
       - Sem créditos, não dá para continuar.
+    - Comer fantasma no Remix só dá uma pausinha bem curta, para o jogo continuar corrido.
     - Créditos e conquistas ficam salvos no aparelho (tela 🏆 CONQUISTAS).
 
 ## Modos
 - **Versus Local**: até 4 pessoas na mesma tela (teclado: Setas, WASD, IJKL, Numpad; ou controles). Vagas vazias viram bots.
   - Todos fantasmas: tela dividida em 4 (3 visões de fantasma + radar/placar).
-  - Um humano é o Comilão e há outros humanos: tela dividida — mapa inteiro à esquerda, visões dos fantasmas à direita.
+  - Um humano é o Comilão e há outros humanos: tela dividida no estilo de portátil de duas telas.
+    - Esquerda: a tela do Comilão (visão de perto em cima; mapa inteiro e placar embaixo).
+    - Direita: a tela dos fantasmas (visões de cada fantasma em cima, para se verem e se ajudarem; mapa sem o Comilão e placar embaixo).
+    - Celular em pé: as duas telas ficam uma em cima da outra.
 - **Um jogador**: *Clássico* (sempre Comilão, com vidas, níveis e mapa inteiro) ou *Moderno* (versus contra 3 bots).
 - **Online**: crie uma sala e passe o código de 4 letras. O Comilão vê o mapa inteiro; fantasma vê só as telinhas dos fantasmas.
 - **Modo Celular**: os fantasmas jogam na TV/computador (visão 3D) e o Comilão joga no celular (mapa inteiro com sprites 8-bit, em pé, com cara de portátil).
@@ -106,8 +110,11 @@ São 6 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
 - Passou de fase? O Comilão ganha **1600 pontos de brinde**.
 - Depois de cada captura do Comilão e de cada fase concluída aparece a **tela de total**, com os pontos que cada
   um ganhou ou perdeu na rodada e o total até a meta.
-- No versus os **fantasmas também comem a fruta**: quem pegar ganha os pontos e a **visão de águia**
-  (enxerga bem mais longe na sua tela 3D) até o fim da rodada. Só o fantasma que comeu ganha a visão.
+- No versus os **fantasmas também comem a fruta**, mesmo assustados (depois da superbolinha do Comilão).
+  - Quem pegar ganha os pontos e a **visão de águia** (enxerga bem mais longe na sua tela 3D) por **15 segundos**.
+  - Só o fantasma que comeu ganha a visão.
+- Enquanto a fruta estiver no mapa, ela aparece num quadrinho no meio da tela, embaixo da meta.
+- Quando um fantasma pega o Comilão, aparece o letreiro **EXCELENTE!** com o fantasma de quem pegou.
 
 ## Gráficos
 - Em **⚙️ CONFIGURAÇÕES → GRÁFICOS** dá para escolher a tela do Comilão:

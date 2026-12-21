@@ -240,6 +240,7 @@ const I18N = (() => {
     draw: ['🎲 DRAWING THE NEW CHOMPER', '🎲 SORTEIO DO NOVO COMILÃO'],
     becomes: [(n) => `${n} IS THE CHOMPER!`, (n) => `${n} VIRA O COMILÃO!`],
     bonusFor: [(b, n) => `+${b} FOR ${n}`, (b, n) => `+${b} PARA ${n}`],
+    excellent: ['EXCELLENT!', 'EXCELENTE!'],
     caught: [(n) => `${n} CAUGHT THE CHOMPER!`, (n) => `${n} PEGOU O COMILÃO!`],
     caughtSolo: ['CAUGHT!', 'PEGO!'],
     cleared: ['MAZE CLEARED!', 'LABIRINTO LIMPO!'],

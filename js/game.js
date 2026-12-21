@@ -11,6 +11,7 @@ const GS_HOUSE = 0, GS_LEAVING = 1, GS_ACTIVE = 2, GS_EYES = 3, GS_ENTER = 4;
 const PAC_BONUS = 1600;
 const VISION = 5.5; // raio de visão dos fantasmas (em casas)
 const VISION_EAGLE = 10; // visão de águia: fantasma que comeu a fruta enxerga bem mais longe
+const EAGLE_TIME = 15; // segundos que a visão de águia dura
 const TALLY_TIME = 4.2;
 const ROULETTE_TIME = 6.0; // roleta que sorteia o primeiro Comilão
 const HANDOFF_TIME = 2.6; // animação de passar a vez (local/online) // tela de total depois de pegar o Comilão / passar de fase
@@ -222,6 +223,8 @@ class Game {
       if (this.power <= 0) { this.power = 0; this.combo = 0; for (const g of this.ents) g.fright = false; }
     }
     if (this.fruit) { this.fruit.t -= dt; if (this.fruit.t <= 0) this.fruit = null; }
+    // a visão de águia dura só alguns segundos
+    for (const g of this.ents) if (g.eagle) { g.eagleT = (g.eagleT || EAGLE_TIME) - dt; if (g.eagleT <= 0) { g.eagle = false; g.eagleT = 0; } }
 
     const pac = this.pacEnt;
     // sub-passos para colisões precisas
@@ -387,11 +390,11 @@ class Game {
     if (this.mode !== 'versus' || !this.fruit) return;
     const w = this.maze.w;
     for (const g of this.ents) {
-      if (g.role !== 'ghost' || g.gs !== GS_ACTIVE || g.fright) continue;
+      if (g.role !== 'ghost' || g.gs !== GS_ACTIVE) continue; // mesmo assustado o fantasma pode pegar a fruta
       if (Math.abs(wrapDx(g.x - this.fruit.x, w)) < 0.6 && Math.abs(g.y - this.fruit.y) < 0.6) {
         const pts = FRUITS[this.fruit.type].pts;
         this.addScore(g.i, pts);
-        g.eagle = true;
+        g.eagle = true; g.eagleT = EAGLE_TIME;
         this.emit({ k: 'gfruit', x: this.fruit.x, y: this.fruit.y, pts, p: g.i });
         this.fruit = null;
         return;

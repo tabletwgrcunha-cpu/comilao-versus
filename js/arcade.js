@@ -149,6 +149,7 @@ const Arcade = (() => {
 
   function loadLevel(first) {
     const n = A.level;
+    for (const p of A.players || []) p.deathPos = null;
     let def;
     if (remix()) {
       const r = REMIX_ROUNDS[(n - 1) % REMIX_ROUNDS.length];
@@ -450,7 +451,7 @@ const Arcade = (() => {
       if (b.fright) {
         b.hp--; b.inv = 2.2; b.immune = true; b.fright = false;
         addScore(e.p, 2000); popup(b.x, b.y - 1.5, '2000', '#7fe9ff'); gainCredit(b.x, b.y);
-        Sfx.eatGhost(); A.freeze = 0.5;
+        Sfx.eatGhost(); A.freeze = 0.15;
         if (b.hp <= 0) {
           b.dead = true; A.phase = 'bossdown'; A.phaseT = 3.6; A.power = 0;
           Sfx.stopSiren(); Sfx.clear();
@@ -515,6 +516,7 @@ const Arcade = (() => {
     // Remix: o jogo continua; quem morreu renasce no começo (se ainda tiver vidas)
     e.alive = false; e.deadT = 0; A.roundDeaths++;
     A.players[e.p].lives--;
+    A.players[e.p].deathPos = { x: e.x, y: e.y }; // o "continuar" volta exatamente daqui
     Sfx.caught();
   }
 
@@ -535,7 +537,7 @@ const Arcade = (() => {
         if (g.gold) {
           // o dourado é sempre comestível: comer ele assusta todos os outros
           addScore(e.p, 500); popup(g.x, g.y, '500', GOLD); gainCredit(g.x, g.y);
-          toEyes(g); g.eatenT = 0.5; A.freeze = 0.5; Sfx.eatGhost();
+          toEyes(g); g.eatenT = 0.5; A.freeze = 0.12; Sfx.eatGhost();
           unlock('gold'); unlock('firstBite');
           startPower(true);
           continue;
@@ -545,7 +547,7 @@ const Arcade = (() => {
           if (g.mega > 0) { pts = 3000; splitMega(g, true); unlock('mega'); }
           addScore(e.p, pts); popup(g.x, g.y, '' + pts, '#7fe9ff'); gainCredit(g.x, g.y);
           toEyes(g); g.eatenT = 0.6;
-          A.freeze = 0.6; Sfx.eatGhost();
+          A.freeze = remix() ? 0.12 : 0.6; Sfx.eatGhost();
           unlock('firstBite'); if (A.combo >= 4) unlock('combo4');
         } else {
           killEater(e);
@@ -691,12 +693,25 @@ const Arcade = (() => {
   }
   // Remix: gasta 1 crédito e continua exatamente de onde parou (fantasmas e bolinhas
   // ficam como estavam); os Comilões renascem piscando
+  // ponto do labirinto mais perto de onde o jogador morreu (cai no começo se não houver)
+  function deathSpot(p, i) {
+    const d = p.deathPos, m = A.maze;
+    if (d) {
+      const bx = Math.round(d.x), by = Math.round(d.y);
+      for (let r = 0; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = bx + dx, y = by + dy;
+        if (x >= 0 && x < m.w && y >= 0 && y < m.h && eaterCan(x, y)) return { x, y };
+      }
+    }
+    return startPos(i);
+  }
   function continueGame() {
     if (!A || !remix() || credits <= 0 || A.ended) return false;
     addCredits(-1); A.continues++;
     A.eaters = A.players.map((p, i) => {
       p.lives = 3;
-      const s = startPos(i);
+      const s = deathSpot(p, i);
       return { x: s.x, y: s.y, dir: 0, next: 0, face: i ? 4 : 3, p: i, alive: true, deadT: 0, inv: 3 };
     });
     if (A.boss) A.boss.inv = Math.max(A.boss.inv, 1.5);

@@ -1068,7 +1068,7 @@ const Render = (() => {
     else if (scared) status = tr('run') + Math.ceil(S.power) + 's';
     if (e.eagle) {
       // selo da visão de águia
-      const t = tr('eagle'), bw = ctx.measureText(t).width + 16;
+      const t = tr('eagle') + (e.eagleT > 0 ? ' ' + Math.ceil(e.eagleT) + 's' : ''), bw = ctx.measureText(t).width + 16;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(rect.x + rect.w / 2 - bw / 2, rect.y + fs + 22, bw, fs + 10);
       ctx.fillStyle = Math.floor(S.time * 3) % 2 ? '#ffe066' : '#fff'; ctx.fillText(t, rect.x + rect.w / 2, rect.y + fs + 27);
@@ -1191,6 +1191,37 @@ const Render = (() => {
     ctx.restore();
   }
 
+  // letreiro "EXCELENTE!" quando um fantasma pega o Comilão no versus
+  function excellent(S, c, el) {
+    const col = PLAYER_COLORS[c];
+    ctx.save();
+    // tela escurecida e alaranjada
+    ctx.fillStyle = `rgba(40,12,0,${Math.min(0.55, el * 2.5)})`; ctx.fillRect(0, 0, W, H);
+    const gr = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.6);
+    gr.addColorStop(0, `rgba(255,150,20,${Math.min(0.35, el * 1.6)})`); gr.addColorStop(1, 'rgba(255,90,0,0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    // caixa entra crescendo com um pulinho
+    const pop = el < 0.18 ? el / 0.18 * 1.12 : el < 0.3 ? 1.12 - (el - 0.18) / 0.12 * 0.12 : 1;
+    const bh = Math.min(H * 0.2, W * 0.13), bw = Math.min(W * 0.92, bh * 4.6);
+    ctx.translate(W / 2, H / 2); ctx.scale(pop, pop);
+    const x = -bw / 2, y = -bh / 2, rad = bh * 0.22;
+    ctx.fillStyle = '#ffb22a'; roundRect(ctx, x - bh * 0.06, y - bh * 0.06, bw + bh * 0.12, bh * 1.12, rad * 1.2); ctx.fill();
+    ctx.fillStyle = '#b85400'; roundRect(ctx, x - bh * 0.02, y - bh * 0.02, bw + bh * 0.04, bh * 1.04, rad); ctx.fill();
+    ctx.fillStyle = '#0b0b0b'; roundRect(ctx, x + bh * 0.02, y + bh * 0.02, bw - bh * 0.04, bh * 0.96, rad * 0.9); ctx.fill();
+    // ícone do fantasma que pegou
+    const is = bh * 0.7, ix = x + bw - is - bh * 0.42, iy = -is / 2;
+    ctx.fillStyle = col; roundRect(ctx, ix - is * 0.06, iy - is * 0.06, is * 1.12, is * 1.12, is * 0.2); ctx.fill();
+    ctx.fillStyle = '#111'; roundRect(ctx, ix + is * 0.04, iy + is * 0.04, is * 0.92, is * 0.92, is * 0.16); ctx.fill();
+    ctx.save(); ctx.translate(ix + is / 2, iy + is / 2); const k = is * 0.78 / TS; ctx.scale(k, k);
+    drawGhost(ctx, 0, 0, 4, col, S.time, {}); ctx.restore();
+    const ps = bh * 0.2;
+    arcadeText(tr('P') + (c + 1), ix + is + ps * 0.95, iy + is - ps * 0.2, ps, col, shade(col, -0.25), '#000');
+    // texto
+    const tx = (x + ix) / 2, fs = Math.min(bh * 0.3, (ix - x - bh * 0.4) / 7);
+    const shine = 0.5 + 0.5 * Math.sin(el * 9);
+    arcadeText(tr('excellent'), tx, 0, fs, '#fff9b0', shine > 0.5 ? '#ffc21a' : '#ffae00', '#3a1600');
+    ctx.restore();
+  }
   function overlay(S, ctxOpts) {
     const msgs = [];
     const pcol = PLAYER_COLORS[S.pac];
@@ -1218,8 +1249,7 @@ const Render = (() => {
           msgs.push({ t: tr('bonusFor', PAC_BONUS, whoOf(S, n)), c: '#fff', s: 0.8 });
         }
       } else if (S.mode === 'versus' && c != null) {
-        msgs.push({ t: tr('caught', whoOf(S, c)), c: PLAYER_COLORS[c], s: 1.1 });
-        msgs.push({ t: `+${PAC_BONUS}`, c: '#fff', s: 0.9 });
+        excellent(S, c, (S.info.caughtDur || 1.8) - S.phaseTimer); return;
       } else msgs.push({ t: tr('caughtSolo'), c: '#ff5555', s: 1.2 });
     } else if (S.phase === 'cleared') {
       msgs.push({ t: tr('cleared'), c: '#7dffb0', s: 1.2 });
@@ -1329,7 +1359,7 @@ const Render = (() => {
     if (vertical) {
       const s = Math.min(r.w * 0.11, r.h * 0.06);
       if (classic) badge(tr('levelW'), S.level, r.x + r.w / 2, r.y + r.h * 0.015, s);
-      else goalBadge(S, r.x + r.w / 2, r.y + r.h * 0.015, s);
+      else goalBadge(S, r.x + r.w / 2, r.y + r.h * 0.015, s, true);
       const top = r.y + s * 2.1 + r.h * 0.03, pad = r.w * 0.06;
       const n = classic ? 2 : 4, gap = r.h * 0.02;
       const ch = Math.min((r.y + r.h - top - pad - gap * (n - 1)) / n, r.w * 0.5);
@@ -1345,7 +1375,7 @@ const Render = (() => {
       const pad = r.h * 0.05, bw = r.w * 0.22;
       const s = Math.min(bw * 0.2, r.h * 0.2);
       if (classic) badge(tr('levelW'), S.level, r.x + bw / 2 + pad, r.y + r.h / 2 - s * 0.95, s);
-      else goalBadge(S, r.x + bw / 2 + pad, r.y + r.h / 2 - s * 0.95, s);
+      else goalBadge(S, r.x + bw / 2 + pad, r.y + r.h / 2 - s * 0.95, s, true);
       const gx = r.x + bw + pad * 2, gw = r.x + r.w - pad - gx;
       const cols = classic ? 1 : 2, rows = 2, gap = pad * 0.6;
       const cw = (gw - gap * (cols - 1)) / cols, ch = (r.h - pad * 2 - gap) / rows;
@@ -1985,7 +2015,29 @@ const Render = (() => {
     ctx.restore();
   }
   // placa da meta no topo (rótulo + número numa caixa)
-  function goalBadge(S, cx, y, s) { badge(tr('goalW'), S.target, cx, y, s); }
+  function goalBadge(S, cx, y, s, noFruit) { badge(tr('goalW'), S.target, cx, y, s); if (!noFruit) fruitBox(S, cx, y + s * 1.98, s * 1.4); }
+  // quadrinho com a fruta, embaixo da pontuação, enquanto ela estiver no mapa
+  function fruitBox(S, cx, y, bs) {
+    const f = S.fruit;
+    if (!f || (S.phase !== 'play' && S.phase !== 'freeze')) return;
+    if (f.t != null && f.t < 2 && Math.floor(S.time * 6) % 2) return; // pisca quando está para sumir
+    ctx.save();
+    const x = cx - bs / 2, rad = bs * 0.2;
+    ctx.fillStyle = '#ffd21f'; roundRect(ctx, x - bs * 0.07, y - bs * 0.07, bs * 1.14, bs * 1.14, rad * 1.2); ctx.fill();
+    ctx.fillStyle = '#7a3a00'; roundRect(ctx, x - bs * 0.02, y - bs * 0.02, bs * 1.04, bs * 1.04, rad); ctx.fill();
+    const gr = ctx.createLinearGradient(0, y, 0, y + bs); gr.addColorStop(0, '#2a5fc0'); gr.addColorStop(1, '#122d6a');
+    ctx.fillStyle = gr; roundRect(ctx, x + bs * 0.03, y + bs * 0.03, bs * 0.94, bs * 0.94, rad * 0.8); ctx.fill();
+    // brilhinhos
+    ctx.fillStyle = '#fff';
+    for (let k = 0; k < 3; k++) {
+      const a = S.time * 2 + k * 2.1, sx = cx + Math.cos(a) * bs * 0.33, sy = y + bs / 2 + Math.sin(a * 1.3) * bs * 0.33;
+      const r = bs * 0.035 * (1 + Math.sin(S.time * 8 + k));
+      ctx.fillRect(sx - r, sy - r * 0.25, r * 2, r * 0.5); ctx.fillRect(sx - r * 0.25, sy - r, r * 0.5, r * 2);
+    }
+    ctx.translate(cx, y + bs / 2); const k = bs * 0.62 / (TS * 0.64); ctx.scale(k, k);
+    drawFruit(ctx, 0, 0, f.type, S.time);
+    ctx.restore();
+  }
   function badge(label, value, cx, y, s) {
     arcadeText(label, cx, y + s * 0.42, s * 0.62, '#ffe66b', '#ff9a1c');
     ctx.save();
@@ -2291,7 +2343,7 @@ const Render = (() => {
       const fs = Math.max(7, Math.min(13, lo.rx * 0.22));
       ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       let t = tr('youShort'), c = '#ffe066';
-      if (e && e.eagle) { t = tr('eagle'); c = Math.floor(S.time * 3) % 2 ? '#ffe066' : '#fff'; }
+      if (e && e.eagle) { t = Math.ceil(e.eagleT || 0) + 's'; c = Math.floor(S.time * 3) % 2 ? '#ffe066' : '#fff'; }
       else if (me !== S.pac && e && e.fright && S.power > 0) { t = Math.ceil(S.power) + 's'; c = '#9db4ff'; }
       ctx.fillStyle = c; ctx.fillText(t, lo.x, lo.y + lo.ry * 0.62);
     });
@@ -2327,19 +2379,34 @@ const Render = (() => {
     return mapR;
   }
   // monta as duas "telas": deitado lado a lado, em pé uma em cima da outra
-  function dsScreen(S, layout) {
-    const AH = H - (layout.bottom || 0);
+  function dsPane(S, A, me, side) {
     let topR, botR;
-    if (W >= AH * 1.1) { const tw = Math.round(W * 0.53); topR = { x: 0, y: 0, w: tw, h: AH }; botR = { x: tw, y: 0, w: W - tw, h: AH }; }
-    else { const th = Math.round(AH * 0.5); topR = { x: 0, y: 0, w: W, h: th }; botR = { x: 0, y: th, w: W, h: AH - th }; }
-    const G = dsTop(S, topR, layout.me);
-    const mapR = dsBottom(S, botR, layout.me);
+    if (A.w >= A.h * (side || 1.1)) { const tw = Math.round(A.w * 0.53); topR = { x: A.x, y: A.y, w: tw, h: A.h }; botR = { x: A.x + tw, y: A.y, w: A.w - tw, h: A.h }; }
+    else { const th = Math.round(A.h * 0.5); topR = { x: A.x, y: A.y, w: A.w, h: th }; botR = { x: A.x, y: A.y + th, w: A.w, h: A.h - th }; }
+    const G = dsTop(S, topR, me);
+    const mapR = dsBottom(S, botR, me);
     ctx.fillStyle = '#7a3a00';
-    if (botR.x > 0) ctx.fillRect(botR.x - 2, 0, 4, AH); else ctx.fillRect(0, botR.y - 2, W, 4);
+    if (botR.x > A.x) ctx.fillRect(botR.x - 2, A.y, 4, A.h); else ctx.fillRect(A.x, botR.y - 2, A.w, 4);
     // destinos dos fantasmas na animação de troca
     const targets = {};
-    if (!G.eater) { targets[layout.me] = G.circle; G.others.forEach((p, k) => { const o = G.ovals[k]; if (o) targets[p] = { x: o.x, y: o.y, r: o.rx }; }); }
-    return { mapR, targets };
+    if (!G.eater) { targets[me] = G.circle; G.others.forEach((p, k) => { const o = G.ovals[k]; if (o) targets[p] = { x: o.x, y: o.y, r: o.rx }; }); }
+    return { mapR, targets, G };
+  }
+  function dsScreen(S, layout) {
+    return dsPane(S, { x: 0, y: 0, w: W, h: H - (layout.bottom || 0) }, layout.me);
+  }
+  // modo local com tela dividida: à esquerda a tela do Comilão, à direita a dos fantasmas (que se veem e se ajudam)
+  function dsLocal(S, layout) {
+    let a, b;
+    if (W >= H) { const hw = Math.floor(W / 2); a = { x: 0, y: 0, w: hw - 3, h: H }; b = { x: hw + 3, y: 0, w: W - hw - 3, h: H }; }
+    else { const hh = Math.floor(H / 2); a = { x: 0, y: 0, w: W, h: hh - 3 }; b = { x: 0, y: hh + 3, w: W, h: H - hh - 3 }; }
+    let gm = layout.ghostMe;
+    if (gm == null || gm === S.pac || S.players[gm].kind === 'none') gm = [0, 1, 2, 3].find(i => i !== S.pac && S.players[i].kind !== 'none');
+    const E = dsPane(S, a, S.pac, 1.6);
+    const Gh = gm != null ? dsPane(S, b, gm, 1.6) : null;
+    ctx.fillStyle = '#000';
+    if (b.x > 0) ctx.fillRect(a.x + a.w, 0, b.x - a.x - a.w, H); else ctx.fillRect(0, a.y + a.h, W, b.y - a.y - a.h);
+    return { mapR: E.mapR, targets: Gh ? Gh.targets : {} };
   }
 
 
@@ -2466,6 +2533,9 @@ const Render = (() => {
       }
     } else if (L === 'ds') {
       const D = dsScreen(S, layout);
+      eaterRect = D.mapR; dsTargets = D.targets; ghostRect = null;
+    } else if (L === 'dslocal') {
+      const D = dsLocal(S, layout);
       eaterRect = D.mapR; dsTargets = D.targets; ghostRect = null;
     } else if (L === 'ghosts') {
       ghostGrid(S, full, layout);

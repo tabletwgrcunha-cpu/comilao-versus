@@ -751,7 +751,7 @@
     const w = S.maze.w;
     o.e.forEach((a, i) => {
       const e = S.ents[i];
-      e.tx = a[0]; e.ty = a[1]; e.dir = a[2]; e.gs = a[3]; e.fright = !!a[4]; e.eagle = !!a[5];
+      e.tx = a[0]; e.ty = a[1]; e.dir = a[2]; e.gs = a[3]; e.fright = !!a[4]; e.eagle = !!a[5]; e.eagleT = a[5] || 0;
       e.role = S.players[i].kind === 'none' ? 'off' : i === o.pac ? 'pac' : 'ghost';
       if (S._fresh || prevPac !== o.pac || Math.abs(wrapDx(e.tx - e.x, w)) > 3 || Math.abs(e.ty - e.y) > 3) { e.x = e.tx; e.y = e.ty; }
     });
@@ -813,7 +813,7 @@
     const o = {
       t: 's', ph: g.phase, pt: +g.phaseTimer.toFixed(2), pac: g.pac, pw: +g.power.toFixed(2), pm: g.powerMax,
       mz: g.mazeIndex, lv: g.level, li: g.lives, rd: g.round, tg: g.target, th: g.theme,
-      e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0, e.eagle ? 1 : 0]),
+      e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0, e.eagle ? Math.max(1, Math.ceil(e.eagleT || 1)) : 0]),
       sc: g.players.map(p => p.score), kd: g.players.map(p => p.kind === 'none' ? 2 : p.kind === 'bot' ? 0 : 1),
       fr: g.fruit ? [g.fruit.x, g.fruit.y, g.fruit.type] : 0,
       inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo, f: g.info.swapFrom, n: g.info.newPac, d: g.info.drawn ? 1 : 0, cd: g.info.caughtDur, tk: g.info.tk, g: g.info.gain, sp: g.info.swapPrev, hv: g.info.hdev },
@@ -881,7 +881,7 @@
     const humans = slots.filter(s => s.type === 'local').length;
     const pacHuman = slots[S.pac].type === 'local';
     if (humans === 0) return { type: 'split' };
-    if (pacHuman) return humans > 1 ? { type: 'split' } : { type: 'full', bottom: touchBottom };
+    if (pacHuman) return humans > 1 ? { type: 'dslocal', ghostMe: slots.findIndex((sl, i) => i !== S.pac && sl.type === 'local') } : { type: 'full', bottom: touchBottom };
     return { type: 'ghosts' };
   }
 
