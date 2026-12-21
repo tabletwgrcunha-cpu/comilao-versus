@@ -352,6 +352,10 @@ const Arcade = (() => {
       return;
     }
     if (g.gs === GS_EYES) {
+      // segurança: se os olhos demorarem demais para chegar, entram direto na casa
+      g.eyesT = (g.eyesT || 0) + h;
+      if (g.eyesT > 9) { g.gs = GS_ENTER; g.x = m.door.x; g.y = m.door.y - 0.5; g.dir = 0; return; }
+      if (Math.abs(g.x - Math.round(g.x)) > 1e-4 && Math.abs(g.y - Math.round(g.y)) > 1e-4) { g.x = Math.round(g.x); g.y = Math.round(g.y); }
       moveEnt(g, sp, ghostCan(g), (e, cx, cy) => {
         if (cx === m.door.x && cy === m.door.y) { e.gs = GS_ENTER; e.dir = 0; e.next = 0; return; }
         let best = 0, bd = 1e9;
@@ -367,6 +371,24 @@ const Arcade = (() => {
     }
     if (g.rev && g.dir) { g.dir = OPP[g.dir]; g.next = g.dir; g.rev = false; }
     moveEnt(g, sp, ghostCan(g), (e, cx, cy) => { e.next = ghostAI(e, cx, cy); });
+  }
+
+  // fantasma comido vira olhinhos. Se estava saindo/entrando da casa (fora da grade),
+  // vai direto para dentro; senão, encaixa na grade para os olhos acharem a porta.
+  function toEyes(g) {
+    const m = A.maze;
+    g.fright = false; g.rev = false; g.seek = false; g.eyesT = 0;
+    if (g.gs === GS_LEAVING || g.gs === GS_HOUSE || g.gs === GS_ENTER || (Math.abs(g.x - m.door.x) < 0.6 && g.y > m.door.y - 1)) {
+      g.gs = GS_ENTER; g.x = m.door.x; g.dir = 0; g.next = 0;
+      if (g.y > m.houseY) g.y = m.houseY;
+      return;
+    }
+    g.gs = GS_EYES;
+    const offX = Math.abs(g.x - Math.round(g.x)) > 1e-4, offY = Math.abs(g.y - Math.round(g.y)) > 1e-4;
+    if (offX && offY) { g.x = Math.round(g.x); g.y = Math.round(g.y); }
+    else if (offY && (g.dir === 3 || g.dir === 4 || !g.dir)) g.y = Math.round(g.y);
+    else if (offX && (g.dir === 1 || g.dir === 2 || !g.dir)) g.x = Math.round(g.x);
+    if (A.maze.tile(Math.round(g.x), Math.round(g.y)) === T_WALL) { g.x = Math.round(g.x); g.y = Math.round(g.y); }
   }
 
   // ------------------------------------------------------------------ megafantasma
@@ -391,7 +413,7 @@ const Arcade = (() => {
     const gd = A.ghosts.find(x => x.gold);
     if (gd && gd.merged) {
       gd.merged = false; gd.x = Math.round(o.x); gd.y = Math.round(o.y);
-      if (eaten) { gd.gs = GS_EYES; gd.dir = 0; }
+      if (eaten) { gd.gs = GS_ACTIVE; gd.dir = 0; toEyes(gd); }
       else { gd.gs = GS_ACTIVE; gd.dir = OPP[o.dir] || 3; gd.next = gd.dir; gd.fright = true; }
     }
     A.megaCD = 18;
@@ -432,7 +454,7 @@ const Arcade = (() => {
         if (b.hp <= 0) {
           b.dead = true; A.phase = 'bossdown'; A.phaseT = 3.6; A.power = 0;
           Sfx.stopSiren(); Sfx.clear();
-          for (const g of A.ghosts) { g.gs = GS_EYES; g.fright = false; }
+          for (const g of A.ghosts) toEyes(g);
         }
         return;
       }
@@ -513,7 +535,7 @@ const Arcade = (() => {
         if (g.gold) {
           // o dourado é sempre comestível: comer ele assusta todos os outros
           addScore(e.p, 500); popup(g.x, g.y, '500', GOLD); gainCredit(g.x, g.y);
-          g.gs = GS_EYES; g.eatenT = 0.5; g.seek = false; A.freeze = 0.5; Sfx.eatGhost();
+          toEyes(g); g.eatenT = 0.5; A.freeze = 0.5; Sfx.eatGhost();
           unlock('gold'); unlock('firstBite');
           startPower(true);
           continue;
@@ -522,7 +544,7 @@ const Arcade = (() => {
           let pts = GHOST_PTS[Math.min(A.combo, 3)]; A.combo++;
           if (g.mega > 0) { pts = 3000; splitMega(g, true); unlock('mega'); }
           addScore(e.p, pts); popup(g.x, g.y, '' + pts, '#7fe9ff'); gainCredit(g.x, g.y);
-          g.fright = false; g.gs = GS_EYES; g.eatenT = 0.6; g.rev = false;
+          toEyes(g); g.eatenT = 0.6;
           A.freeze = 0.6; Sfx.eatGhost();
           unlock('firstBite'); if (A.combo >= 4) unlock('combo4');
         } else {
@@ -578,6 +600,7 @@ const Arcade = (() => {
       }
       return;
     }
+    if (A.phase === 'continue') { stepContinue(h); return; }
     if (A.phase === 'ending' || A.phase === 'gameover') {
       A.phaseT -= h;
       if (A.phaseT <= 0 && !A.overSent) { A.overSent = true; if (onOver) onOver(summary()); }
@@ -637,7 +660,25 @@ const Arcade = (() => {
       }
     }
   }
-  function gameOver() { A.phase = 'gameover'; A.phaseT = remix() ? 2.5 : 3; A.overSent = false; saveHi(); Sfx.stopSiren(); }
+  function gameOver() {
+    Sfx.stopSiren();
+    // Remix: o jogo não para — pergunta na hora se quer continuar (▲ sim, ▼ não)
+    if (remix() && !A.ended) { A.phase = 'continue'; A.phaseT = 10; A.contDelay = 0.8; A.contPrev = true; return; }
+    A.phase = 'gameover'; A.phaseT = 3; A.overSent = false; saveHi();
+  }
+  function declineContinue() { A.phase = 'gameover'; A.phaseT = 1.2; A.overSent = false; A.declined = true; saveHi(); }
+  function stepContinue(h) {
+    A.phaseT -= h; A.contDelay -= h;
+    if (credits <= 0) { if (A.phaseT < 8) declineContinue(); return; }
+    let d = 0;
+    for (const p of A.players) d = d || Input.read(p.dev);
+    d = d || Input.read('any');
+    const fresh = d && !A.contPrev && A.contDelay <= 0;
+    A.contPrev = !!d;
+    if (fresh && d === 1) { continueGame(); return; }
+    if (fresh && d === 2) { declineContinue(); return; }
+    if (A.phaseT <= 0) declineContinue();
+  }
   function saveHi() {
     const best = Math.max(...A.players.map(p => p.score));
     if (best > A.hi) { A.hi = best; store.set('cv-hi-' + A.game, best); }
@@ -645,17 +686,22 @@ const Arcade = (() => {
   function summary() {
     return {
       game: A.game, level: A.level, ended: A.ended, scores: A.players.map(p => ({ score: p.score, color: p.color })), hi: A.hi,
-      credits, crEarned: A.crEarned, canContinue: remix() && !A.ended && credits > 0,
+      credits, crEarned: A.crEarned, canContinue: false,
     };
   }
-  // Remix: gasta 1 crédito e continua do mesmo round, com as bolinhas que sobraram
+  // Remix: gasta 1 crédito e continua exatamente de onde parou (fantasmas e bolinhas
+  // ficam como estavam); os Comilões renascem piscando
   function continueGame() {
     if (!A || !remix() || credits <= 0 || A.ended) return false;
     addCredits(-1); A.continues++;
-    for (const p of A.players) p.lives = 3;
-    resetPositions();
-    if (A.boss) { A.boss.x = A.maze.door.x; A.boss.y = 5; A.boss.inv = 2; }
-    A.phase = 'ready'; A.phaseT = 2.5; A.overSent = false;
+    A.eaters = A.players.map((p, i) => {
+      p.lives = 3;
+      const s = startPos(i);
+      return { x: s.x, y: s.y, dir: 0, next: 0, face: i ? 4 : 3, p: i, alive: true, deadT: 0, inv: 3 };
+    });
+    if (A.boss) A.boss.inv = Math.max(A.boss.inv, 1.5);
+    A.phase = 'play'; A.overSent = false;
+    Sfx.life();
     return true;
   }
 
@@ -960,6 +1006,18 @@ const Arcade = (() => {
     }
     if (A.phase === 'ready' && A.outNote >= 0) txt(tr('arcP', A.outNote + 1) + ' GAME OVER', cx, dyM + (A.maze.door.y - 2.3) * tile, A.players[A.outNote].color, s1);
     if (A.phase === 'gameover') txt('GAME OVER', cx, dyM + (A.maze.door.y + 6) * tile, '#ff3b3b', s1);
+    if (A.phase === 'continue') {
+      const bw = Math.min(dw * 0.9, s1 * 26), bh2 = s1 * 9.8, bx = cx - bw / 2, byy = dy + dh / 2 - bh2 / 2;
+      ctx.fillStyle = '#000000d0'; ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, byy, bw, bh2, 10) : ctx.rect(bx, byy, bw, bh2); ctx.fill(); ctx.stroke();
+      txt(tr('contQ'), cx, byy + s1 * 1.6, '#ffffff', s1 * 1.1);
+      if (credits > 0) {
+        txt(String(Math.max(0, Math.ceil(A.phaseT))), cx, byy + s1 * 3.6, '#ff3b3b', s1 * 1.6);
+        txt(tr('contYes'), cx, byy + s1 * 5.7, '#7fff8a', s1 * 0.8);
+        txt(tr('contNo'), cx, byy + s1 * 7.3, '#ff8a8a', s1 * 0.8);
+      } else txt(tr('noCredits'), cx, byy + s1 * 4.8, '#ff8a8a', s1 * 0.6);
+      txt(tr('crN', credits), cx, byy + bh2 - s1 * 0.9, GOLD, s1 * 0.6);
+    }
     if (A.phase === 'bossdown') txt(tr('bossDown'), cx, dyM + 9 * tile, '#ffd23b', s1 * 1.1);
     // jogador fora (Remix, com o outro ainda jogando)
     if (remix() && two && A.phase === 'play') {

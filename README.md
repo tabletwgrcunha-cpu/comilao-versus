@@ -7,7 +7,7 @@ Quem pegar o Comilão rouba os 1600 pontos dele e vira o novo Comilão. Vence qu
 Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 
 ## Coletânea
-O jogo abre num menu para escolher entre:
+O jogo abre num menu para escolher entre (nesta ordem): Clássico, Remix e Versus.
 - **Comilão Versus**: o jogo de sempre (abre o menu do Versus).
 - **Comilão Clássico**: arcade em pixel art (8-bit ou 32 bits), sem 3D.
   - Labirinto fixo original, Comilão verde e 4 fantasmas com personalidades:
@@ -32,7 +32,10 @@ O jogo abre num menu para escolher entre:
     - Derrotar o Rei leva ao final com créditos.
   - **Morte:** a fase não reinicia. Quem morre renasce no começo com uns segundos piscando, e o jogo continua, mesmo com 1 jogador. Com 2, quem ficar sem vidas sai e o outro segue.
   - **Créditos:** cada fantasma comido dá **+1 crédito**, e as **conquistas** (Primeira Mordida, Caçador Dourado, Gigante Abatido, Combo Total, Sem Arranhão, Rei Derrubado, De Primeira…) dão créditos extras.
-    - No game over, **1 crédito continua** do mesmo round, com as bolinhas que sobraram. Sem créditos, não dá para continuar.
+    - O Remix não para: no game over aparece **CONTINUAR?** com contagem de 10 s.
+      - **▲ cima:** gasta 1 crédito e continua exatamente de onde parou (fantasmas e bolinhas como estavam).
+      - **▼ baixo:** recusa e é game over.
+      - Sem créditos, não dá para continuar.
     - Créditos e conquistas ficam salvos no aparelho (tela 🏆 CONQUISTAS).
 
 ## Modos

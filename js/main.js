@@ -241,7 +241,7 @@
     const remixOver = sum.game === 'remix' && !sum.ended;
     $('#btnArcCont').style.display = remixOver && sum.canContinue ? 'block' : 'none';
     $('#btnArcCont').textContent = tr('contBtn', sum.credits);
-    $('#arcNoCr').style.display = remixOver && !sum.canContinue ? 'block' : 'none';
+    $('#arcNoCr').style.display = remixOver && sum.credits <= 0 ? 'block' : 'none';
     $('#arcNoCr').textContent = tr('noCredits');
     show('scr-arcover');
   };
