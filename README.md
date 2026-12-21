@@ -9,7 +9,9 @@ Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 ## Coletânea
 Na primeira vez, o jogo pergunta **onde você vai jogar: computador ou celular**. Dá para trocar depois em Configurações → Aparelho.
 - **Computador:** teclado ou controle, sem direcional na tela. Todos os modos aparecem.
-- **Celular:** direcional na tela e **deslizar o dedo** em qualquer lugar da tela para mover. Ficam escondidas as opções que precisam de teclado ou TV (Versus Local na mesma tela, Modo Celular TV + celular, 2 jogadores no Clássico/Remix).
+- **Celular:** direcional na tela e **deslizar o dedo** em qualquer lugar da tela para mover.
+  - **Giro automático:** o jogo segue o jeito que você segura o celular (em pé ou deitado), sem precisar do botão GIRAR TELA. Usa o sensor do celular quando o navegador não gira sozinho; no iPhone ele pede permissão ao escolher CELULAR.
+  - No Modo Celular (TV + celular), quem vira o Comilão só precisa virar o celular em pé: o jogo começa sozinho (o botão COMEÇAR continua lá). Ficam escondidas as opções que precisam de teclado ou TV (Versus Local na mesma tela, Modo Celular TV + celular, 2 jogadores no Clássico/Remix).
 
 O jogo abre num menu para escolher entre (nesta ordem): Clássico, Remix e Versus.
 - **Comilão Versus**: o jogo de sempre (abre o menu do Versus).

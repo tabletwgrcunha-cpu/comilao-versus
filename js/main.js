@@ -12,6 +12,8 @@
     document.body.classList.toggle('touch', mob);
     document.body.classList.toggle('mobile', mob);
     document.body.classList.toggle('pc', !mob);
+    if (!mob && Viewport.rotated) Viewport.toggle(); // no computador não gira
+    else Viewport.follow();
   }
   let devChoice = null;
   try { devChoice = localStorage.getItem('cv-device'); } catch (e) {}
@@ -88,7 +90,7 @@
   document.querySelectorAll('[data-dev]').forEach(b => b.addEventListener('click', () => {
     Sfx.unlock(); Sfx.click();
     setDevice(b.dataset.dev);
-    if (b.dataset.dev === 'mobile' && !document.fullscreenElement) try { fullscreen(); } catch (e) {}
+    if (b.dataset.dev === 'mobile') { Viewport.askSensor(); if (!document.fullscreenElement) try { fullscreen(); } catch (e) {} }
     show('scr-hub');
   }));
   $('#setDevice').onchange = () => { setDevice($('#setDevice').value); Sfx.click(); };
@@ -1072,7 +1074,7 @@
     const to = S.info.swapTo, from = S.info.swapFrom;
     if (ptShownFor !== to) {
       ptShownFor = to;
-      el._t0 = now;
+      el._t0 = now; el._sawNotUp = false;
       $('#ptName').textContent = tr('playerN', to + 1, pname(to).toUpperCase());
       $('#ptFrom').textContent = from != null ? tr('passedTo', from + 1) : tr('firstPac');
       $('#ptGo').disabled = false; $('#ptGo').textContent = tr('startBtn');
@@ -1081,6 +1083,10 @@
       Input.resetTouch();
     }
     const t = now / 1000, tt = (now - (el._t0 || now)) / 1000;
+    // virou o celular em pé? começa sozinho, sem precisar tocar no botão
+    // (precisa ter visto o celular fora da posição em pé depois que a tela apareceu)
+    if (Viewport.pose && Viewport.pose !== 'up') el._sawNotUp = true;
+    if (!$('#ptGo').disabled && tt > 1.2 && el._sawNotUp && Viewport.pose === 'up' && Viewport.poseFor > 500) $('#ptGo').click();
     pxBackground($('#ptBg'), PLAYER_COLORS[to], t, true);
     const c = $('#ptCanvas'), g = pxScene(c);
     const col = PLAYER_COLORS[to], W = c.width, gy = 34;

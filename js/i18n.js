@@ -62,7 +62,7 @@ const I18N = (() => {
     quit: 'QUIT TO MENU',
     piP1: 'You don\'t need the phone now.<br>Put it down and watch!',
     piP2: 'When a player becomes the Chomper, the phone vibrates and lets you know.',
-    ptP: 'YOU ARE THE CHOMPER!<br>Hold the phone upright and eat everything.',
+    ptP: 'YOU ARE THE CHOMPER!<br>Turn the phone upright: the game starts by itself.',
     hSettings: 'SETTINGS',
     language: 'LANGUAGE',
     sound: 'SOUND',
