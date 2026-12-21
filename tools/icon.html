@@ -4,62 +4,117 @@
 </head><body>
 <canvas id="icon" width="512" height="512"></canvas>
 <canvas id="cover" width="630" height="500"></canvas>
-<script src="../js/maze.js"></script><script src="../js/input.js"></script><script src="../js/viewport.js"></script>
-<script src="../js/game.js"></script><script src="../js/render.js"></script>
+<script src="../js/i18n.js"></script><script src="../js/maze.js"></script><script src="../js/input.js"></script><script src="../js/viewport.js"></script>
+<script src="../js/game.js"></script><script src="../js/pixel.js"></script><script src="../js/gba.js"></script><script src="../js/render.js"></script>
 <script>
-// Gera o ícone e a capa com os personagens do jogo
+// Gera o ícone e a capa da Coletânea Comilão:
+// Comilão verde (Clássico) caçando o fantasma dourado (Remix), o Rei Fantasma de coroa ao fundo
+// e fantasmas nos 3 estilos de gráfico (moderno, 8-bit e 32 bits).
+const GREEN = '#3bd16f', GOLD = '#ffd23b', KING = '#b04dff';
 function bg(g, w, h, rad) {
   g.save();
   g.beginPath(); g.roundRect(0, 0, w, h, rad); g.clip();
   const grd = g.createRadialGradient(w / 2, h * 0.45, 10, w / 2, h / 2, Math.max(w, h) * 0.75);
-  grd.addColorStop(0, '#3a1f8a'); grd.addColorStop(0.55, '#170c45'); grd.addColorStop(1, '#07031a');
+  grd.addColorStop(0, '#2c1a7a'); grd.addColorStop(0.55, '#140a3e'); grd.addColorStop(1, '#06031a');
   g.fillStyle = grd; g.fillRect(0, 0, w, h);
-  // paredes neon do labirinto ao fundo
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  const lines = [[[0.08,0.16],[0.34,0.16],[0.34,0.3]], [[0.92,0.16],[0.66,0.16],[0.66,0.3]], [[0.08,0.84],[0.3,0.84]], [[0.92,0.84],[0.7,0.84]],
-                 [[0.08,0.3],[0.08,0.7]], [[0.92,0.3],[0.92,0.7]], [[0.44,0.92],[0.56,0.92]]];
-  for (const [lw, col] of [[w * 0.05, '#8b5cff'], [w * 0.05 - 7, '#1a0f3d']]) {
-    g.strokeStyle = col; g.lineWidth = lw; g.shadowColor = '#8b5cff'; g.shadowBlur = col === '#8b5cff' ? 18 : 0;
-    for (const L of lines) { g.beginPath(); L.forEach(([x, y], i) => i ? g.lineTo(x * w, y * h) : g.moveTo(x * w, y * h)); g.stroke(); }
+  // paredes do labirinto com altura (como na visão inclinada do Remix)
+  const walls = [[0.06, 0.13, 0.3, 0.05], [0.64, 0.13, 0.3, 0.05], [0.06, 0.13, 0.05, 0.3], [0.89, 0.13, 0.05, 0.3],
+                 [0.06, 0.82, 0.26, 0.05], [0.68, 0.82, 0.26, 0.05], [0.42, 0.9, 0.16, 0.05]];
+  for (const [x, y, ww, hh] of walls) {
+    const X = x * w, Y = y * h, Wd = ww * w, Hd = hh * h, d = Math.min(w, h) * 0.022;
+    g.fillStyle = '#3d1f8f'; g.beginPath(); g.roundRect(X, Y + d, Wd, Hd, 6); g.fill();      // frente do muro
+    g.shadowColor = '#8b5cff'; g.shadowBlur = 16;
+    g.fillStyle = '#8b5cff'; g.beginPath(); g.roundRect(X, Y, Wd, Hd, 6); g.fill();          // topo
+    g.shadowBlur = 0;
+    g.fillStyle = '#b79bff'; g.fillRect(X + 4, Y + 3, Wd - 8, Math.max(2, Hd * 0.18));         // brilho
   }
-  g.shadowBlur = 0;
   g.restore();
 }
-function chars(g, cx, cy, S, t) {
-  // trilha de bolinhas e superbolinha
+function crown(g, x, y, w) {
+  const h = w * 0.55;
+  g.save(); g.translate(x, y);
+  g.fillStyle = GOLD; g.strokeStyle = '#7a4a00'; g.lineWidth = Math.max(2, w / 18);
+  g.beginPath();
+  g.moveTo(-w / 2, h / 2); g.lineTo(-w / 2, -h / 4); g.lineTo(-w / 4, h / 8); g.lineTo(0, -h / 2); g.lineTo(w / 4, h / 8); g.lineTo(w / 2, -h / 4); g.lineTo(w / 2, h / 2);
+  g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#ff3b6b'; g.beginPath(); g.arc(0, h * 0.18, w * 0.08, 0, Math.PI * 2); g.fill();
+  g.restore();
+}
+function sprite(g, spr, x, y, h) {
+  const k = h / spr.height;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(spr, Math.round(x - spr.width * k / 2), Math.round(y - spr.height * k / 2), spr.width * k, spr.height * k);
+  g.imageSmoothingEnabled = true;
+}
+function ghostV(g, x, y, size, color, dir, st) {
+  g.save(); g.translate(x, y); const k = size / (TS * 0.46); g.scale(k, k);
+  Render.drawGhost(g, 0, 0, dir, color, 0.3, st || {}); g.restore();
+}
+function scene(g, cx, cy, S) {
+  // Rei Fantasma gigante ao fundo, com coroa
+  g.save(); g.globalAlpha = 0.95;
+  ghostV(g, cx + S * 0.5, cy - S * 0.48, S * 0.34, KING, 3);
+  g.restore();
+  crown(g, cx + S * 0.5, cy - S * 0.88, S * 0.34);
+  // fantasma 8-bit (Clássico) e 32 bits (Remix) nos cantos
+  sprite(g, Pix.ghost('#ff3b3b', 4, 0, 'n'), cx - S * 0.72, cy - S * 0.42, S * 0.42);
+  sprite(g, Gba.ghost('#ff79d6', 1, 1, 'n'), cx - S * 0.64, cy + S * 0.42, S * 0.42);
+  ghostV(g, cx + S * 0.55, cy + S * 0.55, S * 0.18, '#3b8bff', 3);
+  // bolinhas até o fantasma dourado
   g.fillStyle = '#ffe9c7';
-  for (let i = 1; i <= 3; i++) g.fillRect(cx + S * (0.3 + i * 0.15) - S * 0.025, cy - S * 0.025, S * 0.05, S * 0.05);
-  g.beginPath(); g.arc(cx + S * 0.9, cy, S * 0.065, 0, Math.PI * 2); g.fill();
-  // fantasmas espiando atrás
-  const gh = [[1, -0.66, -0.42, 4], [2, -0.74, 0.34, 4], [3, 0.42, 0.62, 1]];
-  for (const [p, dx, dy, dir] of gh) {
-    g.save(); g.translate(cx + dx * S, cy + dy * S); const k = (S * 0.2) / (TS * 0.46); g.scale(k, k);
-    Render.drawGhost(g, 0, 0, dir, PLAYER_COLORS[p], t + p, {}); g.restore();
-  }
-  // brilho atrás do comilão
+  for (let i = 1; i <= 2; i++) g.fillRect(cx + S * (0.28 + i * 0.13) - S * 0.025, cy - S * 0.025, S * 0.05, S * 0.05);
+  // fantasma dourado (sempre azul e comestível), com brilho dourado
+  g.save(); g.shadowColor = GOLD; g.shadowBlur = S * 0.12;
+  ghostV(g, cx + S * 0.8, cy + S * 0.02, S * 0.17, GOLD, 3, { fright: true });
+  g.restore();
+  // Comilão verde no centro
   const glow = g.createRadialGradient(cx, cy, S * 0.1, cx, cy, S * 0.62);
-  glow.addColorStop(0, '#ff3b3b66'); glow.addColorStop(1, '#ff3b3b00');
+  glow.addColorStop(0, '#3bd16f66'); glow.addColorStop(1, '#3bd16f00');
   g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, S * 0.62, 0, Math.PI * 2); g.fill();
-  g.save(); g.translate(cx, cy); const k = (S * 0.33) / (TS * 0.47); g.scale(k, k);
-  Render.drawEater(g, 0, 0, 4, PLAYER_COLORS[0], t, null); g.restore();
+  g.save(); g.translate(cx, cy); const k = (S * 0.34) / (TS * 0.47); g.scale(k, k);
+  Render.drawEater(g, 0, 0, 4, GREEN, 0.055, null); g.restore();
 }
 function draw() {
   const ic = document.getElementById('icon').getContext('2d');
   bg(ic, 512, 512, 96);
-  chars(ic, 250, 246, 258, 0.055);
+  scene(ic, 226, 262, 250);
+
   const cv = document.getElementById('cover').getContext('2d');
   bg(cv, 630, 500, 0);
-  chars(cv, 290, 285, 205, 0.055);
+  scene(cv, 285, 304, 176);
   cv.textAlign = 'center'; cv.textBaseline = 'middle';
-  const title = (txt, y, size) => {
+  // a fonte não tem Â/Á: desenha o acento à mão sobre a letra (acc: [índice, '^' ou '´'])
+  function accent(g, txt, x, y, size, acc, fill) {
+    const [i, kind] = acc;
+    const w = g.measureText(txt).width, pre = g.measureText(txt.slice(0, i)).width, cw = g.measureText(txt[i]).width;
+    const ax = x - w / 2 + pre + cw / 2, ay = y - size * 0.66, a = size * 0.22;
+    g.save(); g.lineWidth = size * 0.14; g.lineCap = 'square'; g.lineJoin = 'miter';
+    for (const [col, lw] of [['#000', size * 0.3], [fill, size * 0.13]]) {
+      g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
+      if (kind === '^') { g.moveTo(ax - a, ay + a * 0.6); g.lineTo(ax, ay - a * 0.4); g.lineTo(ax + a, ay + a * 0.6); }
+      else { g.moveTo(ax - a * 0.5, ay + a * 0.6); g.lineTo(ax + a * 0.6, ay - a * 0.4); }
+      g.stroke();
+    }
+    g.restore();
+  }
+  const title = (txt, y, size, acc) => {
     cv.font = `${size}px "Press Start 2P"`;
     cv.lineWidth = 10; cv.strokeStyle = '#000'; cv.strokeText(txt, 315, y);
-    const gr = cv.createLinearGradient(140, 0, 490, 0);
-    ['#ff3b3b', '#ff9f1c', '#ff79d6', '#3b8bff'].forEach((c, i) => gr.addColorStop(i / 3, c));
+    const gr = cv.createLinearGradient(120, 0, 510, 0);
+    [GREEN, GOLD, '#ff79d6', '#8b5cff'].forEach((c, i) => gr.addColorStop(i / 3, c));
     cv.fillStyle = gr; cv.shadowColor = '#8b5cff'; cv.shadowBlur = 16; cv.fillText(txt, 315, y); cv.shadowBlur = 0;
+    if (acc) accent(cv, txt, 315, y, size, acc, gr);
   };
-  title('COMILÃO', 62, 46); title('VERSUS', 122, 46);
-  cv.font = '13px "Press Start 2P"'; cv.fillStyle = '#ffe066'; cv.fillText('1 CONTRA 3 · LOCAL · ONLINE · TV+CELULAR', 315, 470);
+  title('COLETANEA', 56, 38, [5, '^']); title('COMILÃO', 108, 44);
+  // os 3 jogos
+  const games = [['CLASSICO', GREEN, [2, '´']], ['REMIX', GOLD], ['VERSUS', '#8b5cff']];
+  games.forEach(([n, c, acc], i) => {
+    const x = 110 + i * 205, y = 458, w = 180, h = 34;
+    cv.fillStyle = '#0b0726dd'; cv.strokeStyle = c; cv.lineWidth = 3;
+    cv.beginPath(); cv.roundRect(x - w / 2, y - h / 2, w, h, 9); cv.fill(); cv.stroke();
+    cv.font = '14px "Press Start 2P"'; cv.fillStyle = c; cv.fillText(n, x, y + 1);
+    if (acc) accent(cv, n, x, y + 1, 14, acc, c);
+  });
   window.done = true;
 }
 document.fonts.load('20px "Press Start 2P"').then(draw);
