@@ -43,8 +43,14 @@ body.retro #dpad div { border-radius: 0; border: 0; background: #ffffff22; box-s
 body.retro #dpad div.on { background: #ffffff66; }
 body.retro #toast { border-radius: 0; border: 0; box-shadow: 0 0 0 3px #000, inset 0 0 0 3px #fff; }
 .rotbtn { display: none; }
+body.mobile .pcOnly { display: none !important; }
+.devCards { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 18px 0; }
+.devCard { font: inherit; color: #fff; cursor: pointer; width: min(260px, 42vw); min-width: 150px; padding: 18px 12px; border-radius: 16px; border: 3px solid #5b45d6; background: #1a1240; display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 13px; }
+.devCard .ico { font-size: 54px; line-height: 1; }
+.devCard small { font-size: 8px; color: #aab; line-height: 1.6; }
+.devCard:hover, .devCard:focus, .devCard.sug { border-color: #ffd23b; background: #2a1c5c; outline: none; }
 .touch .rotbtn { display: inline-block; }
-.screen { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; overflow-y: auto; padding: 18px; touch-action: pan-y;
+.screen { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; justify-content: safe center; flex-direction: column; overflow-y: auto; padding: 18px; touch-action: pan-y;
   background: radial-gradient(ellipse at 50% 30%, #1c1050 0%, #070414 65%); z-index: 10; }
 .screen.on { display: flex; }
 .panel { width: min(680px, 100%); text-align: center; }
@@ -155,6 +161,18 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
 <div id="root">
 <canvas id="game"></canvas>
 
+<!-- ABERTURA: computador ou celular? -->
+<section class="screen" id="scr-device">
+  <div class="panel">
+    <h2 data-i18n="devQ">ONDE VOCÊ VAI JOGAR?</h2>
+    <div data-i18n="devSub" class="sub">A tela e os controles se ajustam ao aparelho. Dá para trocar depois nas configurações.</div>
+    <div class="devCards">
+      <button class="devCard" data-dev="pc"><span class="ico">💻</span><span data-i18n="devPc">COMPUTADOR</span><small data-i18n="devPcD">Teclado ou controle, até 4 na mesma tela</small></button>
+      <button class="devCard" data-dev="mobile"><span class="ico">📱</span><span data-i18n="devMobile">CELULAR</span><small data-i18n="devMobileD">Deslize o dedo para mover o Comilão</small></button>
+    </div>
+  </div>
+</section>
+
 <!-- COLETÂNEA: escolha do jogo -->
 <section class="screen on" id="scr-hub">
   <div class="panel">
@@ -178,7 +196,7 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
 <section class="screen" id="scr-arc">
   <div class="panel">
     <h2 id="arcTitle">COMILÃO CLÁSSICO</h2>
-    <div class="row"><span class="tag" data-i18n="arcPlayers">JOGADORES</span><div class="seg" id="arcN"><button data-n="1">1</button><button data-n="2">2</button></div></div>
+    <div class="row"><span class="tag" data-i18n="arcPlayers">JOGADORES</span><div class="seg" id="arcN"><button data-n="1">1</button><button data-n="2" class="pcOnly">2</button></div></div>
     <div id="arcPl"></div>
     <details class="row"><summary data-i18n="arcGhostCols">🎨 CORES DOS FANTASMAS</summary><div id="arcGh"></div></details>
     <div class="row"><span class="tag" data-i18n="gfx">GRÁFICOS</span><select id="arcGfx"></select></div>
@@ -217,10 +235,10 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
     <canvas class="mascots" id="mascots" width="420" height="70"></canvas>
     <h1 data-i18n="h1">COMILÃO<br>VERSUS</h1>
     <div data-i18n="sub" class="sub">1 comilão contra 3 fantasmas — quem pegar o comilão vira o comilão!</div>
-    <button data-i18n="mLocal" class="btn" data-go="local">👥 VERSUS LOCAL (MESMA TELA)</button>
+    <button data-i18n="mLocal" class="btn pcOnly" data-go="local">👥 VERSUS LOCAL (MESMA TELA)</button>
     <button data-i18n="mSolo" class="btn" data-go="solo">🕹️ UM JOGADOR</button>
     <button class="btn alt" data-go="online">🌐 ONLINE</button>
-    <button data-i18n="mPhone" class="btn warm" data-go="phonehost">📺 MODO CELULAR (TV + CELULAR)</button>
+    <button data-i18n="mPhone" class="btn warm pcOnly" data-go="phonehost">📺 MODO CELULAR (TV + CELULAR)</button>
     <button data-i18n="mJoin" class="btn alt" data-go="join">📱 ENTRAR COM CODIGO</button>
     <button data-i18n="howto" class="btn small" data-go="howto">COMO JOGAR</button>
     <button data-i18n="settings" class="btn small" data-go="settings">⚙️ CONFIGURAÇÕES</button>
@@ -346,6 +364,8 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
       <select id="setGfx"><option value="normal" data-i18n="gfxNormal">Normal</option><option value="pixel" data-i18n="gfxPixel">Sprites 8-bit</option><option value="gba" data-i18n="gfxGba">Sprites 32 bits</option></select></div>
     <div class="row"><span class="tag" data-i18n="eater3d">COMILÃO 3D (ONLINE)</span>
       <select id="setEater3d"><option value="1" data-i18n="e3dOn">Mapa + 3D</option><option value="0" data-i18n="e3dOff">Só o mapa</option></select></div>
+    <div class="row"><span class="tag" data-i18n="device">APARELHO</span>
+      <select id="setDevice"><option value="pc" data-i18n="devPcOpt">💻 Computador</option><option value="mobile" data-i18n="devMobileOpt">📱 Celular</option></select></div>
     <div class="row"><span class="tag" data-i18n="sound">SOM</span>
       <button class="btn small" id="setSound">ON</button></div>
     <button data-i18n="back" class="btn small" data-go="back-settings">◀ VOLTAR</button>

@@ -600,7 +600,9 @@ const Render = (() => {
       if (d < VR * 0.7) return 1;
       return Math.max(0.13, 1 - (d - VR * 0.7) / (VR * 0.45));
     };
-    const isW = (x, y) => m.tile(x, y) === T_WALL;
+    // fora do labirinto não há repetição: uma coluna de paredes fecha as bordas e o túnel termina num portal
+    const out = (x) => x < 0 || x >= m.w;
+    const isW = (x, y) => out(x) ? (x >= -1 && x <= m.w) : m.tile(x, y) === T_WALL;
     const flashMaze = S.phase === 'cleared' && Math.floor(S.time * 5) % 2 === 0;
     const cTop = flashMaze ? '#ffffff' : (th.top || m.wall), cFront = th.front || shade(m.wall, -0.5), cSide = th.side || shade(m.wall, -0.32);
     const dotCol = th.dot || m.dotColor, pelCol = th.pellet || m.dotColor;
@@ -811,6 +813,43 @@ const Render = (() => {
         }
       }
     }
+    // portal: um redemoinho brilhante de pé no fim do túnel (sempre virado para a câmera)
+    function portal(px, dy, face) {
+      const base = proj(px + face * 0.05, dy, 0), c = proj(px + face * 0.05, dy, 0.66);
+      if (!base || !c) return;
+      const k = c.k, rx = k * 0.36, ry = k * 0.52, a0 = ctx.globalAlpha;
+      // sombra/brilho no chão
+      ctx.fillStyle = 'rgba(140,90,255,0.45)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, k * 0.5, k * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+      // aro de pedra
+      ctx.fillStyle = '#3a2a5a'; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 1.22, ry * 1.16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = a0 * (0.6 + 0.25 * Math.sin(S.time * 5));
+      ctx.fillStyle = '#a066ff'; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 1.12, ry * 1.08, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = a0;
+      const g = ctx.createRadialGradient(c.x, c.y, 1, c.x, c.y, ry);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.22, '#a8f6ff'); g.addColorStop(0.6, '#3f7bff'); g.addColorStop(1, '#2a0d8a');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      // espiral girando
+      ctx.save(); ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.lineWidth = Math.max(1, k * 0.035); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineCap = 'round';
+      for (let arm = 0; arm < 3; arm++) {
+        ctx.beginPath();
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20, an = S.time * 3.2 * face + arm * 2.094 + t * 4.8;
+          const x = c.x + Math.cos(an) * rx * t, y = c.y + Math.sin(an) * ry * t;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore(); ctx.lineCap = 'butt';
+      ctx.lineWidth = Math.max(1.5, k * 0.04); ctx.strokeStyle = '#e2c8ff'; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      // faíscas em volta
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 5; i++) {
+        const an = S.time * 2.2 + i * 1.256, r = 1.15 + 0.08 * Math.sin(S.time * 7 + i);
+        ctx.beginPath(); ctx.arc(c.x + Math.cos(an) * rx * r, c.y + Math.sin(an) * ry * r, k * 0.028, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = a0;
+    }
     ctx.save();
     ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
     // céu/fundo
@@ -822,7 +861,7 @@ const Render = (() => {
     const ox = camX, oy = camY;
     // chão
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      if (isW(tx, ty)) continue;
+      if (isW(tx, ty) || out(tx)) continue;
       const dx = tx - ox, dy = ty - oy;
       ctx.globalAlpha = light(tx, ty);
       quad([proj(dx - 0.5, dy - 0.5, 0), proj(dx + 0.5, dy - 0.5, 0), proj(dx + 0.5, dy + 0.5, 0), proj(dx - 0.5, dy + 0.5, 0)],
@@ -851,7 +890,7 @@ const Render = (() => {
     sprites.sort((a, b) => a.y - b.y);
     const drawSprite = (sp) => {
       const o = sp.e || sp.fruit;
-      const dx = wrapDx(o.x - ox, m.w), dy = o.y - oy;
+      const dx = o.x - ox, dy = o.y - oy; // sem repetir o outro lado: quem está lá aparece só depois do portal
       const base = proj(dx, dy, 0), mid = proj(dx, dy, 0.45);
       if (!base || !mid) return;
       ctx.globalAlpha = sp.e && sp.i === eye.i ? 1 : light(o.x, o.y);
@@ -869,6 +908,7 @@ const Render = (() => {
     for (let ty = y0; ty <= y1; ty++) {
       // bolinhas da linha
       for (let tx = x0; tx <= x1; tx++) {
+        if (out(tx)) continue;
         const d = S.dots[m.idx(tx, ty)];
         if (!d) continue;
         const dx = tx - ox, dy = ty - oy;
@@ -906,6 +946,8 @@ const Render = (() => {
         quad([proj(dx - 0.52, dy - 0.52, WALLH), proj(dx + 0.52, dy - 0.52, WALLH), proj(dx + 0.52, dy + 0.52, WALLH), proj(dx - 0.52, dy + 0.52, WALLH)], topColor(wrapX(tx), ty));
         topDetail(wrapX(tx), ty, dx, dy); ctx.globalAlpha = light(tx, ty);
         decor(wrapX(tx), ty, dx, dy);
+        // portal na saída do túnel
+        if ((tx === -1 || tx === m.w) && !out(tx === -1 ? 0 : m.w - 1) && m.tile(tx === -1 ? 0 : m.w - 1, ty) !== T_WALL) portal(tx === -1 ? dx + 0.5 : dx - 0.5, dy, tx === -1 ? 1 : -1);
         if (m.door && m.door.y === ty + 1 && m.door.x === tx) {} // porta desenhada abaixo
       }
     }
@@ -1064,7 +1106,7 @@ const Render = (() => {
     ctx.fillStyle = '#fff'; ctx.fillText(sc, rect.x + rect.w - 12, rect.y + 11);
     let status = '';
     if (e.gs === GS_EYES || e.gs === GS_ENTER) status = tr('goingHome');
-    else if (e.gs === GS_HOUSE && S.phase === 'play') status = tr('leaving');
+    else if (e.gs === GS_HOUSE && S.phase === 'play') status = e.hiding ? tr('hiding') + Math.max(0, Math.ceil(HIDE_MAX - (e.hideT || 0))) + 's' : tr('leaving');
     else if (scared) status = tr('run') + Math.ceil(S.power) + 's';
     if (e.eagle) {
       // selo da visão de águia
@@ -1739,6 +1781,35 @@ const Render = (() => {
     ctx.restore();
   }
   let vicStart = null;
+  const CLEAR_T = 2.8; // duração do letreiro "JOGO ZERADO!!" antes da tela de vitória
+  // letreiro quando alguém chega na meta do versus
+  function gameCleared(S, t) {
+    const out = t > CLEAR_T - 0.35 ? Math.max(0, (CLEAR_T - t) / 0.35) : 1;
+    ctx.save();
+    ctx.globalAlpha = out;
+    ctx.fillStyle = `rgba(50,18,0,${Math.min(0.55, t * 1.5)})`; ctx.fillRect(0, 0, W, H);
+    const gr = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.65);
+    gr.addColorStop(0, `rgba(255,170,40,${Math.min(0.45, t * 1.2)})`); gr.addColorStop(1, 'rgba(255,100,0,0.08)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    const txt = tr('gameCleared'), n = txt.length;
+    const fs = Math.min(W / (n * 1.05), H * 0.12);
+    ctx.font = `${fs}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const cw = fs * 1.0, x0 = W / 2 - (n - 1) * cw / 2;
+    ctx.translate(W / 2, H / 2); ctx.rotate(-0.04); ctx.translate(-W / 2, -H / 2);
+    for (let i = 0; i < n; i++) {
+      const ch = txt[i]; if (ch === ' ') continue;
+      const ti = t - i * 0.045; if (ti <= 0) continue;
+      // cada letra cai e quica, depois ondula de leve
+      const drop = ti < 0.35 ? (1 - ti / 0.35) : 0, bounce = ti < 0.55 && ti >= 0.35 ? Math.sin((ti - 0.35) / 0.2 * Math.PI) * 0.18 : 0;
+      const y = H / 2 - drop * H * 0.6 - bounce * fs + Math.sin(t * 5 + i * 0.6) * fs * 0.06 * (ti > 0.6 ? 1 : 0);
+      const x = x0 + i * cw;
+      ctx.lineWidth = fs * 0.42; ctx.strokeStyle = '#13207a'; ctx.strokeText(ch, x + fs * 0.07, y + fs * 0.09);
+      ctx.lineWidth = fs * 0.26; ctx.strokeStyle = '#2e4fd8'; ctx.strokeText(ch, x, y);
+      const g = ctx.createLinearGradient(0, y - fs / 2, 0, y + fs / 2); g.addColorStop(0, '#fffbb0'); g.addColorStop(0.55, '#ffe11f'); g.addColorStop(1, '#ffb400');
+      ctx.fillStyle = g; ctx.fillText(ch, x, y);
+    }
+    ctx.restore();
+  }
   function victory(S, t) {
     const win = S.info.winner;
     const ids = [0, 1, 2, 3].filter(i => S.players[i].kind !== 'none');
@@ -2106,7 +2177,7 @@ const Render = (() => {
     }
     let status = '';
     if (e.gs === GS_EYES || e.gs === GS_ENTER) status = tr('goingHome');
-    else if (e.gs === GS_HOUSE && S.phase === 'play') status = tr('leaving');
+    else if (e.gs === GS_HOUSE && S.phase === 'play') status = e.hiding ? tr('hiding') + Math.max(0, Math.ceil(HIDE_MAX - (e.hideT || 0))) + 's' : tr('leaving');
     else if (scared) status = tr('run') + Math.ceil(S.power) + 's';
     if (status) {
       ctx.textBaseline = 'middle';
@@ -2582,7 +2653,9 @@ const Render = (() => {
     if (swapAnim && (!swapAnim.end || now - swapAnim.end < 0.25)) phoneSwap(S, layout, swapAnim, now - swapAnim.start);
     if (S.phase === 'gameover' && S.mode === 'versus' && S.info.winner != null) {
       if (vicStart == null) vicStart = now;
-      if (now - vicStart > 1.0) victory(S, now - vicStart - 1.0);
+      const tv = now - vicStart;
+      if (tv < CLEAR_T) gameCleared(S, tv);
+      else victory(S, tv - CLEAR_T);
     } else vicStart = null;
   }
 

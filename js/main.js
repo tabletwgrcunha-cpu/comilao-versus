@@ -3,9 +3,19 @@
   const $ = (s) => document.querySelector(s);
   const canvas = $('#game');
   Render.init(canvas);
-  Input.setupTouch(canvas);
+  Input.setupTouch(document);
   Input.setupDpad($('#dpad'));
-  if (Input.isTouch) document.body.classList.add('touch');
+  // aparelho: computador ou celular (perguntado na primeira vez que o jogo abre)
+  function applyDevice(d) {
+    const mob = d === 'mobile';
+    Input.setTouchMode(mob);
+    document.body.classList.toggle('touch', mob);
+    document.body.classList.toggle('mobile', mob);
+    document.body.classList.toggle('pc', !mob);
+  }
+  let devChoice = null;
+  try { devChoice = localStorage.getItem('cv-device'); } catch (e) {}
+  applyDevice(devChoice || (Input.hasTouch ? 'mobile' : 'pc'));
   document.querySelectorAll('[data-rotate]').forEach(b => b.addEventListener('click', () => { Sfx.click(); Viewport.toggle(); }));
 
   // modo: menu | local | classic | host | client
@@ -68,9 +78,25 @@
     else if (go === 'online') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); }
     else if (go === 'join') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); setTimeout(() => $('#joinCode').focus(), 50); }
     else if (go === 'howto') show('scr-howto');
-    else if (go === 'settings') { const cur = document.querySelector('.screen.on'); settingsFrom = cur && cur.id !== 'scr-settings' ? cur.id : 'scr-hub'; $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setEater3d').value = Render.eater3D ? '1' : '0'; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
+    else if (go === 'settings') { const cur = document.querySelector('.screen.on'); settingsFrom = cur && cur.id !== 'scr-settings' ? cur.id : 'scr-hub'; $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setEater3d').value = Render.eater3D ? '1' : '0'; $('#setDevice').value = Input.isTouch ? 'mobile' : 'pc'; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
   }));
   let settingsFrom = 'scr-hub';
+  function setDevice(d) {
+    devChoice = d; try { localStorage.setItem('cv-device', d); } catch (e) {}
+    applyDevice(d);
+  }
+  document.querySelectorAll('[data-dev]').forEach(b => b.addEventListener('click', () => {
+    Sfx.unlock(); Sfx.click();
+    setDevice(b.dataset.dev);
+    if (b.dataset.dev === 'mobile' && !document.fullscreenElement) try { fullscreen(); } catch (e) {}
+    show('scr-hub');
+  }));
+  $('#setDevice').onchange = () => { setDevice($('#setDevice').value); Sfx.click(); };
+  if (!devChoice) {
+    const sug = document.querySelector(`[data-dev="${Input.hasTouch ? 'mobile' : 'pc'}"]`);
+    if (sug) sug.classList.add('sug');
+    show('scr-device');
+  }
   $('#btnFsTitle').onclick = fullscreen;
   $('#btnFsHub').onclick = fullscreen;
   $('#setGfx').onchange = () => Render.setGfx($('#setGfx').value);
@@ -187,6 +213,7 @@
   }
   function renderArc() {
     const c = arcCfg;
+    if (Input.isTouch && c.n === 2) { c.n = 1; c.players[0].dev = 'any'; } // no celular, só 1 jogador
     $('#arcN').querySelectorAll('button').forEach(b => { b.classList.toggle('sel', +b.dataset.n === c.n); b.onclick = () => { Sfx.click(); c.n = +b.dataset.n; if (c.n === 2 && c.players[0].dev === 'any') c.players[0].dev = 'kb:wasd'; if (c.n === 1) c.players[0].dev = 'any'; saveArc(); renderArc(); }; });
     const devOpts = (cur) => [{ id: 'any', lab: tr('ctlAny') }].concat(Input.DEVICES.map(d => ({ id: d.id, lab: devLabel(d) })))
       .map(o => `<option value="${o.id}"${o.id === cur ? ' selected' : ''}>${esc(o.lab)}</option>`).join('');
@@ -751,7 +778,7 @@
     const w = S.maze.w;
     o.e.forEach((a, i) => {
       const e = S.ents[i];
-      e.tx = a[0]; e.ty = a[1]; e.dir = a[2]; e.gs = a[3]; e.fright = !!a[4]; e.eagle = !!a[5]; e.eagleT = a[5] || 0;
+      e.tx = a[0]; e.ty = a[1]; e.dir = a[2]; e.gs = a[3]; e.fright = !!a[4]; e.eagle = !!a[5]; e.eagleT = a[5] || 0; e.hiding = !!a[6]; e.hideT = a[6] ? HIDE_MAX - a[6] : 0;
       e.role = S.players[i].kind === 'none' ? 'off' : i === o.pac ? 'pac' : 'ghost';
       if (S._fresh || prevPac !== o.pac || Math.abs(wrapDx(e.tx - e.x, w)) > 3 || Math.abs(e.ty - e.y) > 3) { e.x = e.tx; e.y = e.ty; }
     });
@@ -813,7 +840,7 @@
     const o = {
       t: 's', ph: g.phase, pt: +g.phaseTimer.toFixed(2), pac: g.pac, pw: +g.power.toFixed(2), pm: g.powerMax,
       mz: g.mazeIndex, lv: g.level, li: g.lives, rd: g.round, tg: g.target, th: g.theme,
-      e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0, e.eagle ? Math.max(1, Math.ceil(e.eagleT || 1)) : 0]),
+      e: g.ents.map(e => [+e.x.toFixed(3), +e.y.toFixed(3), e.dir || e.face || 0, e.gs, e.fright ? 1 : 0, e.eagle ? Math.max(1, Math.ceil(e.eagleT || 1)) : 0, e.hiding ? Math.max(1, Math.ceil(HIDE_MAX - (e.hideT || 0))) : 0]),
       sc: g.players.map(p => p.score), kd: g.players.map(p => p.kind === 'none' ? 2 : p.kind === 'bot' ? 0 : 1),
       fr: g.fruit ? [g.fruit.x, g.fruit.y, g.fruit.type] : 0,
       inf: { c: g.info.catcher, w: g.info.winner, s: g.info.swapTo, f: g.info.swapFrom, n: g.info.newPac, d: g.info.drawn ? 1 : 0, cd: g.info.caughtDur, tk: g.info.tk, g: g.info.gain, sp: g.info.swapPrev, hv: g.info.hdev },
@@ -855,7 +882,7 @@
           break;
         case 'tally': Sfx.click(); break;
         case 'life': Sfx.life(); break;
-        case 'gameover': Sfx.stopSiren(); Sfx.win(); setTimeout(showResults, S.mode === 'versus' && ev.p != null ? 5200 : 1400); break;
+        case 'gameover': Sfx.stopSiren(); Sfx.win(); setTimeout(showResults, S.mode === 'versus' && ev.p != null ? 7000 : 1400); break;
         case 'fruitspawn': Sfx.life(); break;
       }
     }
@@ -880,7 +907,7 @@
     if (phoneMode) return { type: 'ghosts', noPhone: !phoneConn };
     const humans = slots.filter(s => s.type === 'local').length;
     const pacHuman = slots[S.pac].type === 'local';
-    if (humans === 0) return { type: 'split' };
+    if (humans === 0) return { type: 'dslocal' }; // só bots: mesma tela dividida estilo portátil
     if (pacHuman) return humans > 1 ? { type: 'dslocal', ghostMe: slots.findIndex((sl, i) => i !== S.pac && sl.type === 'local') } : { type: 'full', bottom: touchBottom };
     return { type: 'ghosts' };
   }
@@ -895,6 +922,7 @@
       if (mode === 'local' && slots && slots.filter(s => s.type === 'local').length === 1 && !phoneMode) touchCtl = true;
     }
     $('#dpad').style.display = touchCtl ? 'block' : 'none';
+    Input.setSwipe(inGame && Input.isTouch);
   }
 
   function showResults() {

@@ -11,6 +11,7 @@ const GS_HOUSE = 0, GS_LEAVING = 1, GS_ACTIVE = 2, GS_EYES = 3, GS_ENTER = 4;
 const PAC_BONUS = 1600;
 const VISION = 5.5; // raio de visão dos fantasmas (em casas)
 const VISION_EAGLE = 10; // visão de águia: fantasma que comeu a fruta enxerga bem mais longe
+const HIDE_MAX = 10; // segundos máximos escondido na casinha (versus)
 const EAGLE_TIME = 15; // segundos que a visão de águia dura
 const TALLY_TIME = 4.2;
 const ROULETTE_TIME = 6.0; // roleta que sorteia o primeiro Comilão
@@ -135,7 +136,7 @@ class Game {
     let k = 0;
     const releases = this.mode === 'classic' ? [0.3, 3.5, 7.5] : [0.2, 1.0, 1.8];
     for (const e of this.ents) {
-      e.dir = 0; e.next = 0; e.fright = false; e.slow = 0; e.ai = {}; e.eagle = false;
+      e.dir = 0; e.next = 0; e.fright = false; e.slow = 0; e.ai = {}; e.eagle = false; e.hiding = false;
       if (this.players[e.i].kind === 'none') { e.role = 'off'; e.x = -50; e.y = -50; e.gs = GS_HOUSE; continue; }
       if (e.i === this.pac) {
         e.role = 'pac'; e.x = m.pac.x; e.y = m.pac.y; e.dir = 3; e.next = 3; e.gs = GS_ACTIVE;
@@ -294,8 +295,16 @@ class Game {
     const m = this.maze;
     const sp = this.ghostSpeed(g) * h;
     if (g.gs === GS_HOUSE) {
-      g.timer -= h;
       g.y = m.houseY + Math.sin(this.time * 6 + g.i) * 0.2;
+      if (g.hiding) {
+        // escondido na casinha: o Comilão não entra aqui. Sai apertando para cima (bot: quando o perigo passa)
+        g.hideT += h;
+        const human = this.players[g.i].kind === 'human';
+        const out = human ? this.inputs[g.i] === 1 : (this.power <= 0 || g.hideT > 4);
+        if (out || g.hideT >= HIDE_MAX) { g.hiding = false; g.gs = GS_LEAVING; }
+        return;
+      }
+      g.timer -= h;
       if (g.timer <= 0) g.gs = GS_LEAVING;
       return;
     }
@@ -317,6 +326,7 @@ class Game {
       const ty = m.houseY;
       if (g.y < ty - 0.01) { g.y = Math.min(ty, g.y + sp); g.x = m.door.x; }
       else if (Math.abs(g.x - g.homeX) > 0.01) g.x += Math.sign(g.homeX - g.x) * Math.min(sp, Math.abs(g.homeX - g.x));
+      else if (g.hiding) { g.gs = GS_HOUSE; g.hideT = 0; } // continua assustado se a superbolinha ainda valer
       else { g.gs = GS_HOUSE; g.timer = this.mode === 'classic' ? 0.6 : 1.2; g.fright = false; }
       return;
     }
@@ -342,6 +352,11 @@ class Game {
       e.forceReverse = false;
     });
     if (g.forceReverse && !human && g.dir) { g.dir = OPP[g.dir]; g.next = g.dir; g.forceReverse = false; }
+    // versus: em cima da porta, apertar para baixo esconde o fantasma na casinha (bot assustado também se esconde)
+    if (this.mode === 'versus' && Math.abs(g.x - m.door.x) < 0.08 && Math.abs(g.y - (m.door.y - 1)) < 0.08) {
+      const want = human ? this.inputs[g.i] === 2 : (g.fright && this.power > 2);
+      if (want) { g.x = m.door.x; g.y = m.door.y - 1; g.hiding = true; g.hideT = 0; g.gs = GS_ENTER; g.dir = 0; g.next = 0; this.emit({ k: 'hide', p: g.i }); }
+    }
   }
 
   eatAt(pac) {

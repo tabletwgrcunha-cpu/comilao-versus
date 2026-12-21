@@ -7,6 +7,10 @@ Quem pegar o Comilão rouba os 1600 pontos dele e vira o novo Comilão, e o labi
 Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 
 ## Coletânea
+Na primeira vez, o jogo pergunta **onde você vai jogar: computador ou celular**. Dá para trocar depois em Configurações → Aparelho.
+- **Computador:** teclado ou controle, sem direcional na tela. Todos os modos aparecem.
+- **Celular:** direcional na tela e **deslizar o dedo** em qualquer lugar da tela para mover. Ficam escondidas as opções que precisam de teclado ou TV (Versus Local na mesma tela, Modo Celular TV + celular, 2 jogadores no Clássico/Remix).
+
 O jogo abre num menu para escolher entre (nesta ordem): Clássico, Remix e Versus.
 - **Comilão Versus**: o jogo de sempre (abre o menu do Versus).
 - **Comilão Clássico**: arcade em pixel art (8-bit ou 32 bits), sem 3D.
@@ -42,7 +46,7 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Remix e Versu
 ## Modos
 - **Versus Local**: até 4 pessoas na mesma tela (teclado: Setas, WASD, IJKL, Numpad; ou controles). Vagas vazias viram bots.
   - Todos fantasmas: tela dividida em 4 (3 visões de fantasma + radar/placar).
-  - Um humano é o Comilão e há outros humanos: tela dividida no estilo de portátil de duas telas.
+  - Um humano é o Comilão e há outros humanos (ou só bots): tela dividida no estilo de portátil de duas telas.
     - Esquerda: a tela do Comilão (visão de perto em cima; mapa inteiro e placar embaixo).
     - Direita: a tela dos fantasmas (visões de cada fantasma em cima, para se verem e se ajudarem; mapa sem o Comilão e placar embaixo).
     - Celular em pé: as duas telas ficam uma em cima da outra.
@@ -115,6 +119,11 @@ São 6 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
   - Só o fantasma que comeu ganha a visão.
 - Enquanto a fruta estiver no mapa, ela aparece num quadrinho no meio da tela, embaixo da meta.
 - Quando um fantasma pega o Comilão, aparece o letreiro **EXCELENTE!** com o fantasma de quem pegou.
+- Quando alguém chega na meta, aparece **JOGO ZERADO!!** (letras caindo e quicando) antes da tela de vitória.
+- **Esconderijo:** em cima da porta da casinha, o fantasma aperta **▼** e se esconde lá dentro, onde o Comilão não entra.
+  - Sai apertando **▲**, ou sozinho depois de 10 s. Se estava assustado, continua assustado ao sair.
+  - Bots assustados também se escondem quando passam pela porta.
+- Na visão 3D o labirinto não se repete mais nas bordas: o túnel termina num **portal** que leva para o outro lado.
 
 ## Gráficos
 - Em **⚙️ CONFIGURAÇÕES → GRÁFICOS** dá para escolher a tela do Comilão:

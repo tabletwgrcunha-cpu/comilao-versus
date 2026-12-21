@@ -20,6 +20,8 @@ const Input = (() => {
   // pilha de teclas pressionadas por conjunto (a última vence)
   const stacks = { arrows: [], wasd: [], ijkl: [], numpad: [] };
   let touchDir = 0;
+  const hasTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  let touchMode = hasTouch;
   const listeners = [];
 
   window.addEventListener('keydown', (e) => {
@@ -74,23 +76,28 @@ const Input = (() => {
     return 0;
   }
 
-  // --- toque: deslizar em qualquer lugar + direcional na tela
+  // --- toque: deslizar o dedo em qualquer lugar da tela muda a direção (só durante o jogo)
+  let swipeOn = false;
   function setupTouch(el) {
     let sx = 0, sy = 0, active = false;
+    const skip = (t) => t && t.closest && t.closest('button, select, input, textarea, a, label, #dpad, .screen.on');
     el.addEventListener('touchstart', (e) => {
+      if (!swipeOn || skip(e.target)) { active = false; return; }
       const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; active = true;
     }, { passive: true });
     el.addEventListener('touchmove', (e) => {
       if (!active) return;
       const t = e.changedTouches[0];
       const [dx, dy] = (typeof Viewport !== 'undefined') ? Viewport.toLogical(t.clientX - sx, t.clientY - sy) : [t.clientX - sx, t.clientY - sy];
-      if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 16) {
         touchDir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 3 : 4) : (dy < 0 ? 1 : 2);
         sx = t.clientX; sy = t.clientY;
       }
       e.preventDefault();
     }, { passive: false });
-    el.addEventListener('touchend', () => { active = false; }, { passive: true });
+    const end = () => { active = false; };
+    el.addEventListener('touchend', end, { passive: true });
+    el.addEventListener('touchcancel', end, { passive: true });
   }
   function setupDpad(root) {
     root.querySelectorAll('[data-dir]').forEach(btn => {
@@ -107,6 +114,10 @@ const Input = (() => {
     DEVICES, read, gpButton, setupTouch, setupDpad,
     onKey(f) { listeners.push(f); },
     resetTouch() { touchDir = 0; },
-    isTouch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
+    hasTouch,
+    // "celular" ou "computador": escolhido na abertura (padrão: detecta pelo aparelho)
+    get isTouch() { return touchMode; },
+    setTouchMode(v) { touchMode = !!v; },
+    setSwipe(v) { swipeOn = !!v; },
   };
 })();
