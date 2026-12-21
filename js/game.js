@@ -103,6 +103,13 @@ class Game {
     this.ghostGraphPass = (t) => t === T_PATH;
   }
 
+  refillDots() {
+    this.dots = this.maze.dots0.slice();
+    this.remaining = this.maze.total;
+    this.eaten = 0; this.fruitCount = 0; this.fruit = null;
+    this.dotsRev = (this.dotsRev || 0) + 1;
+  }
+
   // ---- velocidades (casas por segundo)
   speedScale() { return this.mode === 'classic' ? Math.min(1 + 0.05 * (this.level - 1), 1.3) : 1; }
   pacSpeed(e) { return 7.0 * this.speedScale() * (e.slow > 0 ? 0.86 : 1) * (this.power > 0 ? 1.08 : 1); }
@@ -477,6 +484,8 @@ class Game {
     {
       const prev = this.pac, next = this.info.newPac != null ? this.info.newPac : this.info.catcher;
       this.pac = next;
+      // como no Versus original: quando o Comilão é pego, o labirinto volta cheio
+      this.refillDots();
       this.resetPositions();
       this.info.drawn = false;
       this.info.swapPrev = prev;

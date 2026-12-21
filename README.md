@@ -2,7 +2,7 @@
 
 Jogo original inspirado no estilo "1 contra 3" dos clássicos de labirinto:
 um jogador é o **Comilão** (vê o mapa inteiro) e três são **fantasmas** (cada um só enxerga ao redor de si).
-Quem pegar o Comilão rouba os 1600 pontos dele e vira o novo Comilão. Vence quem chegar à meta.
+Quem pegar o Comilão rouba os 1600 pontos dele e vira o novo Comilão, e o labirinto volta cheio de bolinhas. Vence quem chegar à meta.
 
 Cores fixas por jogador: J1 vermelho, J2 azul, J3 rosa, J4 laranja.
 
