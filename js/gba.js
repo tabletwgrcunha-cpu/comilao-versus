@@ -85,36 +85,54 @@ const Gba = (() => {
   }
   // Comilão de frente / de costas (câmera inclinada do Remix)
   const FB_MOUTH = [null, [3, 2], [4.6, 3.3], [3, 2]];
-  function eaterFB(color, view, frame) {
-    frame %= 4;
-    return cached(`efb|${color}|${view}|${frame}`, () => make(S_E, S_E, (x, y) => {
+  // turn = 1: três-quartos (Mania): de frente o rosto vira para a esquerda; de costas
+  // a cabeça aponta para a direita (canto da boca e um olho aparecem na borda direita)
+  function eaterFB(color, view, frame, turn) {
+    frame %= 4; turn = turn ? 1 : 0;
+    return cached(`efb|${color}|${view}|${frame}|${turn}`, () => make(S_E, S_E, (x, y) => {
       const dx = x - C_E, dy = y - C_E, d = Math.hypot(dx, dy);
+      const sh = turn ? (view === 'front' ? -1.2 : 1.2) : 0;
       // topete: 3 pontinhas retas para cima
       if (dy < -9 && dy > -16) {
         for (const [bx, len] of [[-3, 4.5], [0, 6], [3, 4.5]]) {
           const t = (-dy - 9.5) / len;
           if (t < 0 || t > 1) continue;
           const w = 1.6 * (1 - t) + 0.3;
-          if (Math.abs(dx - bx) <= w) return Math.abs(dx - bx) > w - 0.8 ? tone(color, -0.7) : tone(color, -0.25);
+          if (Math.abs(dx - bx - sh) <= w) return Math.abs(dx - bx - sh) > w - 0.8 ? tone(color, -0.7) : tone(color, -0.25);
         }
       }
       if (d > R_E + 0.5) return null;
       if (d > R_E - 0.7) return tone(color, -0.72);
+      if (view === 'back') {
+        // cantos da boca abrindo nos lados (o direito maior quando virado)
+        const open = [0.6, 1.8, 3, 1.8][frame];
+        for (const sd of [-1, 1]) {
+          const k = turn ? (sd > 0 ? 1.5 : 0.5) : 1, depth = 3.2 * k + 1;
+          if (sd * dx > R_E - depth && Math.abs(dy - 1) <= open * k * ((sd * dx - (R_E - depth)) / depth)) return '#3a0a10';
+        }
+        if (turn) { // olho espiando pela borda direita
+          const lx = dx - 8.4, ly = dy + 4.4;
+          if ((lx * lx) / 2.6 + (ly * ly) / 7 <= 1) return lx > 0.5 ? '#141428' : '#ffffff';
+          if ((lx * lx) / 4 + (ly * ly) / 10 <= 1) return tone(color, -0.65);
+        }
+      }
       if (view === 'front') {
-        for (const ex of [-4.3, 4.3]) {
+        for (const ex0 of [-4.3, 4.3]) {
+          const ex = ex0 + (turn ? (ex0 < 0 ? -1.7 : -1.5) : 0);
+          const far = turn && ex0 > 0, wx = far ? 3.4 : 4.8;
           const lx = dx - ex, ly = dy + 4;
-          const ov = (lx * lx) / 5.2 + (ly * ly) / 9;
+          const ov = (lx * lx) / wx + (ly * ly) / 9;
           if (ov <= 1) {
-            const px = lx - (ex < 0 ? 0.5 : -0.5), py = ly - 0.8;
+            const px = lx - (turn ? 0.6 : (ex < 0 ? 0.5 : -0.5)), py = ly - 0.8;
             if (px * px + py * py <= 2.1) return (px < -0.2 && py < -0.2 && px > -1.2 && py > -1.2) ? '#ffffff' : '#141428';
             return ly > 1.6 ? '#c8d0e8' : '#ffffff';
           }
           if (ov <= 1.45) return tone(color, -0.65);
         }
-        const mo = FB_MOUTH[frame];
-        if (!mo) { if (Math.abs(dy - 4) < 0.8 && Math.abs(dx) <= 3.6) return tone(color, -0.65); }
+        const mo = FB_MOUTH[frame], mx = turn ? -1.8 : 0, mk = turn ? 0.85 : 1;
+        if (!mo) { if (Math.abs(dy - 4) < 0.8 && Math.abs(dx - mx) <= 3.6 * mk) return tone(color, -0.65); }
         else {
-          const u = dx / mo[0], v = (dy - 4) / mo[1], q = u * u + v * v;
+          const u = (dx - mx) / (mo[0] * mk), v = (dy - 4) / mo[1], q = u * u + v * v;
           if (q <= 1) return (frame === 2 && dy - 4 > 0.8) ? '#ff5a6a' : '#3a0a10';
           if (q <= 1.5) return tone(color, -0.55);
         }
@@ -166,19 +184,23 @@ const Gba = (() => {
     return best >= 0 && y <= GSK + best * 0.95;
   }
   // back: visto de costas (câmera inclinada do Remix): sem rosto
-  function ghost(color, dir, frame, mode, back) {
-    frame &= 1;
-    return cached(`g|${color}|${dir}|${frame}|${mode}|${back ? 1 : 0}`, () => {
-      const ex = dir === 3 ? -1.6 : dir === 4 ? 1.6 : 0, ey = dir === 1 ? -1.6 : dir === 2 ? 1.6 : 0;
+  // turn = 1: três-quartos (Mania): de frente o rosto vira para a esquerda; de costas, um olho espia na borda direita
+  function ghost(color, dir, frame, mode, back, turn) {
+    frame &= 1; turn = turn ? 1 : 0;
+    return cached(`g|${color}|${dir}|${frame}|${mode}|${back ? 1 : 0}|${turn}`, () => {
+      const ex = dir === 3 ? -1.6 : dir === 4 ? 1.6 : turn && !back ? -1.4 : 0, ey = dir === 1 ? -1.6 : dir === 2 ? 1.6 : 0;
+      const eyesAt = turn && !back && dir !== 3 && dir !== 4 ? [[7.0, 1], [16.4, 0.75]] : turn && back ? [[23.4, 0.6]] : [[8.6, 1], [18.4, 1]];
+      const faceX = turn && !back ? -2.4 : 0;
       const inside = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && ghostIn(x + 0.5, y + 0.5, frame);
       const fr = mode === 'f' || mode === 'w';
       const body = mode === 'f' ? '#2a32e0' : mode === 'w' ? '#e8ecff' : color;
       return make(GW, GH, (x, y) => {
         const px = x + 0.5, py = y + 0.5;
-        if (!fr && (!back || mode === 'e')) {
-          for (const e0 of [8.6, 18.4]) {
+        if (!fr && (!back || mode === 'e' || turn)) {
+          for (const [e0, ew] of (back && mode === 'e' ? [[8.6 + turn * 1.6, 1], [18.4 + turn * 1.6, 1]] : eyesAt)) {
             const lx = px - (e0 + ex * 0.6), ly = py - (15 + ey * 0.6);
-            const ov = (lx * lx) / 8.4 + (ly * ly) / 13.5;
+            if (back && turn && mode !== 'e' && !inside(x, y)) continue;
+            const ov = (lx * lx) / (8.4 * ew * ew) + (ly * ly) / 13.5;
             if (ov <= 1) {
               const qx = lx - ex * 0.9, qy = ly - ey * 0.9;
               const glint = qx < -0.2 && qy < -0.2 && qx > -1.5 && qy > -1.5;
@@ -198,10 +220,11 @@ const Gba = (() => {
         if (edge) return fr ? color : tone(color, -0.72); // assustado: contorno na cor do jogador
         if (fr && !back) {
           const face = mode === 'f' ? '#ffd2a8' : '#e8202a';
-          const fx = (px - 9.6) * (px - 9.6) + (py - 14.5) * (py - 14.5), fy = (px - 17.4) * (px - 17.4) + (py - 14.5) * (py - 14.5);
+          const qx = px - faceX;
+          const fx = (qx - 9.6) * (qx - 9.6) + (py - 14.5) * (py - 14.5), fy = (qx - 17.4) * (qx - 17.4) + (py - 14.5) * (py - 14.5);
           if (fx <= 3.6 || fy <= 3.6) return face;
-          if (px > 6 && px < 21.5 && py > 19.5 && py < 23.5) {
-            const zig = Math.abs(((px - 6) % 4) - 2) - 1; // ziguezague
+          if (qx > 6 && qx < 21.5 && py > 19.5 && py < 23.5) {
+            const zig = Math.abs(((qx - 6) % 4) - 2) - 1; // ziguezague
             if (Math.abs(py - 21.5 - zig * 0.9) < 0.75) return face;
           }
         }

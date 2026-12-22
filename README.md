@@ -28,13 +28,14 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Mania, Remix 
   - Recorde salvo no aparelho. Não há créditos para continuar.
 - **Comilão Mania**: 3D em tela cheia, com câmera na diagonal que segue o Comilão. Você só enxerga em volta de você, não o mapa inteiro.
   - **Pulo:** pule por cima dos fantasmas para escapar. Teclas: Espaço/Shift esquerdo/Q/E (WASD), Enter/Shift direito/Ctrl direito (setas), botão A do controle, ou toque rápido na tela no celular. No ar o Comilão não come bolinhas.
-  - **Fantasmas novos:** além dos 4 de sempre, entra o **Saltador** (roxo, a partir do nível 2), que também pula quando você chega perto, e o **Veloz** (verde-limão, a partir do nível 3), mais rápido que os outros.
+  - **Fantasmas novos:** além dos 4 de sempre, entra o **Saltador** (roxo, a partir do nível 2), que sempre pula quando você chega perto (normal ou azul, tenha você pulado ou não), e o **Veloz** (verde-limão, a partir do nível 3), mais rápido que os outros.
   - **7 ambientações originais**, uma por nível, com blocos e música próprios: Doceria, Jardim, Gelo, Oásis, Neon, Vulcão e Nuvens.
   - **Visão na diagonal:** subindo ou descendo, o Comilão e os fantasmas aparecem de três-quartos (virados na diagonal, igual ao mapa). O Comilão também anima de costas (a cabeça abre ao comer).
   - **Pulo com sombra:** a sombra fica no chão com um contorno claro enquanto você está no ar, e o Comilão estica ao subir, amassa ao cair e solta uma poeirinha.
   - **Superbolinha bônus:** de tempos em tempos aparece uma superbolinha no meio do mapa (acima da casinha) por 10 s. Também aparece no Remix.
   - **Avisos:** quando surge uma fruta ou a superbolinha bônus, aparece um aviso na tela e uma seta na borda aponta onde ela está. Embaixo, um contador mostra quantas bolinhas ainda faltam.
   - **Ritmo:** o Mania é 20% mais lento que o Clássico, e o susto dos fantasmas dura mais na mesma proporção.
+  - **Gráficos:** Moderno ou **32 bits 3D** (cenário em pixel art e personagens em sprites 32 bits, também de três-quartos na diagonal).
   - **2 jogadores:** tela dividida (lado a lado na tela deitada, um em cima do outro na tela em pé), cada um com a própria câmera para explorar partes diferentes do mapa.
   - Funciona em qualquer tamanho de tela.
 - **Comilão Remix**: 15 rounds com final. Gráficos moderno, 8-bit ou 32 bits.
@@ -145,8 +146,9 @@ São 6 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
   - **Normal**: desenhos lisos.
   - **Sprites 8-bit**: pixel art, como no celular do modo TV.
   - **Sprites 32 bits**: estilo portátil avançado, com volume sombreado, contorno e paredes chanfradas.
+  - **32 bits 3D**: igual ao 32 bits no 2D, e as telas 3D dos fantasmas também viram pixel art 32 bits (cenário em pixels grandes e personagens em sprites 32 bits).
 - Também dá para trocar no menu de pausa (🎨).
-- As telas 3D dos fantasmas não mudam, e o celular do modo TV é sempre 8-bit.
+- Fora do 32 bits 3D, as telas 3D dos fantasmas não mudam. O celular do modo TV é sempre 8-bit.
 
 ## Idioma
 - O jogo abre em **inglês** (em inglês o Comilão se chama *Chomper* e o título vira *Chomper Versus*).

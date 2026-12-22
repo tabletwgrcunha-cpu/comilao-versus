@@ -359,6 +359,27 @@ const Render = (() => {
     g.restore();
   }
 
+  // ---------- skin 3D: vetorial (padrão) ou sprites 32 bits (pixel = true)
+  function drawEaterSkin(g, dir, color, t, death, q, pixel) {
+    if (!pixel) return drawEater3D(g, 0, 0, dir, color, t, death, q);
+    const fr = Math.floor(t * 12) % 4;
+    let spr;
+    if (death != null) spr = Gba.eater(color, 4, 0, death);
+    else if (dir === 1 || dir === 2) spr = Gba.eaterFB(color, dir === 1 ? 'back' : 'front', fr, q ? 1 : 0);
+    else spr = Gba.eater(color, dir || 4, fr, null);
+    const k = TS / 23, w = spr.width * k, h = spr.height * k;
+    const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+    g.drawImage(spr, -w / 2, -h / 2, w, h); g.imageSmoothingEnabled = sm;
+  }
+  function drawGhostSkin(g, dir, color, t, st, pixel) {
+    if (!pixel) return drawGhost3D(g, 0, 0, dir, color, t, st);
+    const mode = st.eyes ? 'e' : st.fright ? (st.flash ? 'w' : 'f') : 'n';
+    const spr = Gba.ghost(color, dir || 2, Math.floor(t * 8) & 1, mode, dir === 1, st.q ? 1 : 0);
+    const k = TS * 0.98 / 23.2, w = spr.width * k, h = spr.height * k;
+    const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+    g.drawImage(spr, -w / 2, -h * 0.47, w, h); g.imageSmoothingEnabled = sm;
+  }
+
   function drawFruit(g, px, py, type, t) {
     const r = TS * 0.32;
     const colors = ['#ff2a4a', '#ff3d6e', '#ff9a1f', '#ff4d3d', '#9b4dff', '#3ccf4e'];
@@ -606,7 +627,26 @@ const Render = (() => {
     if (trail[i] > S.time) trail.fill(-1e9); // relógio voltou (nova partida)
     trail[i] = S.time;
   }
+  // 32 bits 3D: a visão 3D é desenhada pequena (pixels grandes) e ampliada sem suavizar
+  const pxCanvases = [];
+  let pxIdx = 0, pxFrame = -1;
   function world3D(S, rect, eye, visPac) {
+    if (gfxStyle !== 'gba3d') return world3DRaw(S, rect, eye, visPac);
+    if (pxFrame !== S.time) { pxFrame = S.time; pxIdx = 0; }
+    const f = Math.max(1.5, Math.min(rect.w, rect.h) / 170);
+    const lw = Math.max(8, Math.ceil(rect.w / f)), lh = Math.max(8, Math.ceil(rect.h / f));
+    const c = pxCanvases[pxIdx] || (pxCanvases[pxIdx] = document.createElement('canvas'));
+    pxIdx = (pxIdx + 1) % 8;
+    if (c.width !== lw || c.height !== lh) { c.width = lw; c.height = lh; }
+    const main = ctx;
+    ctx = c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, lw, lh); ctx.imageSmoothingEnabled = false;
+    try { world3DRaw(S, { x: 0, y: 0, w: lw, h: lh }, eye, visPac); }
+    finally { ctx = main; }
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, 0, 0, lw, lh, rect.x, rect.y, lw * f, lh * f);
+    ctx.imageSmoothingEnabled = sm;
+  }
+  function world3DRaw(S, rect, eye, visPac) {
     const m = S.maze;
     const A = 1.02, sinA = Math.sin(A), cosA = Math.cos(A);
     const DIST = 8.5;
@@ -932,8 +972,8 @@ const Render = (() => {
       if (sp.fruit) drawFruit(ctx, 0, 0, sp.fruit.type, S.time);
       else if (sp.e.role === 'pac') {
         const death = S.phase === 'caught' ? Math.min(1, Math.max(0, ((S.info.caughtDur || 1.8) - S.phaseTimer) / 1.8)) : null;
-        drawEater3D(ctx, 0, 0, sp.e.dir || sp.e.face || 4, PLAYER_COLORS[S.pac], S.phase === 'play' && sp.e.dir ? S.time : 0.05, death);
-      } else drawGhost3D(ctx, 0, 0, sp.e.dir, PLAYER_COLORS[sp.i], S.time, { fright: sp.e.fright, flash, eyes: sp.e.gs === GS_EYES || sp.e.gs === GS_ENTER });
+        drawEaterSkin(ctx, sp.e.dir || sp.e.face || 4, PLAYER_COLORS[S.pac], S.phase === 'play' && sp.e.dir ? S.time : 0.05, death, 0, gfxStyle === 'gba3d');
+      } else drawGhostSkin(ctx, sp.e.dir, PLAYER_COLORS[sp.i], S.time, { fright: sp.e.fright, flash, eyes: sp.e.gs === GS_EYES || sp.e.gs === GS_ENTER }, gfxStyle === 'gba3d');
       ctx.restore();
     };
     let si = 0;
@@ -990,8 +1030,8 @@ const Render = (() => {
       const q = proj(wrapDx(eye.x - ox, m.w), eye.y - oy, 0.45);
       if (q) {
         ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(q.x, q.y); const sc = q.k / TS; ctx.scale(sc, sc);
-        if (eye.role === 'pac') drawEater3D(ctx, 0, 0, eye.dir || eye.face || 4, PLAYER_COLORS[S.pac], S.time, null);
-        else drawGhost3D(ctx, 0, 0, eye.dir, PLAYER_COLORS[eye.i], S.time, { fright: eye.fright, flash, eyes: eye.gs === GS_EYES || eye.gs === GS_ENTER });
+        if (eye.role === 'pac') drawEaterSkin(ctx, eye.dir || eye.face || 4, PLAYER_COLORS[S.pac], S.time, null, 0, gfxStyle === 'gba3d');
+        else drawGhostSkin(ctx, eye.dir, PLAYER_COLORS[eye.i], S.time, { fright: eye.fright, flash, eyes: eye.gs === GS_EYES || eye.gs === GS_ENTER }, gfxStyle === 'gba3d');
         ctx.restore();
       }
     }
@@ -1016,8 +1056,9 @@ const Render = (() => {
   // estilo da tela do Comilão no jogo normal: 'normal' (desenhos lisos), 'pixel' (sprites 8-bit)
   // ou 'gba' (sprites 32 bits sombreados, estilo portátil avançado)
   let gfxStyle = 'normal';
-  try { const v = localStorage.getItem('cv-gfx'); if (v === 'pixel' || v === 'gba') gfxStyle = v; } catch (e) {}
-  function setGfx(v) { gfxStyle = v === 'pixel' || v === 'gba' ? v : 'normal'; try { localStorage.setItem('cv-gfx', gfxStyle); } catch (e) {} }
+  try { const v = localStorage.getItem('cv-gfx'); if (v === 'pixel' || v === 'gba' || v === 'gba3d') gfxStyle = v; } catch (e) {}
+  // 'gba3d': como o 32 bits no 2D, e nas visões 3D os personagens também viram sprites 32 bits
+  function setGfx(v) { gfxStyle = v === 'pixel' || v === 'gba' || v === 'gba3d' ? v : 'normal'; try { localStorage.setItem('cv-gfx', gfxStyle); } catch (e) {} }
   function fullView(S, rect, retro, hidePac) {
     if (retro || gfxStyle !== 'normal') return fullView8(S, rect, !hidePac);
     const m = S.maze;
@@ -1027,7 +1068,8 @@ const Render = (() => {
 
   // fornecedor de sprites dos modos em pixel: Pix (8-bit, casa de 8 px) ou Gba (32 bits, casa de 16 px)
   let SP = Pix, T8 = 8;
-  function useSprites() { SP = gfxStyle === 'gba' ? Gba : Pix; T8 = SP.T8; }
+  const isGba = () => gfxStyle === 'gba' || gfxStyle === 'gba3d';
+  function useSprites() { SP = isGba() ? Gba : Pix; T8 = SP.T8; }
   let lowCv = null, lowCtx = null;
   function fullView8(S, rect, showPac = true) {
     const { ow, oh } = renderLow8(S, showPac);
@@ -1239,7 +1281,7 @@ const Render = (() => {
       ctx.textAlign = 'right';
       for (let i = 0; i < Math.min(S.lives, 6); i++) {
         if (gfxStyle !== 'normal') {
-          const spr = (gfxStyle === 'gba' ? Gba : Pix).eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(1, Math.round(fs * 1.9 / spr.height));
+          const spr = (isGba() ? Gba : Pix).eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(1, Math.round(fs * 1.9 / spr.height));
           ctx.save(); ctx.imageSmoothingEnabled = false;
           ctx.drawImage(spr, Math.round(rect.x + rect.w - 18 - i * 26 - spr.width * k / 2), Math.round(rect.y + rect.h / 2 - spr.height * k / 2), spr.width * k, spr.height * k);
           ctx.restore();
@@ -1467,7 +1509,7 @@ const Render = (() => {
     const n = Math.min(S.lives, 6), sz = Math.min(q.h, q.w / 6.5);
     for (let i = 0; i < n; i++) {
       if (gfxStyle !== 'normal') {
-        const spr = (gfxStyle === 'gba' ? Gba : Pix).eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(gfxStyle === 'gba' ? 0.5 : 1, gfxStyle === 'gba' ? sz / spr.height : Math.floor(sz / spr.height));
+        const spr = (isGba() ? Gba : Pix).eater(PLAYER_COLORS[0], 4, 1, null), k = Math.max(isGba() ? 0.5 : 1, isGba() ? sz / spr.height : Math.floor(sz / spr.height));
         ctx.save(); ctx.imageSmoothingEnabled = false;
         ctx.drawImage(spr, Math.round(q.x + i * sz * 1.05), Math.round(q.y + q.h / 2 - spr.height * k / 2), spr.width * k, spr.height * k); ctx.restore();
       } else { ctx.save(); ctx.translate(q.x + sz / 2 + i * sz * 1.05, q.y + q.h / 2); const k = sz / 34; ctx.scale(k, k); drawEater(ctx, 0, 0, 4, PLAYER_COLORS[0], 0.05, null); ctx.restore(); }
@@ -2704,5 +2746,5 @@ const Render = (() => {
     } else vicStart = null;
   }
 
-  return { stageIcon, mazeImage, drawFruit, TS, setGfx, get gfx() { return gfxStyle; }, setEater3D, get eater3D() { return eater3D; }, init, frame, addFx, drawEater, drawEaterFB, drawGhost, drawEater3D, drawGhost3D, get W() { return W; }, get H() { return H; } };
+  return { stageIcon, mazeImage, drawFruit, TS, setGfx, get gfx() { return gfxStyle; }, setEater3D, get eater3D() { return eater3D; }, init, frame, addFx, drawEater, drawEaterFB, drawGhost, drawEater3D, drawGhost3D, drawEaterSkin, drawGhostSkin, get W() { return W; }, get H() { return H; } };
 })();

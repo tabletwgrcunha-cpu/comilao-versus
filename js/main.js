@@ -111,11 +111,11 @@
   });
   $('#btnGfxPause').onclick = () => {
     if (mode === 'arcade') {
-      const list = arcGame === 'classic' ? ['pixel', 'gba'] : ['normal', 'pixel', 'gba'];
+      const list = arcGame === 'classic' ? ['pixel', 'gba'] : arcGame === 'mania' ? ['normal', 'gba3d'] : ['normal', 'pixel', 'gba'];
       Arcade.style = list[(list.indexOf(Arcade.style) + 1) % list.length]; arcCfg.style = Arcade.style; saveArc();
       $('#btnGfxPause').textContent = tr('gfxBtn', Arcade.style); return;
     }
-    Render.setGfx({ normal: 'pixel', pixel: 'gba', gba: 'normal' }[Render.gfx]); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
+    Render.setGfx({ normal: 'pixel', pixel: 'gba', gba: 'gba3d', gba3d: 'normal' }[Render.gfx]); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
   $('#setLang').onchange = () => { I18N.set($('#setLang').value); $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); };
   $('#setSound').onclick = () => { Sfx.unlock(); const m = Sfx.toggleMute(); $('#setSound').textContent = tr(m ? 'off' : 'on'); };
   $('#btnLangPause').onclick = () => { I18N.set(I18N.lang === 'pt' ? 'en' : 'pt'); $('#btnLangPause').textContent = tr('langBtn'); $('#btnGfxPause').textContent = tr('gfxBtn', Render.gfx); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); $('#btnMute').textContent = tr('soundBtn', !Sfx.muted); };
@@ -211,7 +211,7 @@
   // ------------------------------------------------------------ arcade: configuração
   let arcGame = 'classic', arcCfg = null;
   function arcDefaults(game) {
-    return { n: 1, players: [{ color: Arcade.DEF_EATERS[0], dev: 'any' }, { color: Arcade.DEF_EATERS[1], dev: 'kb:arrows' }], ghosts: Arcade.DEF_GHOSTS.slice(), style: game === 'classic' ? 'pixel' : 'gba' };
+    return { n: 1, players: [{ color: Arcade.DEF_EATERS[0], dev: 'any' }, { color: Arcade.DEF_EATERS[1], dev: 'kb:arrows' }], ghosts: Arcade.DEF_GHOSTS.slice(), style: game === 'classic' ? 'pixel' : game === 'mania' ? 'normal' : 'gba' };
   }
   function openArc(game) {
     arcGame = game;
@@ -249,12 +249,12 @@
       + `<button class="btn small" id="arcGhReset">${tr('resetColors')}</button>`;
     $('#arcGh').querySelectorAll('[data-gc] button').forEach(b => b.onclick = () => { Sfx.click(); c.ghosts[+b.parentNode.dataset.gc] = b.dataset.c; saveArc(); renderArc(); });
     $('#arcGhReset').onclick = () => { Sfx.click(); c.ghosts = Arcade.DEF_GHOSTS.slice(); saveArc(); renderArc(); };
-    const styles = arcGame === 'classic' ? ['pixel', 'gba'] : ['normal', 'pixel', 'gba'];
+    const styles = arcGame === 'classic' ? ['pixel', 'gba'] : arcGame === 'mania' ? ['normal', 'gba3d'] : ['normal', 'pixel', 'gba'];
+    if (!styles.includes(c.style)) c.style = styles[0];
     $('#arcGfx').innerHTML = styles.map(v => `<option value="${v}"${v === c.style ? ' selected' : ''}>${tr('gfxName', v)}</option>`).join('');
     $('#arcGfx').onchange = () => { c.style = $('#arcGfx').value; saveArc(); };
     $('#arcHi').textContent = tr('arcHi') + ': ' + Arcade.hiscore(arcGame);
     $('#arcRemix').style.display = arcGame === 'remix' ? '' : 'none';
-    $('#arcGfxRow').style.display = arcGame === 'mania' ? 'none' : '';
     $('#arcManiaHelp').style.display = arcGame === 'mania' ? '' : 'none';
     $('#arcManiaHelp').textContent = tr('maniaHelp');
     if (arcGame === 'remix') { $('#arcCr').textContent = tr('credits', Arcade.credits); $('#arcRemixHelp').textContent = tr('remixHelp'); $('#btnAch').textContent = tr('achBtn'); }

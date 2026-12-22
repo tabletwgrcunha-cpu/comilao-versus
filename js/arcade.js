@@ -146,7 +146,8 @@ const Arcade = (() => {
   function start(cfg) {
     const game = cfg.game === 'remix' || cfg.game === 'mania' ? cfg.game : 'classic';
     let style = cfg.style;
-    if (!['normal', 'pixel', 'gba'].includes(style) || (game === 'classic' && style === 'normal')) style = game === 'classic' ? 'pixel' : 'gba';
+    if (game === 'mania') { if (style !== 'gba3d') style = 'normal'; } // Mania: moderno ou 32 bits 3D
+    else if (!['normal', 'pixel', 'gba'].includes(style) || (game === 'classic' && style === 'normal')) style = game === 'classic' ? 'pixel' : 'gba';
     A = {
       game, style,
       players: cfg.players.map((p, i) => ({ color: p.color || DEF_EATERS[i], dev: p.dev, score: 0, lives: 3, nextLife: 10000 })),
@@ -363,13 +364,13 @@ const Arcade = (() => {
 
   function ghostJump(g, h) {
     if (g.z > 0 || g.vz > 0) { g.vz -= GRAV * h; g.z += g.vz * h; if (g.z <= 0) { g.z = 0; g.vz = 0; g.landT = A.time; } }
-    if (g.k !== 4 || g.gs !== GS_ACTIVE || g.fright) return;
+    if (g.k !== 4 || g.gs !== GS_ACTIVE) return; // pula normal ou azul (assustado)
     g.jcd -= h;
     if (g.jcd > 0 || g.z > 0) return;
-    // pula quando um Comilão está perto (principalmente se ele pulou para escapar)
+    // pula sempre que um Comilão está perto (tenha ele pulado ou não)
     for (const e of liveEaters()) {
       const dx = Math.abs(wrapDx(e.x - g.x, A.maze.w)), dy = Math.abs(e.y - g.y);
-      if (dx + dy < (e.z > 0.1 ? 3 : 1.8)) { g.vz = JUMP_V * 0.95; g.jcd = 1.6 + Math.random(); Sfx.click(); return; }
+      if (dx + dy < 2.4) { g.vz = JUMP_V * 0.95; g.jcd = 0.25; Sfx.click(); return; } // mesma distância, com o Comilão no chão ou no ar
     }
   }
   function updateGhost(g, h) {
@@ -1186,8 +1187,21 @@ const Arcade = (() => {
       const k = Math.min(1, dt * 7);
       cam.x += (e.x - cam.x) * k; cam.y += (e.y - cam.y) * k;
     }
-    const T = Math.max(R.w, R.h * 1.15) / (A.players.length > 1 ? 11.5 : 14.5);
-    const ox = R.x + R.w / 2, oy = R.y + R.h * 0.56;
+    let T = Math.max(R.w, R.h * 1.15) / (A.players.length > 1 ? 11.5 : 14.5);
+    let ox = R.x + R.w / 2, oy = R.y + R.h * 0.56;
+    // 32 bits 3D: o cenário é desenhado em baixa resolução (1 casa ≈ 23 px, o tamanho dos
+    // sprites 32 bits) e ampliado sem suavizar, com cara de pixel art
+    const pixel = A.style === 'gba3d', fullR = R, fullT = T, mainCtx = ctx;
+    let pf = 1;
+    if (pixel) {
+      pf = Math.max(1, T / 23);
+      const lw = Math.ceil(R.w / pf), lh = Math.ceil(R.h / pf);
+      if (!A.pxCv) A.pxCv = [];
+      const c = A.pxCv[pi] || (A.pxCv[pi] = document.createElement('canvas'));
+      if (c.width !== lw || c.height !== lh) { c.width = lw; c.height = lh; }
+      ctx = c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+      R = { x: 0, y: 0, w: lw, h: lh }; T = T / pf; ox = lw / 2; oy = lh * 0.56;
+    }
     const P = (x, y, z) => ({ x: ox + ((x - cam.x) + (cam.y - y) * SHX + z * ZSX) * T, y: oy + ((y - cam.y) * SQY - z * ZUP) * T });
     const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath(); ctx.fill(); };
     ctx.save();
@@ -1253,7 +1267,8 @@ const Arcade = (() => {
       const foot = P(x, it.y, z + bob);
       ctx.save(); ctx.translate(foot.x, foot.y); ctx.scale(sx, sy); ctx.translate(0.5 * ZSX * T, -0.5 * ZUP * T);
       ctx.scale(sc, sc);
-      if (o.f) Render.drawFruit(ctx, 0, 0, o.f.type, A.time);
+      if (o.f && pixel) { const fs = Gba.fruit(o.f.type), k = Render.TS * 0.75 / fs.width; ctx.imageSmoothingEnabled = false; ctx.drawImage(fs, -fs.width * k / 2, -fs.height * k / 2 + Math.sin(A.time * 4) * 2, fs.width * k, fs.height * k); }
+      else if (o.f) Render.drawFruit(ctx, 0, 0, o.f.type, A.time);
       else if (o.b) {
         if (!(o.b.t < 3 && Math.floor(A.time * 8) % 2)) {
           const TS = Render.TS, r = TS * (0.32 + 0.04 * Math.sin(A.time * 9)), yy = Math.sin(A.time * 4) * TS * 0.1;
@@ -1270,10 +1285,10 @@ const Arcade = (() => {
         const dying = !it.alive && A.phase === 'dying' && A.dying === it;
         if (!it.alive && !dying) { ctx.restore(); return; }
         const death = dying ? Math.min(1, (2.2 - A.phaseT) / 1.8) : null;
-        Render.drawEater3D(ctx, 0, 0, it.face || 4, pl.color, A.phase === 'play' && it.dir ? A.time : 0.05, death, 0.8);
+        Render.drawEaterSkin(ctx, it.face || 4, pl.color, A.phase === 'play' && it.dir ? A.time : 0.05, death, 0.8, pixel);
       } else {
         const g = it, col = g.color || A.ghostCols[g.k] || '#fff';
-        Render.drawGhost3D(ctx, 0, 0, g.dir || 2, col, A.time, { fright: g.fright && A.power > 0, flash, eyes: g.gs === GS_EYES || g.gs === GS_ENTER, q: 0.8 });
+        Render.drawGhostSkin(ctx, g.dir || 2, col, A.time, { fright: g.fright && A.power > 0, flash, eyes: g.gs === GS_EYES || g.gs === GS_ENTER, q: 0.8 }, pixel);
         if (g.k === 4 && !(g.gs === GS_EYES || g.gs === GS_ENTER)) {
           // molinha embaixo do Saltador
           ctx.strokeStyle = '#d9d9e6'; ctx.lineWidth = 3; ctx.beginPath();
@@ -1314,6 +1329,15 @@ const Arcade = (() => {
         if (!isW(x, y - 1)) poly([P(x - 0.5, y - 0.5, WALLH), P(x + 0.5, y - 0.5, WALLH), P(x + 0.5, y - 0.38, WALLH), P(x - 0.5, y - 0.38, WALLH)], shadeHex(top, 0.35));
         if (!isW(x - 1, y)) poly([P(x - 0.5, y - 0.5, WALLH), P(x - 0.38, y - 0.5, WALLH), P(x - 0.38, y + 0.5, WALLH), P(x - 0.5, y + 0.5, WALLH)], shadeHex(top, 0.22));
         if (!isW(x, y + 1)) poly([P(x - 0.5, y + 0.4, WALLH), P(x + 0.5, y + 0.4, WALLH), P(x + 0.5, y + 0.5, WALLH), P(x - 0.5, y + 0.5, WALLH)], shadeHex(top, -0.12));
+        if (pixel) { // contorno escuro de pixel art nas bordas expostas
+          ctx.strokeStyle = shadeHex(top, -0.7); ctx.lineWidth = 1; ctx.beginPath();
+          const ln = (p1, p2) => { ctx.moveTo(Math.round(p1.x) + 0.5, Math.round(p1.y) + 0.5); ctx.lineTo(Math.round(p2.x) + 0.5, Math.round(p2.y) + 0.5); };
+          if (!isW(x, y + 1)) { ln(P(x - 0.5, y + 0.5, 0), P(x + 0.5, y + 0.5, 0)); ln(P(x - 0.5, y + 0.5, WALLH), P(x + 0.5, y + 0.5, WALLH)); }
+          if (!isW(x - 1, y)) { ln(P(x - 0.5, y - 0.5, WALLH), P(x - 0.5, y + 0.5, WALLH)); ln(P(x - 0.5, y + 0.5, 0), P(x - 0.5, y + 0.5, WALLH)); }
+          if (!isW(x, y - 1)) ln(P(x - 0.5, y - 0.5, WALLH), P(x + 0.5, y - 0.5, WALLH));
+          if (!isW(x + 1, y)) ln(P(x + 0.5, y - 0.5, WALLH), P(x + 0.5, y + 0.5, WALLH));
+          ctx.stroke();
+        }
       }
       // portal no fim do túnel
       if (tunnelRow(y)) for (const px of [-0.55, m.w - 0.45]) {
@@ -1329,6 +1353,14 @@ const Arcade = (() => {
       }
     }
     while (si < spr.length) drawSpr(spr[si++]);
+    if (pixel) { // amplia a imagem pequena para a tela, sem suavizar
+      ctx.restore(); const low = ctx.canvas; ctx = mainCtx;
+      R = fullR; T = fullT; ox = R.x + R.w / 2; oy = R.y + R.h * 0.56;
+      ctx.save(); ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(low, 0, 0, low.width, low.height, R.x, R.y, low.width * pf, low.height * pf);
+      ctx.imageSmoothingEnabled = true;
+    }
     // pontuações flutuantes
     for (const f of A.fx) {
       if (Math.abs(f.x - cam.x) > halfW + 2) continue;
@@ -1382,7 +1414,7 @@ const Arcade = (() => {
     const lives = Math.max(0, Math.min(pl.lives - (onField ? 1 : 0), 6)), ls = fs * 1.6;
     for (let i = 0; i < lives; i++) {
       ctx.save(); ctx.translate(R.x + pad + ls * 0.6 + i * ls * 1.15, R.y + R.h - pad - ls * 0.6); const k = ls / Render.TS; ctx.scale(k, k);
-      Render.drawEater3D(ctx, 0, 0, 4, pl.color, 0.1, null); ctx.restore();
+      Render.drawEaterSkin(ctx, 4, pl.color, 0.1, null, 0, pixel); ctx.restore();
     }
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
     outT(tr('levelN', A.level), R.x + R.w - pad, R.y + R.h - pad, '#ffe066');
