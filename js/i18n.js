@@ -116,6 +116,7 @@ const I18N = (() => {
     gRemix: ['CHOMPER REMIX', 'COMILÃO REMIX'],
     gMania: ['CHOMPER MANIA', 'COMILÃO MANIA'],
     maniaDotsLeft: [(n) => n + ' LEFT', (n) => 'FALTAM ' + n],
+    arcPlayerN: [(n) => 'PLAYER ' + n, (n) => 'JOGADOR ' + n],
     noticeFruit: ['FRUIT IN THE MIDDLE!', 'FRUTA NO MEIO DO MAPA!'],
     noticePower: ['SUPER PELLET IN THE MIDDLE!', 'SUPERBOLINHA NO MEIO DO MAPA!'],
     maniaJumpHint: ['JUMP: SPACE / ENTER / A / TAP', 'PULAR: ESPAÇO / ENTER / A / TOQUE'],

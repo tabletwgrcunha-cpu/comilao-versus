@@ -156,6 +156,8 @@ const Arcade = (() => {
       time: 0, outNote: -1, continues: 0, banners: [], crEarned: 0,
       phase: 'ready', phaseT: 4.2, freeze: 0, fx: [], hi: store.get('cv-hi-' + game, 0),
       overSent: false, ended: false,
+      // Clássico com 2 jogadores: por turnos, como no fliperama (cada um com o seu labirinto)
+      turns: game === 'classic' && cfg.players.length > 1, cur: 0, turnNote: -1,
     };
     loadLevel(true);
     Sfx.start();
@@ -204,9 +206,9 @@ const Arcade = (() => {
     const m = A.maze;
     // cada jogador tem as suas vidas; quem ficou sem vidas não volta para o labirinto
     A.eaters = A.players.map((p, i) => {
-      const s = startPos(i);
+      const s = A.turns ? { x: m.pac.x, y: m.pac.y } : startPos(i);
       return { x: s.x, y: s.y, z: 0, vz: 0, jp: true, dir: 0, next: 0, face: i ? 4 : 3, p: i, alive: true, deadT: 0, inv: 0 };
-    }).filter(e => A.players[e.p].lives > 0);
+    }).filter(e => A.players[e.p].lives > 0 && (!A.turns || e.p === A.cur));
     const rel = [0, 1.5, 4, 7].map(t => t * Math.max(0.3, 1 - (A.level - 1) * 0.08));
     let cols = A.ghostCols;
     if (bossRound()) cols = cols.slice(0, 2); // no chefão só 2 ajudantes
@@ -648,6 +650,7 @@ const Arcade = (() => {
         pl.lives--;
         A.outNote = pl.lives <= 0 && A.players.length > 1 ? A.dying.p : -1;
         if (A.players.every(q => q.lives <= 0)) gameOver();
+        else if (A.turns) nextTurn();
         else { resetPositions(); A.phase = 'ready'; A.phaseT = A.outNote >= 0 ? 3 : 2.2; }
       }
       return;
@@ -740,6 +743,23 @@ const Arcade = (() => {
         if (A.players.length > 1 && A.players.every(p => p.lives > 0)) unlock('duo');
       }
     }
+  }
+  // turnos: guarda o labirinto de quem morreu e passa a vez para o próximo com vidas
+  function nextTurn() {
+    const n = A.players.length;
+    A.players[A.cur].board = { level: A.level, dots: A.dots.slice(), remaining: A.remaining, eatenDots: A.eatenDots };
+    let nx = A.cur;
+    for (let k = 1; k <= n; k++) { const j = (A.cur + k) % n; if (A.players[j].lives > 0) { nx = j; break; } }
+    const changed = nx !== A.cur;
+    A.cur = nx;
+    const b = A.players[nx].board;
+    if (changed) {
+      A.level = b ? b.level : 1;
+      loadLevel(false);
+      if (b) { A.dots = b.dots; A.remaining = b.remaining; A.eatenDots = b.eatenDots; }
+    } else resetPositions();
+    A.turnNote = n > 1 ? nx : -1;
+    A.phase = 'ready'; A.phaseT = A.outNote >= 0 || changed ? 3.2 : 2.2;
   }
   function gameOver() {
     Sfx.stopSiren();
@@ -1074,11 +1094,12 @@ const Arcade = (() => {
     const head = (s, x, color) => { ctx.textAlign = 'center'; ctx.fillStyle = color; ctx.fillText(s, x, top * 0.12); };
     const val = (s, x) => { ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(s, x, top * 0.12 + fs * 1.5); };
     const blink = Math.floor(A.time * 3) % 2 === 0 || A.phase !== 'play';
-    if (blink) head(two ? tr('arcP', 1) : '1UP', cols[0], A.players[0].color);
+    const blink2 = (pi) => A.turns ? (A.cur !== pi || blink) : blink; // turnos: só quem está jogando pisca
+    if (blink2(0)) head(two ? tr('arcP', 1) : '1UP', cols[0], A.players[0].color);
     val('' + A.players[0].score, cols[0]);
     head(tr('arcHi'), cols[1], '#ff4b4b');
     val('' + Math.max(A.hi, ...A.players.map(p => p.score)), cols[1]);
-    if (two) { if (blink) head(tr('arcP', 2), cols[2], A.players[1].color); val('' + A.players[1].score, cols[2]); }
+    if (two) { if (blink2(1)) head(tr('arcP', 2), cols[2], A.players[1].color); val('' + A.players[1].score, cols[2]); }
 
     // vidas, nível/round e créditos embaixo
     const by = dy + dh + 4, bh = Math.min(bot - 6, tile * 1.6);
@@ -1116,6 +1137,7 @@ const Arcade = (() => {
     if (A.phase === 'ready') {
       if (bossRound()) txt(tr('bossTitle'), cx, dyM + 9 * tile, '#ff4bd8', s1 * 1.1);
       else if (remix()) txt(tr('roundN', A.level, LAST_ROUND), cx, dyM + (A.maze.door.y - 2.3) * tile, '#7fe9ff', s1);
+      else if (A.turns && A.outNote < 0) txt(tr('arcPlayerN', A.cur + 1), cx, dyM + (A.maze.door.y - 2.3) * tile, A.players[A.cur].color, s1);
       txt(tr('arcReady'), cx, dyM + (A.maze.door.y + 6) * tile, '#ffe23b', s1);
     }
     if (A.phase === 'ready' && A.outNote >= 0) txt(tr('arcP', A.outNote + 1) + ' GAME OVER', cx, dyM + (A.maze.door.y - 2.3) * tile, A.players[A.outNote].color, s1);
@@ -1264,7 +1286,32 @@ const Arcade = (() => {
         ctx.fillStyle = `rgba(255,255,255,${(0.5 * (1 - u)).toFixed(3)})`;
         for (let i = 0; i < 6; i++) { const an = (i / 6) * Math.PI * 2; ctx.beginPath(); ctx.arc(b.x + Math.cos(an) * T * (0.3 + u * 0.35), b.y + Math.sin(an) * T * (0.11 + u * 0.13), T * 0.07 * (1 - u * 0.5), 0, Math.PI * 2); ctx.fill(); }
       }
-      const foot = P(x, it.y, z + bob);
+      // Saltador: fica em cima de uma mola (comprime ao cair, estica pendurada no ar)
+      let lift = 0;
+      if (o.g && it.k === 4 && !(it.gs === GS_EYES || it.gs === GS_ENTER)) {
+        let L;
+        if (z > 0) L = 0.4 + Math.min(0.2, Math.max(0, it.vz || 0) * 0.03);
+        else {
+          const c = sinceLand < 0.25 ? Math.sin((sinceLand / 0.25) * Math.PI) * 0.18 : 0;
+          const ready = it.jcd != null && it.jcd < 0.2 ? 0.05 : 0; // agacha antes de pular
+          L = 0.42 - c - ready + Math.sin(A.time * 9 + it.x) * 0.02; lift = L + 0.12;
+          sx = 1; sy = 1;
+        }
+        const top = z + lift - 0.12, n = pixel ? 4 : 7, rx = T * 0.21, ry = T * 0.08;
+        ctx.lineCap = 'round';
+        for (let i = n - 1; i >= 0; i--) {
+          const c = P(x, it.y, top - (i / (n - 1)) * L);
+          ctx.strokeStyle = '#3a3f55'; ctx.lineWidth = Math.max(2.5, T * 0.075);
+          ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = i % 2 ? '#c9cee0' : '#eef1ff'; ctx.lineWidth = Math.max(1.2, T * 0.04);
+          ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+          ctx.strokeStyle = '#8a90a8';
+          ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, Math.PI + 0.15, Math.PI * 2 - 0.15); ctx.stroke();
+        }
+        const bp = P(x, it.y, top - L); // base da mola
+        ctx.fillStyle = '#4a4f66'; ctx.beginPath(); ctx.ellipse(bp.x, bp.y, rx * 1.15, ry * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      const foot = P(x, it.y, z + bob + lift);
       ctx.save(); ctx.translate(foot.x, foot.y); ctx.scale(sx, sy); ctx.translate(0.5 * ZSX * T, -0.5 * ZUP * T);
       ctx.scale(sc, sc);
       if (o.f && pixel) { const fs = Gba.fruit(o.f.type), k = Render.TS * 0.75 / fs.width; ctx.imageSmoothingEnabled = false; ctx.drawImage(fs, -fs.width * k / 2, -fs.height * k / 2 + Math.sin(A.time * 4) * 2, fs.width * k, fs.height * k); }
@@ -1289,12 +1336,6 @@ const Arcade = (() => {
       } else {
         const g = it, col = g.color || A.ghostCols[g.k] || '#fff';
         Render.drawGhostSkin(ctx, g.dir || 2, col, A.time, { fright: g.fright && A.power > 0, flash, eyes: g.gs === GS_EYES || g.gs === GS_ENTER, q: 0.8 }, pixel);
-        if (g.k === 4 && !(g.gs === GS_EYES || g.gs === GS_ENTER)) {
-          // molinha embaixo do Saltador
-          ctx.strokeStyle = '#d9d9e6'; ctx.lineWidth = 3; ctx.beginPath();
-          for (let i = 0; i <= 6; i++) ctx.lineTo((i % 2 ? 6 : -6), Render.TS * 0.42 + i * 2.2);
-          ctx.stroke();
-        }
       }
       ctx.restore();
     };

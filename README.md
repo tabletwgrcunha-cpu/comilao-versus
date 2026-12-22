@@ -24,12 +24,13 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Mania, Remix 
   - Os fantasmas alternam entre espalhar e perseguir.
   - Níveis infinitos: o labirinto é sempre o mesmo. A cada nível os fantasmas ficam mais rápidos, a superbolinha dura menos e a cor do labirinto muda um pouco.
   - As cores do Comilão e dos fantasmas são personalizáveis.
-  - Até 2 jogadores cooperando, cada um com um Comilão de cor diferente e as próprias vidas. Quando um morre, os dois voltam ao começo da fase, mas só quem morreu perde a vida. Ganha +1 vida aos 10.000 pontos.
+  - Até 2 jogadores **por turnos**, como no fliperama: cada um tem o seu labirinto, nível e vidas. Quando quem está jogando morre, é a vez do outro (que volta com as bolinhas que já tinha comido). Ganha +1 vida aos 10.000 pontos.
   - Recorde salvo no aparelho. Não há créditos para continuar.
 - **Comilão Mania**: 3D em tela cheia, com câmera na diagonal que segue o Comilão. Você só enxerga em volta de você, não o mapa inteiro.
   - **Pulo:** pule por cima dos fantasmas para escapar. Teclas: Espaço/Shift esquerdo/Q/E (WASD), Enter/Shift direito/Ctrl direito (setas), botão A do controle, ou toque rápido na tela no celular. No ar o Comilão não come bolinhas.
   - **Fantasmas novos:** além dos 4 de sempre, entra o **Saltador** (roxo, a partir do nível 2), que sempre pula quando você chega perto (normal ou azul, tenha você pulado ou não), e o **Veloz** (verde-limão, a partir do nível 3), mais rápido que os outros.
   - **7 ambientações originais**, uma por nível, com blocos e música próprios: Doceria, Jardim, Gelo, Oásis, Neon, Vulcão e Nuvens.
+  - **Mola do Saltador:** o Saltador fica em cima de uma mola, que comprime quando ele cai e estica no ar.
   - **Visão na diagonal:** subindo ou descendo, o Comilão e os fantasmas aparecem de três-quartos (virados na diagonal, igual ao mapa). O Comilão também anima de costas (a cabeça abre ao comer).
   - **Pulo com sombra:** a sombra fica no chão com um contorno claro enquanto você está no ar, e o Comilão estica ao subir, amassa ao cair e solta uma poeirinha.
   - **Superbolinha bônus:** de tempos em tempos aparece uma superbolinha no meio do mapa (acima da casinha) por 10 s. Também aparece no Remix.
