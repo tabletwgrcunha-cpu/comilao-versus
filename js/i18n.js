@@ -91,7 +91,7 @@ const I18N = (() => {
     gVersus: 'CHOMPER VERSUS',
     gVersusD: '1 chomper against 3 ghosts, up to 4 players',
     gClassic: 'CHOMPER CLASSIC',
-    gClassicD: 'Pixel-art arcade, endless levels, 1 or 2 players',
+    gClassicD: 'Pixel-art arcade, endless levels, 1 or 2 players taking turns',
     gLady: 'LADY CHOMPER',
     gLadyD: 'She and Little Chomper: run, play two at once and push each other. Walking fruits',
     gMania: 'CHOMPER MANIA',

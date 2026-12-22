@@ -165,9 +165,9 @@
       } else if (k === 'lady') {
         g.fillStyle = '#ffd6e8'; for (let i = 0; i < 3; i++) g.fillRect(14 + i * 10, 39, 3, 3);
         g.strokeStyle = '#ff5fa2'; g.lineWidth = 2; g.strokeRect(3, 3, c.width - 6, c.height - 6);
-        put(Gba.eater('#ff8ab8', 4, 1, null, 'lady'), 50, 38, 1.5);
-        put(Gba.eater('#3bd1ff', 4, 2, null, 'kid'), 86, 44, 1.2);
-        put(Gba.fruit(1), 108, 22, 1);
+        put(Pix.eater('#ff8ab8', 4, 1, null, 'lady'), 50, 40);
+        put(Pix.eater('#3bd1ff', 4, 2, null, 'kid'), 86, 42, 1.6);
+        put(Pix.fruit(1), 108, 22, 1.5);
       } else if (k === 'mania') {
         // blocos na diagonal com o Comilão pulando
         const cols = ['#ff8fc8', '#ffd9a8', '#9ef0d0'];
