@@ -76,6 +76,28 @@ const Arcade = (() => {
   // personalidades: 0 perseguidor, 1 emboscador (4 casas à frente), 2 flanqueador, 3 tímido
   const DEF_GHOSTS = ['#ff3b3b', '#ff79d6', '#3b8bff', '#ff9f1c'];
   const DEF_EATERS = ['#3bd16f', '#2fe0e0'];
+  // Comilona: ela (laço) e o Comilãozinho (boné), labirintos próprios que mudam com as fases
+  const DEF_LADY = ['#ff8ab8', '#3bd1ff'];
+  const LADY_CORE = ['.###.#.##', '.#...#.##', '.#.##....', '...##.##-', '.#.##.#GG', '.#....#GG', '.#.##.###', '.#.##...P', '.#.##.###']; // linhas 7..15, colunas 5..13
+  const ladyBuild = (top, mid, bot) => top.concat(mid.map((r, i) => r + LADY_CORE[i]), bot);
+  const LADY_TOPB = ['##############', '#.....#.......', '#o###.#.#####.', '#.###.#.#####.', '..............', '###.#.#.###.##', '#...#.....#...'];
+  const LADY_TOPC = ['##############', '#........#....', '#.##.###.#.##.', '#o##.###.#.##.', '#.............', '#.##.#.##.#.##', '#.........#...'];
+  const LADY_HALVES = [
+    ladyBuild(['##############', '#......#......', '#o####.#.####.', '#.####.#.####.', '#.............', '#.###.#.###.##', '#.........#...'],
+      ['#.###', '#.###', '.....', '###.#', '###.#', '.....', '###.#', '#...#', '#.#.#'],
+      ['#o..........##', '#.###.#.###.##', '#.........#...', '###.###.#.#.##', '#.....#...#...', '#.###.#.#.#.##', '#o..#...#...##', '#.#.#.#####.##', '#.............', '##############']),
+    ladyBuild(LADY_TOPB, ['#.###', '#...#', '###.#', '#....', '#.#.#', '#.#..', '#.#.#', '#...#', '###.#'],
+      ['#...........##', '#.###.###.#.##', '#.###.###.#.##'].concat(LADY_TOPB.slice().reverse())),
+    ladyBuild(LADY_TOPC, ['#.#.#', '#.#.#', '..#..', '#.###', '#.###', '.....', '###.#', '#...#', '#.#.#'],
+      ['#...........##', '#.#.#.#.#.#.##', '#.#.#.#.#.#.##'].concat(LADY_TOPC.slice().reverse())),
+  ];
+  // [labirinto, parede, fundo da parede, bolinha] por grupo de fases
+  const LADY_SETS = [
+    [0, '#ff5fa2', '#3a0a26', '#ffd6e8'], [1, '#3bd1ff', '#06263a', '#fff1a8'], [2, '#ff9a3b', '#3a1806', '#e8f4ff'],
+    [1, '#b56bff', '#1e0a3a', '#c8ffd8'], [2, '#4dff8a', '#0a3a1a', '#ffd0a0'],
+  ];
+  const ladySet = (n) => n <= 2 ? 0 : n <= 5 ? 1 : n <= 9 ? 2 : 3 + (Math.floor((n - 10) / 4) % 2);
+  const LADY_CUTS = { 2: 1, 5: 2, 9: 3 }; // cenas entre as fases (depois do nível)
   const GOLD = '#ffd23b', BOSS = '#b04dff';
   // Comilão Mania: dois fantasmas novos e cenários próprios
   const MANIA_EXTRA = ['#a45bff', '#b6ff3b']; // Saltador (pula) e Veloz (corre nas retas)
@@ -140,17 +162,18 @@ const Arcade = (() => {
   let onOver = null;
   const remix = () => A.game === 'remix';
   const mania = () => A.game === 'mania';
+  const lady = () => A.game === 'lady';
   const bossRound = () => remix() && A.level === LAST_ROUND;
 
   // ------------------------------------------------------------------ partida
   function start(cfg) {
-    const game = cfg.game === 'remix' || cfg.game === 'mania' ? cfg.game : 'classic';
+    const game = ['remix', 'mania', 'lady'].includes(cfg.game) ? cfg.game : 'classic';
     let style = cfg.style;
     if (game === 'mania') { if (style !== 'gba3d') style = 'normal'; } // Mania: moderno ou 32 bits 3D
-    else if (!['normal', 'pixel', 'gba'].includes(style) || (game === 'classic' && style === 'normal')) style = game === 'classic' ? 'pixel' : 'gba';
+    else if (!['normal', 'pixel', 'gba'].includes(style) || ((game === 'classic' || game === 'lady') && style === 'normal')) style = game === 'classic' ? 'pixel' : 'gba';
     A = {
       game, style,
-      players: cfg.players.map((p, i) => ({ color: p.color || DEF_EATERS[i], dev: p.dev, score: 0, lives: 3, nextLife: 10000 })),
+      players: cfg.players.map((p, i) => ({ color: p.color || (game === 'lady' ? DEF_LADY : DEF_EATERS)[i], dev: p.dev, score: 0, lives: 3, nextLife: 10000, variant: p.skin != null ? (p.skin || null) : game === 'lady' ? (i ? 'kid' : 'lady') : null })),
       ghostCols: (cfg.ghosts || DEF_GHOSTS).slice(0, 4),
       level: cfg.round && game === 'remix' ? Math.max(1, Math.min(LAST_ROUND, cfg.round)) : 1,
       time: 0, outNote: -1, continues: 0, banners: [], crEarned: 0,
@@ -180,6 +203,10 @@ const Arcade = (() => {
       const rows = r === 'c' ? mirror(CLASSIC_HALF) : MAZE_DEFS[r].rows;
       def = { name: th.id, wall: th.blocks[0], wallDark: th.floor[0], dot: th.dot, rows, music: th.music };
       A.mazeKey = 'mn' + n;
+    } else if (lady()) {
+      const st = LADY_SETS[ladySet(n)];
+      def = { name: 'Lady', wall: st[1], wallDark: st[2], dot: st[3], rows: mirror(LADY_HALVES[st[0]]), music: null };
+      A.mazeKey = 'ld' + ladySet(n);
     } else {
       const hue = (225 + 30 * (n - 1)) % 360;
       def = { name: 'Classic', wall: hsl2hex(hue, 85, 62), wallDark: hsl2hex(hue, 70, 14), dot: '#ffcfb0', rows: mirror(CLASSIC_HALF), music: null };
@@ -234,7 +261,7 @@ const Arcade = (() => {
     // superbolinha bônus que aparece de vez em quando no meio do mapa (Remix e Mania)
     A.bonus = null; A.bonusCD = 18 + Math.random() * 10;
     A.megaCD = remix() && A.level >= 3 ? 14 : 1e9;
-    A.modeIdx = 0; A.modeT = MODES[0] * Math.max(0.45, 1 - (A.level - 1) * 0.05); A.scatter = true;
+    A.modeIdx = 0; A.modeT = MODES[0] * Math.max(0.45, 1 - (A.level - 1) * 0.05) * (lady() ? 0.6 : 1); A.scatter = true;
   }
 
   // velocidades (casas por segundo)
@@ -252,6 +279,7 @@ const Arcade = (() => {
     let s = g.gold ? 5.4 * lvScale() : g.fright ? 4.0 : 6.6 * lvScale();
     if (g.mega > 0 && !g.fright) s *= 1.1;
     if (g.k === 5 && !g.fright) s *= 1.16; // Veloz
+    if (lady() && !g.fright) { s *= 1.04; if (g.k === 0 && A.remaining < 40) s *= 1.1; } // Comilona: um pouco mais rápidos; o vermelho acelera no fim
     if (tunnel) s *= 0.5;
     return s;
   }
@@ -320,12 +348,43 @@ const Arcade = (() => {
     }
     return best;
   }
+  // Comilona: IA aprimorada. Os fantasmas seguem o caminho mais curto de verdade (BFS) até o alvo,
+  // dividem-se entre os dois jogadores e fecham as rotas de fuga.
+  function bfsTowards(opts, cx, cy, tx, ty) {
+    const m = A.maze;
+    tx = ((Math.round(tx) % m.w) + m.w) % m.w; ty = Math.max(0, Math.min(m.h - 1, Math.round(ty)));
+    if (A.bfsT !== A.time) { A.bfsT = A.time; A.bfsC = {}; }
+    const key = tx + ',' + ty;
+    const dist = A.bfsC[key] || (A.bfsC[key] = bfs(m, [{ x: tx, y: ty }], (t) => t !== T_WALL && t !== T_HOUSE && t !== T_DOOR));
+    let best = -1, bd = 1e9;
+    for (const k of opts) { const d = dist[m.idx(cx + DX[k], cy + DY[k])]; if (d >= 0 && d < bd) { bd = d; best = k; } }
+    return best >= 0 ? best : towards(opts, cx, cy, tx, ty, false);
+  }
+  function ladyAI(g, cx, cy, opts) {
+    const m = A.maze, live = liveEaters();
+    const corners = [{ x: m.w - 3, y: 1 }, { x: 2, y: 1 }, { x: m.w - 2, y: m.h - 2 }, { x: 1, y: m.h - 2 }];
+    const elroy = g.k === 0 && A.remaining < 40;
+    if ((A.scatter && !elroy) || !live.length) { const c = corners[g.k % 4]; return bfsTowards(opts, cx, cy, c.x, c.y); }
+    // com dois jogadores, metade do bando vai atrás de cada um
+    const near = nearestEater(cx, cy);
+    const e = g.k % 2 === 0 || live.length < 2 ? near : (live.find(q => q !== near) || near);
+    const f = e.dir || e.face || 4;
+    let tx = e.x, ty = e.y;
+    if (g.k === 1) { tx = e.x + DX[f] * 4; ty = e.y + DY[f] * 4; }
+    else if (g.k === 2) { const red = A.ghosts[0], vx = e.x + DX[f] * 2, vy = e.y + DY[f] * 2; tx = vx + (vx - red.x) * 0.6; ty = vy + (vy - red.y) * 0.6; }
+    else if (g.k === 3) {
+      const dx = wrapDx(e.x - cx, m.w), dy = e.y - cy;
+      if (dx * dx + dy * dy > 36) { tx = e.x - DX[f] * 3; ty = e.y - DY[f] * 3; } // corta a volta por trás
+    }
+    return bfsTowards(opts, cx, cy, tx, ty);
+  }
   function ghostAI(g, cx, cy) {
     const m = A.maze;
     const opts = ghostOpts(g, cx, cy);
     if (!opts.length) return OPP[g.dir] || 0;
     if (g.gold) return goldAI(g, cx, cy, opts);
     if (g.fright) return opts[Math.floor(Math.random() * opts.length)];
+    if (lady()) return ladyAI(g, cx, cy, opts);
     const e = nearestEater(cx, cy);
     const corners = [{ x: m.w - 3, y: -3 }, { x: 2, y: -3 }, { x: m.w, y: m.h + 1 }, { x: -1, y: m.h + 1 }];
     let tx, ty;
@@ -563,11 +622,62 @@ const Arcade = (() => {
       if (bossRound()) { A.remaining = 1; A.pelletRespawn.push({ i, t: 7 }); }
     }
     if ((A.eatenDots === 70 || A.eatenDots === 170) && !A.fruit && !bossRound()) {
-      A.fruit = { x: m.pac.x, y: m.pac.y, type: Math.min(A.level - 1, FRUITS.length - 1), t: 9.5 };
-      notice(tr('noticeFruit'), '#ffb8ff');
+      if (lady()) spawnWalkingFruit();
+      else A.fruit = { x: m.pac.x, y: m.pac.y, type: Math.min(A.level - 1, FRUITS.length - 1), t: 9.5 };
+      if (mania()) notice(tr('noticeFruit'), '#ffb8ff');
     }
   }
 
+  // Comilona: a fruta entra por um túnel, passeia pelo labirinto pulando e sai por outro túnel
+  function spawnWalkingFruit() {
+    const m = A.maze, rows = [];
+    for (let y = 0; y < m.h; y++) if (m.tile(0, y) !== T_WALL && m.tile(m.w - 1, y) !== T_WALL) rows.push(y);
+    const type = A.level <= FRUITS.length ? A.level - 1 : Math.floor(Math.random() * FRUITS.length);
+    if (!rows.length) { A.fruit = { x: m.pac.x, y: m.pac.y, type, t: 9.5 }; return; }
+    const y = rows[Math.floor(Math.random() * rows.length)], left = Math.random() < 0.5;
+    A.fruit = { x: left ? 0 : m.w - 1, y, type, t: 99, walk: true, dir: left ? 4 : 3, next: left ? 4 : 3, life: 0, exit: null, goal: { x: m.door.x, y: m.door.y - 1 } };
+  }
+  function updateWalkingFruit(h) {
+    const f = A.fruit, m = A.maze;
+    f.life += h;
+    if (!f.exit && (f.life > 9 || (Math.abs(f.x - f.goal.x) < 0.5 && Math.abs(f.y - f.goal.y) < 0.5 && f.life > 3))) {
+      const rows = []; for (let y = 0; y < m.h; y++) if (m.tile(0, y) !== T_WALL) rows.push(y);
+      const y = rows[Math.floor(Math.random() * rows.length)];
+      f.exit = { x: Math.random() < 0.5 ? 0 : m.w - 1, y };
+    }
+    const can = (x, y) => { const t = m.tile(x, y); return t !== T_WALL && t !== T_HOUSE && t !== T_DOOR; };
+    moveEnt(f, 3.4 * h, can, (o, cx, cy) => {
+      const opts = [];
+      for (let k = 1; k <= 4; k++) { if (o.dir && k === OPP[o.dir]) continue; if (can(cx + DX[k], cy + DY[k])) opts.push(k); }
+      if (!opts.length) { o.next = OPP[o.dir] || 0; return; }
+      if (o.exit && cy === o.exit.y && (cx === 0 || cx === m.w - 1)) { o.gone = true; return; }
+      const tg = o.exit || o.goal;
+      // de vez em quando escolhe um caminho qualquer, para passear
+      o.next = Math.random() < 0.25 && !o.exit ? opts[Math.floor(Math.random() * opts.length)] : bfsTowards(opts, cx, cy, tg.x, tg.y);
+    });
+    if (f.gone) A.fruit = null;
+  }
+  // Comilona: com dois jogadores, um pode empurrar o outro (quem está correndo empurra; de frente, os dois quicam)
+  function bumpEaters() {
+    const live = A.eaters.filter(e => e.alive);
+    if (live.length < 2) return;
+    const [a, b] = live, w = A.maze.w;
+    const dx = wrapDx(b.x - a.x, w), dy = b.y - a.y;
+    if (Math.abs(dx) > 0.9 || Math.abs(dy) > 0.9 || (Math.abs(dx) > 0.35 && Math.abs(dy) > 0.35)) return;
+    if ((a.bumpT || 0) > 0 || (b.bumpT || 0) > 0) return;
+    const horiz = Math.abs(dx) >= Math.abs(dy);
+    const toward = (e, sx, sy) => e.dir && (horiz ? DX[e.dir] === sx : DY[e.dir] === sy);
+    const aIn = toward(a, Math.sign(dx), Math.sign(dy)), bIn = toward(b, -Math.sign(dx), -Math.sign(dy));
+    if (!aIn && !bIn) return;
+    const push = (from, to) => { to.knock = { dir: from.dir, t: 0.32 }; to.dir = from.dir; to.next = from.dir; from.bumpT = to.bumpT = 0.45; };
+    if (aIn && bIn) {
+      if (a.turbo && !b.turbo) push(a, b);
+      else if (b.turbo && !a.turbo) push(b, a);
+      else { a.dir = OPP[a.dir]; a.next = a.dir; b.dir = OPP[b.dir]; b.next = b.dir; a.bumpT = b.bumpT = 0.4; }
+    } else if (aIn) push(a, b); else push(b, a);
+    Sfx.click();
+    popup((a.x + b.x) / 2, (a.y + b.y) / 2 - 0.6, 'POF!', '#ffffff');
+  }
   function killEater(e) {
     if (!remix()) {
       e.alive = false; e.deadT = 0;
@@ -657,7 +767,18 @@ const Arcade = (() => {
     }
     if (A.phase === 'cleared') {
       A.phaseT -= h;
-      if (A.phaseT <= 0) { A.level++; loadLevel(false); }
+      if (A.phaseT <= 0) {
+        if (lady() && LADY_CUTS[A.level] && !A.cutDone) { A.phase = 'cutscene'; A.cut = LADY_CUTS[A.level]; A.phaseT = 7.5; A.cutT = 0; A.cutPrev = true; return; }
+        A.cutDone = false; A.level++; loadLevel(false);
+      }
+      return;
+    }
+    if (A.phase === 'cutscene') { // cena entre as fases (qualquer botão pula)
+      A.phaseT -= h; A.cutT += h;
+      let k = false;
+      for (const p of A.players) k = k || !!Input.read(p.dev) || Input.jump(p.dev);
+      const skip = k && !A.cutPrev && A.cutT > 0.6; A.cutPrev = k;
+      if (A.phaseT <= 0 || skip) { A.cutDone = true; A.phase = 'cleared'; A.phaseT = 0; }
       return;
     }
     if (A.phase === 'bossdown') {
@@ -688,12 +809,12 @@ const Arcade = (() => {
       A.modeT -= h;
       if (A.modeT <= 0 && A.modeIdx < MODES.length - 1) {
         A.modeIdx++; A.scatter = A.modeIdx % 2 === 0;
-        A.modeT = MODES[A.modeIdx] * (A.scatter ? Math.max(0.45, 1 - (A.level - 1) * 0.05) : 1);
+        A.modeT = MODES[A.modeIdx] * (A.scatter ? Math.max(0.45, 1 - (A.level - 1) * 0.05) * (lady() ? 0.6 : 1) : 1);
         for (const g of A.ghosts) if (g.gs === GS_ACTIVE && !g.gold) g.rev = true;
       }
       A.megaCD -= h;
     }
-    if (A.fruit) { A.fruit.t -= h; if (A.fruit.t <= 0) A.fruit = null; }
+    if (A.fruit && !A.fruit.walk) { A.fruit.t -= h; if (A.fruit.t <= 0) A.fruit = null; }
     if (A.notice) { A.notice.t -= h; if (A.notice.t <= 0) A.notice = null; }
     if ((remix() || mania()) && !bossRound()) {
       if (A.bonus) { A.bonus.t -= h; if (A.bonus.t <= 0) { A.bonus = null; A.bonusCD = 22 + Math.random() * 12; } }
@@ -718,6 +839,22 @@ const Arcade = (() => {
     const sp = eaterSpeed() * h;
     for (const e of A.eaters) {
       if (!e.alive) continue;
+      if (lady()) {
+        if (e.bumpT > 0) e.bumpT -= h;
+        // correr: segurando o botão de ação, como nos jogos de console
+        e.turbo = Input.jump(A.players[e.p].dev);
+        if (e.knock) { // empurrado: vai na direção do empurrão sem controle por um instante
+          e.knock.t -= h; e.next = e.knock.dir;
+          moveEnt(e, sp * 1.9, eaterCan, null, true); eat(e);
+          if (e.knock.t <= 0) e.knock = null;
+          continue;
+        }
+        const d = Input.read(A.players[e.p].dev);
+        if (d) e.next = d;
+        moveEnt(e, sp * (e.turbo ? 1.45 : 1), eaterCan, null, true);
+        eat(e);
+        continue;
+      }
       const d = Input.read(A.players[e.p].dev);
       if (d) e.next = d;
       if (mania()) {
@@ -730,6 +867,7 @@ const Arcade = (() => {
       moveEnt(e, sp, eaterCan, null, true);
       if (!e.z || e.z < 0.35) eat(e);
     }
+    if (lady()) { bumpEaters(); if (A.fruit && A.fruit.walk) updateWalkingFruit(h); }
     collide();
     if (A.phase !== 'play') return;
     for (const g of A.ghosts) updateGhost(g, h);
@@ -868,11 +1006,11 @@ const Arcade = (() => {
           }
         },
         shadow(g, x, y, s = 1) { if (!tilt) return; const [cx, cy] = foot(x, y); g.fillStyle = '#0008'; g.beginPath(); g.ellipse(cx, cy, T * 0.38 * s, T * 0.13 * s, 0, 0, Math.PI * 2); g.fill(); },
-        eater(g, x, y, col, dir, fr, death, s = 1) {
+        eater(g, x, y, col, dir, fr, death, s = 1, variant = null) {
           const [cx, cy] = foot(x, y);
           g.save(); g.translate(cx, tilt ? cy - T * 0.45 * s : cy); g.scale(s, s);
-          if (tilt && death == null && (dir === 1 || dir === 2)) Render.drawEaterFB(g, 0, 0, dir === 1 ? 'back' : 'front', col, fr ? A.time : 0);
-          else Render.drawEater(g, 0, 0, dir || 4, col, death == null ? (fr ? A.time : 0.05) : 0, death);
+          if (tilt && death == null && (dir === 1 || dir === 2)) Render.drawEaterFB(g, 0, 0, dir === 1 ? 'back' : 'front', col, fr ? A.time : 0, variant);
+          else Render.drawEater(g, 0, 0, dir || 4, col, death == null ? (fr ? A.time : 0.05) : 0, death, variant);
           g.restore();
         },
         burst() {},
@@ -944,10 +1082,10 @@ const Arcade = (() => {
         g.fillRect(Math.round(cx - rw), Math.round(cy - rh / 2), rw * 2, rh);
         g.fillRect(Math.round(cx - rw * 0.7), Math.round(cy - rh / 2) - 1, Math.round(rw * 1.4), rh + 2);
       },
-      eater(g, x, y, col, dir, fr, death, s = 1) {
+      eater(g, x, y, col, dir, fr, death, s = 1, variant = null) {
         let spr;
-        if (tilt && death == null && (dir === 1 || dir === 2)) spr = SP.eaterFB(col, dir === 1 ? 'back' : 'front', fr);
-        else spr = SP.eater(col, tilt && death == null && (dir === 1 || dir === 2) ? 4 : (dir || 4), fr, death);
+        if (tilt && death == null && (dir === 1 || dir === 2)) spr = SP.eaterFB(col, dir === 1 ? 'back' : 'front', fr, SP === Gba ? 0 : variant, variant);
+        else spr = SP.eater(col, tilt && death == null && (dir === 1 || dir === 2) ? 4 : (dir || 4), fr, death, variant);
         put(g, spr, x, y, -1, s);
       },
       burst(g, x, y, col, k) { put(g, SP.burst(col, k), x, y); },
@@ -983,7 +1121,7 @@ const Arcade = (() => {
     // personagens: na visão inclinada, desenhados de trás para a frente (por y)
     const items = [];
     const add = (y, fn) => items.push({ y, fn });
-    if (A.fruit) add(A.fruit.y, () => D.fruit(g, A.fruit.x, A.fruit.y, A.fruit.type));
+    if (A.fruit) add(A.fruit.y, () => D.fruit(g, A.fruit.x, A.fruit.y - (A.fruit.walk ? Math.abs(Math.sin(A.time * 7)) * 0.35 : 0), A.fruit.type));
     if (A.bonus) { const b = A.bonus; add(b.y, () => D.bonus(g, b.x, b.y, b.t)); }
     const showGhosts = A.phase === 'play' || A.phase === 'ready' || (A.phase === 'dying' && A.phaseT > 1.6);
     if (showGhosts) {
@@ -1015,22 +1153,34 @@ const Arcade = (() => {
     }
     if (A.phase !== 'cleared' || A.phaseT > 0) {
       for (const e of A.eaters) {
-        const col = A.players[e.p].color;
+        const col = A.players[e.p].color, vr = A.players[e.p].variant, ks = vr === 'kid' ? 0.85 : 1;
         add(e.y, () => {
+          if (!e.alive && lady()) {
+            // Comilona: gira cada vez mais rápido e cai, como nos consoles
+            const t = e.deadT;
+            if (t < 0.5) { D.eater(g, e.x, e.y, col, e.face || 4, 1, null, ks, vr); return; }
+            if (t < 1.7) { const spin = [4, 2, 3, 1]; const sp = Math.floor((t - 0.5) * (6 + (t - 0.5) * 14)) % 4; D.eater(g, e.x, e.y, col, spin[sp], 0, null, ks, vr); return; }
+            if (t < 2.05) { D.eater(g, e.x, e.y + (t - 1.7) * 0.6, col, 2, 0, null, ks * (1 - (t - 1.7) * 1.4), vr); return; }
+            return;
+          }
           if (!e.alive) {
             const dth = Math.max(0, (e.deadT - 0.6) / 1.4);
-            if (e.deadT < 0.6) D.eater(g, e.x, e.y, col, e.face || 4, 1, null);
-            else if (dth < 0.85) D.eater(g, e.x, e.y, col, 1, 0, dth / 0.85);
+            if (e.deadT < 0.6) D.eater(g, e.x, e.y, col, e.face || 4, 1, null, 1, vr);
+            else if (dth < 0.85) D.eater(g, e.x, e.y, col, 1, 0, dth / 0.85, 1, vr);
             else if (dth < 1) D.burst(g, e.x, e.y, col, Math.min(2, Math.floor((dth - 0.85) / 0.05)));
             return;
           }
           if (A.phase === 'dying' && A.phaseT < 1.6) return;
           D.shadow(g, e.x, e.y);
-          if (A.phase === 'bossdown' || A.phase === 'ending') { D.eater(g, e.x, e.y, col, e.face || 4, 1, null); return; }
+          if (A.phase === 'bossdown' || A.phase === 'ending') { D.eater(g, e.x, e.y, col, e.face || 4, 1, null, ks, vr); return; }
           if (e.inv > 0 && Math.floor(A.time * 10) % 2) return; // piscando ao renascer
           const moving = A.phase === 'play' && e.dir !== 0 && A.freeze <= 0;
-          const fr = moving ? Math.floor(A.time * 14) % 4 : 1;
-          D.eater(g, e.x, e.y, col, e.dir || e.face || 4, fr, null);
+          const fr = moving ? Math.floor(A.time * (e.turbo ? 22 : 14)) % 4 : 1;
+          if (lady() && e.turbo && moving) { // rastro de velocidade ao correr
+            g.globalAlpha = 0.3; D.eater(g, e.x - DX[e.dir] * 0.7, e.y - DY[e.dir] * 0.7, col, e.dir, fr, null, ks, vr);
+            g.globalAlpha = 0.55; D.eater(g, e.x - DX[e.dir] * 0.35, e.y - DY[e.dir] * 0.35, col, e.dir, fr, null, ks, vr); g.globalAlpha = 1;
+          }
+          D.eater(g, e.x, e.y, col, e.dir || e.face || 4, fr, null, ks, vr);
         });
       }
     }
@@ -1061,12 +1211,13 @@ const Arcade = (() => {
     if (!A || !ctx) return;
     if (!paused) update(dt); else acc = 0;
     // Clássico: sirene contínua (mais grave com os fantasmas assustados)
-    if (!paused && A.phase === 'play' && A.game === 'classic') Sfx.sirenOn(A.power > 0); else Sfx.stopSiren();
+    if (!paused && A.phase === 'play' && (A.game === 'classic' || A.game === 'lady')) Sfx.sirenOn(A.power > 0); else Sfx.stopSiren();
 
     const W = Render.W, H = Render.H, dpr = canvas.width / Math.max(1, W);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     if (A.phase === 'ending') { drawEnding(W, H); return; }
+    if (A.phase === 'cutscene') { drawCutscene(W, H); return; }
     if (mania()) { drawMania(W, H, dt, paused); return; }
     const touchBottom = (Input.isTouch && H > W * 1.15) ? 230 : 0;
     const top = Math.max(30, Math.min(64, H * 0.08)), bot = Math.max(28, Math.min(56, H * 0.07));
@@ -1106,7 +1257,7 @@ const Arcade = (() => {
     const SP = A.style === 'gba' ? Gba : Pix;
     ctx.imageSmoothingEnabled = false;
     A.players.forEach((pl, pi) => {
-      const spr = SP.eater(pl.color, pi ? 4 : 3, 1, null), lk = bh / spr.height;
+      const spr = SP.eater(pl.color, pi ? 4 : 3, 1, null, pl.variant), lk = bh / spr.height;
       const onField = A.eaters.some(e => e.p === pi && e.alive) && (A.phase === 'ready' || A.phase === 'play');
       const n = Math.max(0, Math.min(pl.lives - (onField && !remix() ? 1 : 0), 6));
       for (let i = 0; i < n; i++) {
@@ -1332,7 +1483,7 @@ const Arcade = (() => {
         const dying = !it.alive && A.phase === 'dying' && A.dying === it;
         if (!it.alive && !dying) { ctx.restore(); return; }
         const death = dying ? Math.min(1, (2.2 - A.phaseT) / 1.8) : null;
-        Render.drawEaterSkin(ctx, it.face || 4, pl.color, A.phase === 'play' && it.dir ? A.time : 0.05, death, 0.8, pixel);
+        Render.drawEaterSkin(ctx, it.face || 4, pl.color, A.phase === 'play' && it.dir ? A.time : 0.05, death, 0.8, pixel, pl.variant);
       } else {
         const g = it, col = g.color || A.ghostCols[g.k] || '#fff';
         Render.drawGhostSkin(ctx, g.dir || 2, col, A.time, { fright: g.fright && A.power > 0, flash, eyes: g.gs === GS_EYES || g.gs === GS_ENTER, q: 0.8 }, pixel);
@@ -1455,7 +1606,7 @@ const Arcade = (() => {
     const lives = Math.max(0, Math.min(pl.lives - (onField ? 1 : 0), 6)), ls = fs * 1.6;
     for (let i = 0; i < lives; i++) {
       ctx.save(); ctx.translate(R.x + pad + ls * 0.6 + i * ls * 1.15, R.y + R.h - pad - ls * 0.6); const k = ls / Render.TS; ctx.scale(k, k);
-      Render.drawEaterSkin(ctx, 4, pl.color, 0.1, null, 0, pixel); ctx.restore();
+      Render.drawEaterSkin(ctx, 4, pl.color, 0.1, null, 0, pixel, pl.variant); ctx.restore();
     }
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
     outT(tr('levelN', A.level), R.x + R.w - pad, R.y + R.h - pad, '#ffe066');
@@ -1489,6 +1640,48 @@ const Arcade = (() => {
     ctx.restore();
   }
 
+  // Comilona: cenas curtas entre as fases (originais)
+  function drawCutscene(W, H) {
+    const g = ctx, t = A.cutT, SP = A.style === 'gba' ? Gba : Pix;
+    const ts = Math.max(8, Math.min(W / 18, H / 11)), k = ts / SP.T8, cy = H * 0.55;
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.imageSmoothingEnabled = false;
+    const put = (spr, x, y, sc = 1) => { const w = spr.width * k * sc, hh = spr.height * k * sc; g.drawImage(spr, Math.round(x - w / 2), Math.round(y - hh / 2), w, hh); };
+    const P1 = A.players[0].color, P2 = (A.players[1] || {}).color || DEF_LADY[1];
+    const lady = (x, y, d) => put(SP.eater(P1, d, Math.floor(A.time * 14) % 4, null, 'lady'), x, y);
+    const kid = (x, y, d) => put(SP.eater(P2, d, Math.floor(A.time * 14) % 4, null, 'kid'), x, y, 0.85);
+    const ghost = (x, y, k2, d, mode) => put(SP.ghost(A.ghostCols[k2], d, Math.floor(A.time * 8), mode || 'n'), x, y);
+    const L = -ts * 2, R = W + ts * 2, lerp = (a, b, u) => a + (b - a) * Math.max(0, Math.min(1, u));
+    let title = '';
+    if (A.cut === 1) { // pega-pega: fogem dela, depois ela persegue
+      title = tr('cut1');
+      if (t < 3.4) { const x = lerp(L, R, t / 3.2); lady(x, cy, 4); ghost(x - ts * 2.6, cy, 0, 4); ghost(x - ts * 4.6, cy, 1, 4); }
+      else { const u = (t - 3.6) / 3.2, x = lerp(R + ts * 4, L - ts * 4, u); ghost(x - ts * 4.2, cy, 0, 3, 'f'); ghost(x - ts * 2.4, cy, 1, 3, 'f'); lady(x, cy, 3); }
+    } else if (A.cut === 2) { // a fruta fujona
+      title = tr('cut2');
+      if (t < 3.6) { const x = lerp(L, R, t / 3.4); put(SP.fruit(Math.floor(A.level / 2) % FRUITS.length), x + ts * 2.6, cy - Math.abs(Math.sin(A.time * 7)) * ts * 1.2); kid(x, cy, 4); ghost(x - ts * 3, cy, 3, 4); }
+      else { const u = (t - 3.8) / 3.2, x = lerp(R + ts * 3, L - ts * 3, u); ghost(x - ts * 2.6, cy, 3, 3, 'f'); kid(x, cy, 3); }
+    } else { // piquenique: os dois se encontram e espantam os fantasmas
+      title = tr('cut3');
+      const mx = W / 2, u = t / 2.6;
+      lady(lerp(L, mx - ts * 1.4, u), cy, 4); kid(lerp(R, mx + ts * 1.4, u), cy, 3);
+      if (t > 2.6) { // coração
+        const hs = Math.max(2, Math.round(ts / 5)), hx = mx, hy = cy - ts * 2.4 - Math.min(1, t - 2.6) * ts * 0.6;
+        const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+        g.fillStyle = '#ff4b8b';
+        HEART.forEach((row, yy) => [...row].forEach((c, xx) => { if (c === '#') g.fillRect(hx + (xx - 3.5) * hs, hy + yy * hs, hs, hs); }));
+      }
+      if (t > 3.4) {
+        const v = (t - 3.4) / 1.4, scared = t > 4.9;
+        const gx1 = scared ? lerp(mx - ts * 4.5, L, (t - 4.9) / 1.4) : lerp(L, mx - ts * 4.5, v), gx2 = scared ? lerp(mx + ts * 4.5, R, (t - 4.9) / 1.4) : lerp(R, mx + ts * 4.5, v);
+        ghost(gx1, cy, 0, scared ? 3 : 4, scared ? 'f' : 'n'); ghost(gx2, cy, 2, scared ? 4 : 3, scared ? 'f' : 'n');
+      }
+    }
+    g.imageSmoothingEnabled = true;
+    txt(title, W / 2, H * 0.22, '#ffe066', Math.max(10, Math.min(26, W / 30)));
+    if (A.cutT > 0.6) txt(tr('cutSkip'), W / 2, H * 0.88, '#8890b0', Math.max(8, Math.min(14, W / 60)));
+  }
+
   // final: depois de derrotar o Rei Fantasma
   function drawEnding(W, H) {
     const t = 16 - A.phaseT;
@@ -1513,13 +1706,13 @@ const Arcade = (() => {
     const x0 = ((t * W * 0.14) % (W * 1.6)) - W * 0.3;
     g.imageSmoothingEnabled = false;
     const putS = (spr, x) => g.drawImage(spr, Math.round(x - spr.width * k / 2), Math.round(y0 - spr.height * k / 2), spr.width * k, spr.height * k);
-    A.players.forEach((p, i) => putS(SP.eater(p.color, 4, Math.floor(t * 14) % 4, null), x0 - i * 24 * k));
+    A.players.forEach((p, i) => putS(SP.eater(p.color, 4, Math.floor(t * 14) % 4, null, p.variant), x0 - i * 24 * k));
     A.ghostCols.concat([GOLD]).forEach((c, i) => putS(SP.ghost(c, 4, Math.floor(t * 8), 'f'), x0 + (30 + i * 22) * k));
     g.imageSmoothingEnabled = true;
   }
 
   function music() {
-    if (!A || A.game === 'classic') return null; // no Clássico toca a sirene, como nos fliperamas
+    if (!A || A.game === 'classic' || A.game === 'lady') return null; // no Clássico (e na Comilona) toca a sirene, como nos fliperamas
     if (A.phase === 'ending') return 'menu';
     if (A.phase !== 'play' && A.phase !== 'ready') return null;
     if (A.power > 0 && A.phase === 'play') return 'power';
@@ -1532,7 +1725,7 @@ const Arcade = (() => {
   }
 
   return {
-    start, stop, init, frame, music, continueGame, achievements, DEF_GHOSTS, DEF_EATERS, GOLD,
+    start, stop, init, frame, music, continueGame, achievements, DEF_GHOSTS, DEF_EATERS, DEF_LADY, GOLD,
     set onOver(f) { onOver = f; },
     get credits() { return credits; },
     get style() { return A ? A.style : 'pixel'; }, set style(v) { if (A) A.style = v; },

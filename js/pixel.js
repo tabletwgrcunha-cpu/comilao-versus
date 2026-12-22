@@ -1,5 +1,9 @@
 // Sprites 8-bit desenhados pixel a pixel (usados no celular do modo TV, estilo portátil).
 // Cada sprite é um canvas pequeno, guardado em cache; quem desenha amplia sem suavizar.
+// visual do Comilão escolhido nas configurações ('' normal, 'lady' laço, 'kid' boné);
+// usado quando quem desenha não diz a variante (Versus e telas do menu)
+var EATER_SKIN = (() => { try { return localStorage.getItem('cv-skin') || ''; } catch (e) { return ''; } })();
+function setEaterSkin(v) { EATER_SKIN = v === 'lady' || v === 'kid' ? v : ''; try { localStorage.setItem('cv-skin', EATER_SKIN); } catch (e) {} }
 const Pix = (() => {
   const cache = new Map();
   const T8 = 8; // pixels por casa
@@ -42,9 +46,23 @@ const Pix = (() => {
   // 17×17, centro (8,8). Corpo redondo, boca, olho e topete. Gerado virado
   // para a direita e depois espelhado/girado para as outras direções.
   const EATER_MOUTH = [0, 0.4, 0.7, 0.4]; // meia-abertura da boca por quadro (rad)
-  function eaterPixel(dx, dy, half, color, death) {
+  // variante 'lady' (Comilona): laço vermelho no lugar do topete e cílios.
+  // variante 'kid' (Comilãozinho): boné azul com aba para a frente.
+  function eaterPixel(dx, dy, half, color, death, variant) {
     const d = Math.hypot(dx, dy);
     const eyeOn = death == null || death < 0.55;
+    if (variant === 'lady') {
+      // laço roxo atrás da cabeça: duas laçadas e o nó no meio
+      if (dy >= -7 && dy <= -5) {
+        if (dx === -3) return dy === -6 ? '#e8d0ff' : null;
+        if (dx === -5 || dx === -1) return '#4a1a8a';
+        if (dx === -4 || dx === -2) return dy === -7 ? '#c9a0ff' : '#9b4dff';
+      }
+      if (eyeOn && death == null && dy === -6 && (dx === 0 || dx === 1)) return '#101018'; // cílios
+    } else if (variant === 'kid') {
+      if (dy <= -4 && d <= 6.5 && dx <= 2) { if (d > 5.6 || dy === -4) return '#9a3a00'; return dx < -2 && dy === -5 ? '#ffc07a' : '#ff8a1f'; }
+      if (dy === -4 && dx >= 3 && dx <= 7) return dx === 7 ? '#9a3a00' : '#e06a10'; // aba
+    } else
     // topete: base em cima da cabeça e 3 pontinhas inclinadas para trás
     if (death == null) {
       if (dy === -7 && dx >= -2 && dx <= 1) return tone(color, -0.35);
@@ -69,12 +87,13 @@ const Pix = (() => {
     if (dy >= 3 && dx <= -1 && d > 4.4) return tone(color, -0.15); // sombrinha embaixo
     return color;
   }
-  function eater(color, dir, frame, death) {
+  function eater(color, dir, frame, death, variant) {
     let half = EATER_MOUTH[frame % 4];
     let dq = null;
     if (death != null) { dq = Math.round(Math.min(1, death) * 16) / 16; half = Math.min(Math.PI + 0.1, 0.25 + dq * 3.5); }
     if (death == null && dir === 0) dir = 4;
-    const key = `e|${color}|${dir}|${death == null ? frame % 4 : 'd' + dq}`;
+    if (variant === undefined) variant = EATER_SKIN;
+    const key = `e|${color}|${dir}|${death == null ? frame % 4 : 'd' + dq}|${variant || ''}`;
     return cached(key, () => make(17, 17, (x, y) => {
       let dx = x - 8, dy = y - 8, bx = dx, by = dy;
       if (death == null) {
@@ -82,18 +101,31 @@ const Pix = (() => {
         else if (dir === 1) { bx = -dy; by = dx; }
         else if (dir === 2) { bx = dy; by = -dx; }
       }
-      return eaterPixel(bx, by, half, color, dq);
+      return eaterPixel(bx, by, half, color, dq, variant);
     }));
   }
   // Comilão de frente / de costas (câmera inclinada do Remix)
   const FB_MOUTH = [null, [1.7, 1.1], [2.7, 1.9], [1.7, 1.1]];
-  function eaterFB(color, view, frame) {
+  function eaterFB(color, view, frame, variant) {
     frame %= 4;
-    return cached(`efb|${color}|${view}|${frame}`, () => make(17, 17, (x, y) => {
+    if (variant === undefined) variant = EATER_SKIN;
+    return cached(`efb|${color}|${view}|${frame}|${variant || ''}`, () => make(17, 17, (x, y) => {
       const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy);
       const dark = tone(color, -0.35);
-      if (dy === -7 && dx >= -1 && dx <= 1) return dark;
-      if (dy === -8 && (dx === -2 || dx === 0 || dx === 2)) return dark;
+      if (variant === 'lady') { // laço no alto da cabeça
+        if (dy >= -8 && dy <= -6 && dx >= -5 && dx <= 1) {
+          if (dx === -2) return dy === -7 ? '#e8d0ff' : null;
+          if (dx === -5 || dx === 1) return '#4a1a8a';
+          return dy === -8 ? '#c9a0ff' : '#9b4dff';
+        }
+        if (view === 'front' && dy === -5 && (dx === -4 || dx === -2 || dx === 2 || dx === 4)) return '#101018'; // cílios
+      } else if (variant === 'kid') { // boné (aba para a frente quando de frente)
+        if (dy <= -5 && d <= 6.6) return d > 5.7 ? '#9a3a00' : (dx < -2 && dy === -6 ? '#ffc07a' : '#ff8a1f');
+        if (view === 'front' && dy === -4 && Math.abs(dx) <= 5) return Math.abs(dx) === 5 ? '#9a3a00' : '#e06a10';
+      } else {
+        if (dy === -7 && dx >= -1 && dx <= 1) return dark;
+        if (dy === -8 && (dx === -2 || dx === 0 || dx === 2)) return dark;
+      }
       if (d > 6.5) return null;
       if (view === 'front') {
         for (const ex of [-3, 2]) {

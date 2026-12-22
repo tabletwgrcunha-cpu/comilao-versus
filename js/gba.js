@@ -32,9 +32,27 @@ const Gba = (() => {
   // ---------------------------------------------------------------- Comilão (29×29)
   const S_E = 29, C_E = 14, R_E = 11.6;
   const MOUTH = [0.05, 0.42, 0.75, 0.42];
-  function eaterPixel(dx, dy, half, color, death) {
+  // variante 'lady' (Comilona): laço vermelho no lugar do topete e cílios.
+  // variante 'kid' (Comilãozinho): boné azul com aba para a frente.
+  function eaterPixel(dx, dy, half, color, death, variant) {
     const d = Math.hypot(dx, dy);
     const eyeOn = death == null || death < 0.55;
+    if (variant === 'lady') {
+      const bx = dx + 5.2, by = dy + 10.2;
+      if (bx * bx + by * by <= 2.1) return by < -0.4 ? '#efe0ff' : '#7a2ad8'; // nó
+      for (const sd of [-1, 1]) {
+        const lx = bx - sd * 3.2, ly = by + Math.abs(lx) * 0.18 * 0;
+        const ov = (lx * lx) / 9.5 + (ly * ly) / (5.2 + Math.abs(bx) * 0.9);
+        if (ov <= 1 && sd * bx > 0.8) return ov > 0.62 ? '#3a1070' : (ly < -0.8 ? '#c9a0ff' : '#9b4dff');
+      }
+      if (eyeOn && death == null && dy > -10.6 && dy < -8.6 && dx > -0.6 && dx < 4 && ((dx | 0) % 2 === 0)) return '#141428'; // cílios
+    } else if (variant === 'kid') {
+      if (dy < -5.2 && d <= R_E + 0.5 && dx < 7) { // boné
+        if (d > R_E - 0.7 || dy > -6.3) return '#7a2a00';
+        return ramp('#ff8a1f', sphereLight(dx / R_E, dy / R_E), dx | 0, dy | 0);
+      }
+      if (dy >= -6.6 && dy <= -4.8 && dx >= 6 && dx <= 14) return dx > 13 || dy > -5.3 ? '#7a2a00' : '#e06a10'; // aba
+    } else
     // topete: 3 pontinhas inclinadas para trás
     if (death == null && dy < -9 && dy > -16) {
       for (const [bx, len] of [[-4.5, 5], [-1.5, 6], [1.5, 4.5]]) {
@@ -66,12 +84,13 @@ const Gba = (() => {
     if (death == null && half > 0.06 && dx > -0.5 && Math.abs(Math.atan2(dy, dx + 0.5)) < half + 0.16) return tone(color, -0.55);
     return ramp(color, sphereLight(dx / R_E, dy / R_E), dx | 0, dy | 0);
   }
-  function eater(color, dir, frame, death) {
+  function eater(color, dir, frame, death, variant) {
     let half = MOUTH[frame % 4];
     let dq = null;
     if (death != null) { dq = Math.round(Math.min(1, death) * 16) / 16; half = Math.min(Math.PI + 0.1, 0.25 + dq * 3.5); }
     if (death == null && dir === 0) dir = 4;
-    const key = `e|${color}|${dir}|${death == null ? frame % 4 : 'd' + dq}`;
+    if (variant === undefined) variant = EATER_SKIN;
+    const key = `e|${color}|${dir}|${death == null ? frame % 4 : 'd' + dq}|${variant || ''}`;
     return cached(key, () => make(S_E, S_E, (x, y) => {
       const dx = x - C_E, dy = y - C_E;
       let bx = dx, by = dy;
@@ -80,20 +99,32 @@ const Gba = (() => {
         else if (dir === 1) { bx = -dy; by = dx; }
         else if (dir === 2) { bx = dy; by = -dx; }
       }
-      return eaterPixel(bx, by, half, color, dq);
+      return eaterPixel(bx, by, half, color, dq, variant);
     }));
   }
   // Comilão de frente / de costas (câmera inclinada do Remix)
   const FB_MOUTH = [null, [3, 2], [4.6, 3.3], [3, 2]];
   // turn = 1: três-quartos (Mania): de frente o rosto vira para a esquerda; de costas
   // a cabeça aponta para a direita (canto da boca e um olho aparecem na borda direita)
-  function eaterFB(color, view, frame, turn) {
+  function eaterFB(color, view, frame, turn, variant) {
     frame %= 4; turn = turn ? 1 : 0;
-    return cached(`efb|${color}|${view}|${frame}|${turn}`, () => make(S_E, S_E, (x, y) => {
+    if (variant === undefined) variant = EATER_SKIN;
+    return cached(`efb|${color}|${view}|${frame}|${turn}|${variant || ''}`, () => make(S_E, S_E, (x, y) => {
       const dx = x - C_E, dy = y - C_E, d = Math.hypot(dx, dy);
       const sh = turn ? (view === 'front' ? -1.2 : 1.2) : 0;
+      if (variant === 'lady') { // laço no alto da cabeça
+        const bx = dx + 4 - sh, by = dy + 10.4;
+        if (bx * bx + by * by <= 2.1) return by < -0.4 ? '#efe0ff' : '#7a2ad8';
+        for (const sd of [-1, 1]) {
+          const lx = bx - sd * 3.2, ov = (lx * lx) / 9.5 + (by * by) / (5.2 + Math.abs(bx) * 0.9);
+          if (ov <= 1 && sd * bx > 0.8) return ov > 0.62 ? '#3a1070' : (by < -0.8 ? '#c9a0ff' : '#9b4dff');
+        }
+      } else if (variant === 'kid') { // boné; de frente a aba cobre a testa
+        if (dy < -6.6 && d <= R_E + 0.5) return d > R_E - 0.7 || dy > -7.6 ? '#7a2a00' : ramp('#ff8a1f', sphereLight(dx / R_E, dy / R_E), dx | 0, dy | 0);
+        if (view === 'front' && dy >= -6.6 && dy <= -5 && Math.abs(dx - sh) <= 12) return Math.abs(dx - sh) > 11 || dy > -5.6 ? '#7a2a00' : '#e06a10';
+      }
       // topete: 3 pontinhas retas para cima
-      if (dy < -9 && dy > -16) {
+      if (!variant && dy < -9 && dy > -16) {
         for (const [bx, len] of [[-3, 4.5], [0, 6], [3, 4.5]]) {
           const t = (-dy - 9.5) / len;
           if (t < 0 || t > 1) continue;

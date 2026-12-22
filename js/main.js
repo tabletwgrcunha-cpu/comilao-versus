@@ -80,7 +80,7 @@
     else if (go === 'online') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); }
     else if (go === 'join') { $('#onlineStatus').textContent = ''; lobbyColors = null; show('scr-online'); renderPickers(); refreshRooms(); setTimeout(() => $('#joinCode').focus(), 50); }
     else if (go === 'howto') show('scr-howto');
-    else if (go === 'settings') { const cur = document.querySelector('.screen.on'); settingsFrom = cur && cur.id !== 'scr-settings' ? cur.id : 'scr-hub'; $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setEater3d').value = Render.eater3D ? '1' : '0'; $('#setDevice').value = Input.isTouch ? 'mobile' : 'pc'; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
+    else if (go === 'settings') { const cur = document.querySelector('.screen.on'); settingsFrom = cur && cur.id !== 'scr-settings' ? cur.id : 'scr-hub'; $('#setLang').value = I18N.lang; $('#setGfx').value = Render.gfx; $('#setSkin').value = EATER_SKIN; $('#setEater3d').value = Render.eater3D ? '1' : '0'; $('#setDevice').value = Input.isTouch ? 'mobile' : 'pc'; $('#setSound').textContent = tr(Sfx.muted ? 'off' : 'on'); show('scr-settings'); }
   }));
   let settingsFrom = 'scr-hub';
   function setDevice(d) {
@@ -102,6 +102,7 @@
   $('#btnFsTitle').onclick = fullscreen;
   $('#btnFsHub').onclick = fullscreen;
   $('#setGfx').onchange = () => Render.setGfx($('#setGfx').value);
+  $('#setSkin').onchange = () => { setEaterSkin($('#setSkin').value); Sfx.click(); };
   $('#setEater3d').onchange = () => Render.setEater3D($('#setEater3d').value === '1');
   $('#btn3dPause').onclick = () => { Render.setEater3D(!Render.eater3D); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
   window.addEventListener('keydown', (e) => {
@@ -111,7 +112,7 @@
   });
   $('#btnGfxPause').onclick = () => {
     if (mode === 'arcade') {
-      const list = arcGame === 'classic' ? ['pixel', 'gba'] : arcGame === 'mania' ? ['normal', 'gba3d'] : ['normal', 'pixel', 'gba'];
+      const list = arcGame === 'classic' || arcGame === 'lady' ? ['pixel', 'gba'] : arcGame === 'mania' ? ['normal', 'gba3d'] : ['normal', 'pixel', 'gba'];
       Arcade.style = list[(list.indexOf(Arcade.style) + 1) % list.length]; arcCfg.style = Arcade.style; saveArc();
       $('#btnGfxPause').textContent = tr('gfxBtn', Arcade.style); return;
     }
@@ -161,6 +162,12 @@
         g.strokeStyle = '#3b6bff'; g.lineWidth = 2; g.strokeRect(3, 3, c.width - 6, c.height - 6);
         put(Pix.eater(Arcade.DEF_EATERS[0], 4, 1, null), 56, 40);
         put(Pix.ghost(Arcade.DEF_GHOSTS[0], 4, 0, 'n'), 22, 40);
+      } else if (k === 'lady') {
+        g.fillStyle = '#ffd6e8'; for (let i = 0; i < 3; i++) g.fillRect(14 + i * 10, 39, 3, 3);
+        g.strokeStyle = '#ff5fa2'; g.lineWidth = 2; g.strokeRect(3, 3, c.width - 6, c.height - 6);
+        put(Gba.eater('#ff8ab8', 4, 1, null, 'lady'), 50, 38, 1.5);
+        put(Gba.eater('#3bd1ff', 4, 2, null, 'kid'), 86, 44, 1.2);
+        put(Gba.fruit(1), 108, 22, 1);
       } else if (k === 'mania') {
         // blocos na diagonal com o Comilão pulando
         const cols = ['#ff8fc8', '#ffd9a8', '#9ef0d0'];
@@ -205,20 +212,23 @@
     if (gm === 'versus') show('scr-title');
     else if (gm === 'classic') openArc('classic');
     else if (gm === 'mania') openArc('mania');
+    else if (gm === 'lady') openArc('lady');
     else openArc('remix');
   }));
 
   // ------------------------------------------------------------ arcade: configuração
   let arcGame = 'classic', arcCfg = null;
   function arcDefaults(game) {
-    return { n: 1, players: [{ color: Arcade.DEF_EATERS[0], dev: 'any' }, { color: Arcade.DEF_EATERS[1], dev: 'kb:arrows' }], ghosts: Arcade.DEF_GHOSTS.slice(), style: game === 'classic' ? 'pixel' : game === 'mania' ? 'normal' : 'gba' };
+    const ld = game === 'lady', cols = ld ? Arcade.DEF_LADY : Arcade.DEF_EATERS;
+    return { n: 1, players: [{ color: cols[0], dev: 'any', skin: ld ? 'lady' : '' }, { color: cols[1], dev: 'kb:arrows', skin: ld ? 'kid' : '' }], ghosts: Arcade.DEF_GHOSTS.slice(), style: game === 'classic' ? 'pixel' : game === 'mania' ? 'normal' : 'gba' };
   }
   function openArc(game) {
     arcGame = game;
     const d = arcDefaults(game), sv = store.get('cv-arc-' + game);
     arcCfg = d;
     try { if (sv) { const o = JSON.parse(sv); arcCfg = Object.assign(d, o); } } catch (e) {}
-    $('#arcTitle').textContent = tr(game === 'classic' ? 'gClassic' : game === 'mania' ? 'gMania' : 'gRemix');
+    $('#arcTitle').textContent = tr({ classic: 'gClassic', mania: 'gMania', lady: 'gLady' }[game] || 'gRemix');
+    for (const [i, p] of arcCfg.players.entries()) if (p.skin == null) p.skin = d.players[i].skin;
     renderArc();
     show('scr-arc');
   }
@@ -235,10 +245,12 @@
     let html = '';
     for (let i = 0; i < c.n; i++) {
       const p = c.players[i], other = c.players[1 - i].color;
-      html += `<div class="row arcPl" style="border-color:${p.color}"><span class="tag" style="color:${p.color}">${tr('P')}${i + 1}</span><select data-dev="${i}">${devOpts(p.dev)}</select><div class="colorPick" data-pc="${i}">${swatches(p.color, c.n > 1 ? [other] : [])}</div></div>`;
+      const skins = ['', 'lady', 'kid'].map(v => `<option value="${v}"${v === (p.skin || '') ? ' selected' : ''}>${tr('skinName', v)}</option>`).join('');
+      html += `<div class="row arcPl" style="border-color:${p.color}"><span class="tag" style="color:${p.color}">${tr('P')}${i + 1}</span><select data-dev="${i}">${devOpts(p.dev)}</select><select data-skin="${i}" title="${tr('skinLbl')}">${skins}</select><div class="colorPick" data-pc="${i}">${swatches(p.color, c.n > 1 ? [other] : [])}</div></div>`;
     }
     $('#arcPl').innerHTML = html;
     $('#arcPl').querySelectorAll('select[data-dev]').forEach(s => s.onchange = () => { c.players[+s.dataset.dev].dev = s.value; saveArc(); });
+    $('#arcPl').querySelectorAll('select[data-skin]').forEach(s => s.onchange = () => { c.players[+s.dataset.skin].skin = s.value; saveArc(); });
     $('#arcPl').querySelectorAll('[data-pc] button').forEach(b => b.onclick = () => {
       const i = +b.parentNode.dataset.pc, col = b.dataset.c;
       if (c.n > 1 && c.players[1 - i].color === col) return;
@@ -249,20 +261,20 @@
       + `<button class="btn small" id="arcGhReset">${tr('resetColors')}</button>`;
     $('#arcGh').querySelectorAll('[data-gc] button').forEach(b => b.onclick = () => { Sfx.click(); c.ghosts[+b.parentNode.dataset.gc] = b.dataset.c; saveArc(); renderArc(); });
     $('#arcGhReset').onclick = () => { Sfx.click(); c.ghosts = Arcade.DEF_GHOSTS.slice(); saveArc(); renderArc(); };
-    const styles = arcGame === 'classic' ? ['pixel', 'gba'] : arcGame === 'mania' ? ['normal', 'gba3d'] : ['normal', 'pixel', 'gba'];
+    const styles = arcGame === 'classic' || arcGame === 'lady' ? ['pixel', 'gba'] : arcGame === 'mania' ? ['normal', 'gba3d'] : ['normal', 'pixel', 'gba'];
     if (!styles.includes(c.style)) c.style = styles[0];
     $('#arcGfx').innerHTML = styles.map(v => `<option value="${v}"${v === c.style ? ' selected' : ''}>${tr('gfxName', v)}</option>`).join('');
     $('#arcGfx').onchange = () => { c.style = $('#arcGfx').value; saveArc(); };
     $('#arcHi').textContent = tr('arcHi') + ': ' + Arcade.hiscore(arcGame);
     $('#arcRemix').style.display = arcGame === 'remix' ? '' : 'none';
-    $('#arcManiaHelp').style.display = arcGame === 'mania' ? '' : 'none';
-    $('#arcManiaHelp').textContent = tr('maniaHelp');
+    $('#arcManiaHelp').style.display = arcGame === 'mania' || arcGame === 'lady' ? '' : 'none';
+    $('#arcManiaHelp').textContent = tr(arcGame === 'lady' ? 'ladyHelp' : 'maniaHelp');
     if (arcGame === 'remix') { $('#arcCr').textContent = tr('credits', Arcade.credits); $('#arcRemixHelp').textContent = tr('remixHelp'); $('#btnAch').textContent = tr('achBtn'); }
   }
   function startArc() {
     cleanupAll();
     const c = arcCfg;
-    Arcade.start({ game: arcGame, style: c.style, ghosts: c.ghosts, players: c.players.slice(0, c.n).map(p => ({ color: p.color, dev: p.dev })) });
+    Arcade.start({ game: arcGame, style: c.style, ghosts: c.ghosts, players: c.players.slice(0, c.n).map(p => ({ color: p.color, dev: p.dev, skin: p.skin || '' })) });
     mode = 'arcade'; paused = false;
     show(null); updateHudVisibility();
   }
@@ -940,7 +952,7 @@
       if (mode === 'local' && slots && slots.filter(s => s.type === 'local').length === 1 && !phoneMode) touchCtl = true;
     }
     $('#dpad').style.display = touchCtl ? 'block' : 'none';
-    Input.setJump(mode === 'arcade' && Arcade.active && Arcade.state && Arcade.state.game === 'mania');
+    Input.setJump(mode === 'arcade' && Arcade.active && Arcade.state && (Arcade.state.game === 'mania' || Arcade.state.game === 'lady'));
     Input.setSwipe(inGame && Input.isTouch);
   }
 

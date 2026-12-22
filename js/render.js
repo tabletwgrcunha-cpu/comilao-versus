@@ -63,8 +63,37 @@ const Render = (() => {
     return `rgb(${r | 0},${g | 0},${b | 0})`;
   }
 
+  // laço (Comilona) ou boné (Comilãozinho) no lugar do topete. view: 'side' (olhando para +x), 'front', 'back'
+  function drawAccessory(g, r, variant, view, cx) {
+    cx = cx || 0;
+    if (variant === 'lady') {
+      const bx = view === 'side' ? -r * 0.38 : cx - r * 0.42, by = -r * 0.86, w = r * 0.34;
+      g.lineWidth = Math.max(1, r * 0.06); g.strokeStyle = '#3a1070';
+      for (const sd of [-1, 1]) {
+        const gr = g.createLinearGradient(bx, by - w, bx, by + w);
+        gr.addColorStop(0, '#d8b8ff'); gr.addColorStop(1, '#7a2ad8'); g.fillStyle = gr;
+        g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + sd * w * 1.3, by - w * 1.1, bx + sd * w * 1.25, by); g.quadraticCurveTo(bx + sd * w * 1.3, by + w * 1.1, bx, by); g.fill(); g.stroke();
+      }
+      g.fillStyle = '#efe0ff'; g.beginPath(); g.arc(bx, by, w * 0.32, 0, Math.PI * 2); g.fill(); g.stroke();
+      if (view === 'side') { g.strokeStyle = '#111'; g.lineWidth = Math.max(1, r * 0.05); for (const a of [-0.2, 0.25]) { g.beginPath(); g.moveTo(r * (0.08 + a * 0.5), -r * 0.72); g.lineTo(r * (0.1 + a * 0.9), -r * 0.88); g.stroke(); } }
+      return;
+    }
+    if (variant === 'kid') {
+      const lo = 0.58, a0 = Math.asin(lo);
+      const gr = g.createLinearGradient(0, -r, 0, -r * lo);
+      gr.addColorStop(0, '#ffc07a'); gr.addColorStop(1, '#e06a10');
+      g.fillStyle = gr; g.strokeStyle = '#7a2a00'; g.lineWidth = Math.max(1, r * 0.07);
+      const e0 = view === 'side' ? Math.PI * 2 - 0.5 : Math.PI * 2 - a0;
+      g.beginPath(); g.arc(cx * 0.3, 0, r * 1.04, Math.PI + a0, e0); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#e06a10';
+      if (view === 'side') { g.beginPath(); g.ellipse(r * 0.82, -r * 0.5, r * 0.5, r * 0.1, 0.12, 0, Math.PI * 2); g.fill(); g.stroke(); }
+      else if (view === 'front') { g.beginPath(); g.ellipse(cx * 0.3, -r * lo, r * 0.95, r * 0.17, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+      else { g.fillStyle = '#fff'; g.beginPath(); g.arc(cx * 0.3, -r * 0.66, r * 0.09, 0, Math.PI * 2); g.fill(); }
+    }
+  }
   // Comilão: bolota com boca, olho e topete — na cor do jogador
-  function drawEater(g, px, py, dir, color, t, death) {
+  function drawEater(g, px, py, dir, color, t, death, variant) {
+    if (variant === undefined) variant = EATER_SKIN;
     const r = TS * 0.47;
     g.save();
     g.translate(px, py);
@@ -77,7 +106,7 @@ const Render = (() => {
     g.scale(scale, scale);
     // topete
     g.fillStyle = shade(color, -0.35);
-    for (let i = -1; i <= 1; i++) {
+    for (let i = variant ? 2 : -1; i <= 1; i++) {
       g.beginPath();
       g.moveTo(-r * 0.25 + i * r * 0.28, -r * 0.82);
       g.lineTo(-r * 0.12 + i * r * 0.28 + i * 4, -r * 1.25);
@@ -103,16 +132,18 @@ const Render = (() => {
       g.fillStyle = '#111';
       g.beginPath(); g.arc(r * 0.13, -r * 0.46, r * 0.11, 0, Math.PI * 2); g.fill();
     }
+    if (variant && death == null) drawAccessory(g, r, variant, 'side');
     g.restore();
   }
 
   // Comilão de frente ou de costas (visão inclinada do Remix)
-  function drawEaterFB(g, px, py, view, color, t) {
+  function drawEaterFB(g, px, py, view, color, t, variant) {
+    if (variant === undefined) variant = EATER_SKIN;
     const r = TS * 0.47;
     g.save(); g.translate(px, py);
     // topete reto para cima
     g.fillStyle = shade(color, -0.35);
-    for (let i = -1; i <= 1; i++) {
+    for (let i = variant ? 2 : -1; i <= 1; i++) {
       g.beginPath();
       g.moveTo(i * r * 0.3 - r * 0.13, -r * 0.82);
       g.lineTo(i * r * 0.34, -r * (i ? 1.2 : 1.32));
@@ -142,6 +173,7 @@ const Render = (() => {
       g.fillStyle = 'rgba(255,255,255,0.2)';
       g.beginPath(); g.ellipse(-r * 0.35, -r * 0.4, r * 0.25, r * 0.15, -0.5, 0, Math.PI * 2); g.fill();
     }
+    if (variant) drawAccessory(g, r, variant, view);
     g.restore();
   }
 
@@ -217,14 +249,18 @@ const Render = (() => {
     return gr;
   }
   // q: três-quartos (0 = de frente/costas reto; usado no Mania, onde subir/descer é na diagonal da tela)
-  function drawEater3D(g, px, py, dir, color, t, death, q) {
+  function drawEater3D(g, px, py, dir, color, t, death, q, variant) {
+    if (variant === undefined) variant = EATER_SKIN;
+    if (death != null) variant = '';
     const r = TS * 0.5; q = q || 0;
+    let accX = null, accView = 'side';
     g.save(); g.translate(px, py);
     let mouth = 0.1 + 0.55 * Math.abs(Math.sin(t * 16)), scale = 1;
     if (death != null) { mouth = Math.min(Math.PI * 0.98, 0.3 + death * 3.2); scale = Math.max(0, 1 - Math.max(0, death - 0.7) * 2); }
     g.scale(scale, scale);
     if (death != null) dir = dir === 1 || dir === 2 ? 4 : dir;
-    const tuft = (cx) => {
+    const tuft = (cx, now) => {
+      if (variant) { if (now) drawAccessory(g, r, variant, 'back', cx); else accX = cx; return; }
       for (let i = -1; i <= 1; i++) {
         const gx = cx + i * r * 0.26;
         const gr = g.createLinearGradient(gx - r * 0.1, 0, gx + r * 0.1, 0);
@@ -250,7 +286,7 @@ const Render = (() => {
       // de frente: boca abrindo na horizontal
       // (com q, o rosto vira para a esquerda: três-quartos de frente)
       const fx = -q * r * 0.34;
-      tuft(fx * 0.5);
+      tuft(fx * 0.5); accView = 'front';
       g.fillStyle = sphereFill(g, r, color); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
       const mh = r * (0.08 + mouth * 0.75), mw = r * 0.68 * (1 - q * 0.18), mx = fx * 1.05;
       g.fillStyle = '#2a0008'; g.beginPath(); g.ellipse(mx, r * 0.28, mw, mh, q * 0.12, 0, Math.PI * 2); g.fill();
@@ -281,7 +317,7 @@ const Render = (() => {
       g.save(); g.translate(0, -gap);
       g.beginPath(); g.rect(-r * 1.2, -r * 1.6, r * 2.4, r * 1.6); g.clip();
       g.fillStyle = fill; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.restore();
-      g.save(); g.translate(0, -gap); tuft(q * r * 0.22);
+      g.save(); g.translate(0, -gap); tuft(q * r * 0.22, true);
       // olho espiando pela borda direita (três-quartos de costas)
       if (q > 0) eyeBall(g, r * 0.8, -r * 0.48, r * 0.1 * q + r * 0.02, r * 0.22, r * 0.05, 0, '#111');
       g.restore();
@@ -289,6 +325,7 @@ const Render = (() => {
       g.strokeStyle = shade(color, -0.5); g.lineWidth = r * 0.06;
       g.beginPath(); g.arc(-q * r * 0.15, r * 0.15, r * 0.85, Math.PI * (0.15 + q * 0.05), Math.PI * (0.85 + q * 0.05)); g.stroke();
     }
+    if (accX != null) drawAccessory(g, r, variant, accView, accX);
     g.restore();
   }
   function drawGhost3D(g, px, py, dir, color, t, st) {
@@ -360,13 +397,13 @@ const Render = (() => {
   }
 
   // ---------- skin 3D: vetorial (padrão) ou sprites 32 bits (pixel = true)
-  function drawEaterSkin(g, dir, color, t, death, q, pixel) {
-    if (!pixel) return drawEater3D(g, 0, 0, dir, color, t, death, q);
+  function drawEaterSkin(g, dir, color, t, death, q, pixel, variant) {
+    if (!pixel) return drawEater3D(g, 0, 0, dir, color, t, death, q, variant);
     const fr = Math.floor(t * 12) % 4;
     let spr;
-    if (death != null) spr = Gba.eater(color, 4, 0, death);
-    else if (dir === 1 || dir === 2) spr = Gba.eaterFB(color, dir === 1 ? 'back' : 'front', fr, q ? 1 : 0);
-    else spr = Gba.eater(color, dir || 4, fr, null);
+    if (death != null) spr = Gba.eater(color, 4, 0, death, '');
+    else if (dir === 1 || dir === 2) spr = Gba.eaterFB(color, dir === 1 ? 'back' : 'front', fr, q ? 1 : 0, variant);
+    else spr = Gba.eater(color, dir || 4, fr, null, variant);
     const k = TS / 23, w = spr.width * k, h = spr.height * k;
     const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
     g.drawImage(spr, -w / 2, -h / 2, w, h); g.imageSmoothingEnabled = sm;

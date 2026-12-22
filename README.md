@@ -13,7 +13,7 @@ Na primeira vez, o jogo pergunta **onde você vai jogar: computador ou celular**
   - **Giro automático:** o jogo segue o jeito que você segura o celular (em pé ou deitado), sem precisar do botão GIRAR TELA. Usa o sensor do celular quando o navegador não gira sozinho; no iPhone ele pede permissão ao escolher CELULAR.
   - No Modo Celular (TV + celular), quem vira o Comilão só precisa virar o celular em pé: o jogo começa sozinho (o botão COMEÇAR continua lá). Ficam escondidas as opções que precisam de teclado ou TV (Versus Local na mesma tela, Modo Celular TV + celular, 2 jogadores no Clássico/Remix).
 
-O jogo abre num menu para escolher entre (nesta ordem): Clássico, Mania, Remix e Versus.
+O jogo abre num menu para escolher entre (nesta ordem): Clássico, Comilona, Mania, Remix e Versus.
 - **Comilão Versus**: o jogo de sempre (abre o menu do Versus).
 - **Comilão Clássico**: arcade em pixel art (8-bit ou 32 bits), sem 3D.
   - Labirinto fixo original, Comilão verde e 4 fantasmas com personalidades:
@@ -26,6 +26,21 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Mania, Remix 
   - As cores do Comilão e dos fantasmas são personalizáveis.
   - Até 2 jogadores **por turnos**, como no fliperama: cada um tem o seu labirinto, nível e vidas. Quando quem está jogando morre, é a vez do outro (que volta com as bolinhas que já tinha comido). Ganha +1 vida aos 10.000 pontos.
   - Recorde salvo no aparelho. Não há créditos para continuar.
+- **Comilona**: arcade em sprites (8-bit ou 32 bits), no estilo das versões de console.
+  - Personagens originais: a **Comilona** (laço roxo e cílios) e o **Comilãozinho** (menor, de boné laranja).
+  - **2 jogadores ao mesmo tempo** (J1 é a Comilona, J2 o Comilãozinho).
+  - **Correr:** segure o botão de ação (Espaço / Enter / botão A) para andar cerca de 45% mais rápido, deixando um rastro.
+  - **Empurrão:** com 2 jogadores, trombar no outro empurra ele para o lado (quem corre ganha a trombada; de frente e na mesma velocidade, os dois quicam). Aparece um "POF!".
+  - **Morte girando:** quem é pego gira cada vez mais rápido e encolhe.
+  - **Fantasmas mais espertos:** seguem o caminho mais curto de verdade, se dividem entre os dois jogadores, fecham as rotas de fuga, ficam um pouco mais rápidos e espalham menos. O vermelho acelera quando faltam poucas bolinhas.
+  - **Frutas andando:** a fruta entra por um túnel, passeia pelo labirinto pulando e vai embora por outro túnel. Pegue antes que ela saia.
+  - **3 labirintos originais** com 2 túneis cada, que trocam de cor com as fases (fases 1–2, 3–5, 6–9, depois alternando com cores novas).
+  - **Cenas entre as fases** (depois das fases 2, 5 e 9): Pega-pega, A fruta fujona e Piquenique. Qualquer botão pula.
+  - Sirene contínua, como no Clássico. Recorde salvo no aparelho.
+- **Skins de laço e boné:** o visual da Comilona e do Comilãozinho também pode ser usado nos outros jogos.
+  - No Clássico, Comilona, Mania e Remix: cada jogador escolhe o visual (Comilão, Comilona ou Comilãozinho) na tela de configuração do jogo.
+  - No Versus: ⚙️ CONFIGURAÇÕES → VISUAL DO COMILÃO (vale para o aparelho onde foi escolhido).
+  - Funciona em todos os gráficos: normal, 3D, 8-bit, 32 bits e 32 bits 3D, de lado, de frente e de costas.
 - **Comilão Mania**: 3D em tela cheia, com câmera na diagonal que segue o Comilão. Você só enxerga em volta de você, não o mapa inteiro.
   - **Pulo:** pule por cima dos fantasmas para escapar. Teclas: Espaço/Shift esquerdo/Q/E (WASD), Enter/Shift direito/Ctrl direito (setas), botão A do controle, ou toque rápido na tela no celular. No ar o Comilão não come bolinhas.
   - **Fantasmas novos:** além dos 4 de sempre, entra o **Saltador** (roxo, a partir do nível 2), que sempre pula quando você chega perto (normal ou azul, tenha você pulado ou não), e o **Veloz** (verde-limão, a partir do nível 3), mais rápido que os outros.
