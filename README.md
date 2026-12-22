@@ -189,7 +189,9 @@ São 6 fases, cada uma com o seu labirinto, o seu tema nas telas 3D dos fantasma
    navegadores (WebRTC, biblioteca PeerJS) usando o servidor público gratuito de sinalização do PeerJS.
 
 ## Ícone
-Os ícones ficam em `icons/` e são gerados por `tools/icon.html` (abra num servidor local e salve os canvas).
+Os ícones ficam em `icons/` e são gerados por `tools/icon.html` (abra num servidor local e salve os canvas). O ícone e a capa do itch.io estão em inglês ("Chomper Collection") e mostram o Comilão, a Comilona, o Comilãozinho e os fantasmas.
+
+Capturas de tela em inglês para a página do itch.io: `itch/screenshots/`.
 
 ## Teste local
 Rode `python3 -m http.server` nesta pasta e abra http://localhost:8000.

@@ -7,7 +7,7 @@
 <script src="../js/i18n.js"></script><script src="../js/maze.js"></script><script src="../js/input.js"></script><script src="../js/viewport.js"></script>
 <script src="../js/game.js"></script><script src="../js/pixel.js"></script><script src="../js/gba.js"></script><script src="../js/render.js"></script>
 <script>
-// Gera o ícone e a capa da Coletânea Comilão:
+// Gera o ícone e a capa da Coletânea Comilão (em inglês: Chomper Collection):
 // Comilão verde (Clássico) caçando o fantasma dourado (Remix), o Rei Fantasma de coroa ao fundo
 // e fantasmas nos 3 estilos de gráfico (moderno, 8-bit e 32 bits).
 const GREEN = '#3bd16f', GOLD = '#ffd23b', KING = '#b04dff';
@@ -53,67 +53,58 @@ function ghostV(g, x, y, size, color, dir, st) {
 function scene(g, cx, cy, S) {
   // Rei Fantasma gigante ao fundo, com coroa
   g.save(); g.globalAlpha = 0.95;
-  ghostV(g, cx + S * 0.5, cy - S * 0.48, S * 0.34, KING, 3);
+  ghostV(g, cx + S * 0.62, cy - S * 0.4, S * 0.3, KING, 3);
   g.restore();
-  crown(g, cx + S * 0.5, cy - S * 0.88, S * 0.34);
-  // fantasma 8-bit (Clássico) e 32 bits (Remix) nos cantos
-  sprite(g, Pix.ghost('#ff3b3b', 4, 0, 'n'), cx - S * 0.72, cy - S * 0.42, S * 0.42);
-  sprite(g, Gba.ghost('#ff79d6', 1, 1, 'n'), cx - S * 0.64, cy + S * 0.42, S * 0.42);
-  ghostV(g, cx + S * 0.55, cy + S * 0.55, S * 0.18, '#3b8bff', 3);
+  crown(g, cx + S * 0.62, cy - S * 0.76, S * 0.3);
+  // fantasma 8-bit (Clássico) e 32 bits (Remix)
+  sprite(g, Pix.ghost('#ff3b3b', 4, 0, 'n'), cx - S * 0.86, cy - S * 0.38, S * 0.36);
+  ghostV(g, cx + S * 0.98, cy + S * 0.5, S * 0.16, '#3b8bff', 3);
   // bolinhas até o fantasma dourado
   g.fillStyle = '#ffe9c7';
   for (let i = 1; i <= 2; i++) g.fillRect(cx + S * (0.28 + i * 0.13) - S * 0.025, cy - S * 0.025, S * 0.05, S * 0.05);
-  // fantasma dourado (sempre azul e comestível), com brilho dourado
   g.save(); g.shadowColor = GOLD; g.shadowBlur = S * 0.12;
-  ghostV(g, cx + S * 0.8, cy + S * 0.02, S * 0.17, GOLD, 3, { fright: true });
+  ghostV(g, cx + S * 0.8, cy + S * 0.02, S * 0.16, GOLD, 3, { fright: true });
   g.restore();
-  // Comilão verde no centro
-  const glow = g.createRadialGradient(cx, cy, S * 0.1, cx, cy, S * 0.62);
-  glow.addColorStop(0, '#3bd16f66'); glow.addColorStop(1, '#3bd16f00');
-  g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, S * 0.62, 0, Math.PI * 2); g.fill();
-  g.save(); g.translate(cx, cy); const k = (S * 0.34) / (TS * 0.47); g.scale(k, k);
-  Render.drawEater(g, 0, 0, 4, GREEN, 0.055, null); g.restore();
+  // brilho atrás do trio
+  const glow = g.createRadialGradient(cx, cy + S * 0.2, S * 0.1, cx, cy + S * 0.2, S * 0.75);
+  glow.addColorStop(0, '#ff8ab855'); glow.addColorStop(1, '#ff8ab800');
+  g.fillStyle = glow; g.beginPath(); g.arc(cx, cy + S * 0.2, S * 0.75, 0, Math.PI * 2); g.fill();
+  const eater = (x, y, size, col, v) => { g.save(); g.translate(x, y); const k = size / (TS * 0.47); g.scale(k, k); Render.drawEater(g, 0, 0, 4, col, 0.055, null, v); g.restore(); };
+  // Comilona (laço) e Comilãozinho (boné) logo atrás do Comilão
+  eater(cx - S * 0.62, cy + S * 0.5, S * 0.24, '#ff8ab8', 'lady');
+  eater(cx - S * 0.12, cy + S * 0.64, S * 0.17, '#3bd1ff', 'kid');
+  // Comilão verde
+  eater(cx, cy, S * 0.3, GREEN, '');
+}
+// título com contorno, degradê e brilho
+function title(g, txt, x, y, size, x0, x1) {
+  g.font = `${size}px "Press Start 2P"`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = size * 0.32; g.strokeStyle = '#000'; g.strokeText(txt, x, y);
+  const gr = g.createLinearGradient(x0, 0, x1, 0);
+  [GREEN, GOLD, '#ff79d6', '#8b5cff'].forEach((c, i) => gr.addColorStop(i / 3, c));
+  g.fillStyle = gr; g.shadowColor = '#8b5cff'; g.shadowBlur = size * 0.4; g.fillText(txt, x, y); g.shadowBlur = 0;
 }
 function draw() {
   const ic = document.getElementById('icon').getContext('2d');
   bg(ic, 512, 512, 96);
-  scene(ic, 226, 262, 250);
+  scene(ic, 236, 306, 226);
+  ic.save(); ic.beginPath(); ic.roundRect(0, 0, 512, 512, 96); ic.clip();
+  title(ic, 'CHOMPER', 256, 60, 58, 40, 470);
+  title(ic, 'COLLECTION', 256, 112, 32, 80, 430);
+  ic.restore();
 
   const cv = document.getElementById('cover').getContext('2d');
   bg(cv, 630, 500, 0);
-  scene(cv, 285, 304, 176);
-  cv.textAlign = 'center'; cv.textBaseline = 'middle';
-  // a fonte não tem Â/Á: desenha o acento à mão sobre a letra (acc: [índice, '^' ou '´'])
-  function accent(g, txt, x, y, size, acc, fill) {
-    const [i, kind] = acc;
-    const w = g.measureText(txt).width, pre = g.measureText(txt.slice(0, i)).width, cw = g.measureText(txt[i]).width;
-    const ax = x - w / 2 + pre + cw / 2, ay = y - size * 0.66, a = size * 0.22;
-    g.save(); g.lineWidth = size * 0.14; g.lineCap = 'square'; g.lineJoin = 'miter';
-    for (const [col, lw] of [['#000', size * 0.3], [fill, size * 0.13]]) {
-      g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
-      if (kind === '^') { g.moveTo(ax - a, ay + a * 0.6); g.lineTo(ax, ay - a * 0.4); g.lineTo(ax + a, ay + a * 0.6); }
-      else { g.moveTo(ax - a * 0.5, ay + a * 0.6); g.lineTo(ax + a * 0.6, ay - a * 0.4); }
-      g.stroke();
-    }
-    g.restore();
-  }
-  const title = (txt, y, size, acc) => {
-    cv.font = `${size}px "Press Start 2P"`;
-    cv.lineWidth = 10; cv.strokeStyle = '#000'; cv.strokeText(txt, 315, y);
-    const gr = cv.createLinearGradient(120, 0, 510, 0);
-    [GREEN, GOLD, '#ff79d6', '#8b5cff'].forEach((c, i) => gr.addColorStop(i / 3, c));
-    cv.fillStyle = gr; cv.shadowColor = '#8b5cff'; cv.shadowBlur = 16; cv.fillText(txt, 315, y); cv.shadowBlur = 0;
-    if (acc) accent(cv, txt, 315, y, size, acc, gr);
-  };
-  title('COLETANEA', 56, 38, [5, '^']); title('COMILÃO', 108, 44);
-  // os 3 jogos
-  const games = [['CLASSICO', GREEN, [2, '´']], ['REMIX', GOLD], ['VERSUS', '#8b5cff']];
-  games.forEach(([n, c, acc], i) => {
-    const x = 110 + i * 205, y = 458, w = 180, h = 34;
-    cv.fillStyle = '#0b0726dd'; cv.strokeStyle = c; cv.lineWidth = 3;
+  scene(cv, 300, 286, 160);
+  title(cv, 'CHOMPER', 315, 56, 52, 120, 510);
+  title(cv, 'COLLECTION', 315, 108, 32, 150, 480);
+  // os 5 jogos
+  const games = [['CLASSIC', GREEN], ['LADY', '#ff5fa2'], ['MANIA', '#ff8fc8'], ['REMIX', GOLD], ['VERSUS', '#8b5cff']];
+  games.forEach(([n, c], i) => {
+    const w = 112, h = 32, x = 315 + (i - 2) * 120, y = 462;
+    cv.fillStyle = '#0b0726e6'; cv.strokeStyle = c; cv.lineWidth = 3;
     cv.beginPath(); cv.roundRect(x - w / 2, y - h / 2, w, h, 9); cv.fill(); cv.stroke();
-    cv.font = '14px "Press Start 2P"'; cv.fillStyle = c; cv.fillText(n, x, y + 1);
-    if (acc) accent(cv, n, x, y + 1, 14, acc, c);
+    cv.font = '12px "Press Start 2P"'; cv.fillStyle = c; cv.textAlign = 'center'; cv.textBaseline = 'middle'; cv.fillText(n, x, y + 1);
   });
   window.done = true;
 }

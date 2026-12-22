@@ -177,9 +177,9 @@
           const x = q * 24 - 10 + (2 - r) * 8, y = 8 + r * 26, col = cols[(q * 7 + r * 3) % 3];
           g.fillStyle = col; g.fillRect(x, y, 20, 12); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, y + 12, 20, 8);
         }
-        g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(60, 66, 12, 4, 0, 0, Math.PI * 2); g.fill();
-        g.save(); g.translate(60, 36); g.scale(0.85, 0.85); Render.drawEater3D(g, 0, 0, 4, '#3bd16f', 0.2, null); g.restore();
-        g.save(); g.translate(98, 52); g.scale(0.7, 0.7); Render.drawGhost3D(g, 0, 0, 3, '#a45bff', 0, {}); g.restore();
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(48, 64, 24, 3); g.fillRect(51, 63, 18, 5);
+        put(Gba.eater('#3bd16f', 4, 1, null, ''), 60, 38, 1.3); // 32 bits
+        put(Gba.ghost('#a45bff', 3, 0, 'n'), 98, 52, 1);
       } else {
         g.fillStyle = '#2a0a3d'; g.fillRect(0, 56, c.width, 24); g.fillStyle = '#c03bff'; g.fillRect(0, 52, c.width, 5);
         put(Gba.ghost(Arcade.GOLD, 2, 0, 'f'), 30, 36, 1.5);
