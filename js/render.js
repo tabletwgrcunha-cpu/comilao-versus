@@ -64,7 +64,7 @@ const Render = (() => {
   }
 
   // laço (Comilona) ou boné (Comilãozinho) no lugar do topete. view: 'side' (olhando para +x), 'front', 'back'
-  function drawAccessory(g, r, variant, view, cx) {
+  function drawAccessory(g, r, variant, view, cx, noLash) {
     cx = cx || 0;
     if (variant === 'lady') {
       const bx = view === 'side' ? -r * 0.38 : cx - r * 0.42, by = -r * 0.86, w = r * 0.34;
@@ -75,7 +75,7 @@ const Render = (() => {
         g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + sd * w * 1.3, by - w * 1.1, bx + sd * w * 1.25, by); g.quadraticCurveTo(bx + sd * w * 1.3, by + w * 1.1, bx, by); g.fill(); g.stroke();
       }
       g.fillStyle = '#efe0ff'; g.beginPath(); g.arc(bx, by, w * 0.32, 0, Math.PI * 2); g.fill(); g.stroke();
-      if (view === 'side') { g.strokeStyle = '#111'; g.lineWidth = Math.max(1, r * 0.05); for (const a of [-0.2, 0.25]) { g.beginPath(); g.moveTo(r * (0.08 + a * 0.5), -r * 0.72); g.lineTo(r * (0.1 + a * 0.9), -r * 0.88); g.stroke(); } }
+      if (view === 'side' && !noLash) { g.strokeStyle = '#111'; g.lineWidth = Math.max(1, r * 0.05); for (const a of [-0.2, 0.25]) { g.beginPath(); g.moveTo(r * (0.08 + a * 0.5), -r * 0.72); g.lineTo(r * (0.1 + a * 0.9), -r * 0.88); g.stroke(); } }
       return;
     }
     if (variant === 'kid') {
@@ -91,9 +91,18 @@ const Render = (() => {
       else { g.fillStyle = '#fff'; g.beginPath(); g.arc(cx * 0.3, -r * 0.66, r * 0.09, 0, Math.PI * 2); g.fill(); }
     }
   }
+  // chapéu do fantasma no Versus (o mesmo item do jogador)
+  function ghostHat(g, r, color, dir, st) {
+    const it = st.eyes ? '' : itemFor(color);
+    if (!it) return;
+    g.save(); g.translate(0, -r * 0.12);
+    if (dir === 3) g.scale(-1, 1);
+    drawAccessory(g, r, it, dir === 2 ? 'front' : dir === 1 ? 'back' : 'side', 0, true);
+    g.restore();
+  }
   // Comilão: bolota com boca, olho e topete — na cor do jogador
   function drawEater(g, px, py, dir, color, t, death, variant) {
-    if (variant === undefined) variant = EATER_SKIN;
+    if (variant === undefined) variant = itemFor(color);
     const r = TS * 0.47;
     g.save();
     g.translate(px, py);
@@ -138,7 +147,7 @@ const Render = (() => {
 
   // Comilão de frente ou de costas (visão inclinada do Remix)
   function drawEaterFB(g, px, py, view, color, t, variant) {
-    if (variant === undefined) variant = EATER_SKIN;
+    if (variant === undefined) variant = itemFor(color);
     const r = TS * 0.47;
     g.save(); g.translate(px, py);
     // topete reto para cima
@@ -231,6 +240,7 @@ const Render = (() => {
         g.beginPath(); g.arc(s * r * 0.36 + ex * 1.4, -r * 0.2 + ey * 1.4, r * 0.14, 0, Math.PI * 2); g.fill();
       }
     }
+    ghostHat(g, r, color, dir, st);
     g.restore();
   }
 
@@ -250,7 +260,7 @@ const Render = (() => {
   }
   // q: três-quartos (0 = de frente/costas reto; usado no Mania, onde subir/descer é na diagonal da tela)
   function drawEater3D(g, px, py, dir, color, t, death, q, variant) {
-    if (variant === undefined) variant = EATER_SKIN;
+    if (variant === undefined) variant = itemFor(color);
     if (death != null) variant = '';
     const r = TS * 0.5; q = q || 0;
     let accX = null, accView = 'side';
@@ -393,6 +403,7 @@ const Render = (() => {
         eyeBall(g, r * 0.82, -r * 0.2, r * 0.08 + r * 0.08 * q, r * 0.3, r * 0.06, 0, pupil);
       }
     }
+    ghostHat(g, r, color, dir, st);
     g.restore();
   }
 
@@ -2700,7 +2711,8 @@ const Render = (() => {
 
   function addFx(f) { fx.push(Object.assign({ t: 1.3, color: '#fff' }, f)); }
 
-  function frame(S, layout, dt) {
+  function frame(S, layout, dt) { ITEMS_ON = true; try { return frame0(S, layout, dt); } finally { ITEMS_ON = false; } }
+  function frame0(S, layout, dt) {
     for (let i = fx.length - 1; i >= 0; i--) { fx[i].t -= dt; if (fx[i].t <= 0) fx.splice(i, 1); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);

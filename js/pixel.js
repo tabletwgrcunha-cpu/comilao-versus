@@ -1,9 +1,53 @@
 // Sprites 8-bit desenhados pixel a pixel (usados no celular do modo TV, estilo portátil).
 // Cada sprite é um canvas pequeno, guardado em cache; quem desenha amplia sem suavizar.
-// visual do Comilão escolhido nas configurações ('' normal, 'lady' laço, 'kid' boné);
-// usado quando quem desenha não diz a variante (Versus e telas do menu)
+// meu item no Versus, escolhido nas configurações ou no online ('' topete, 'lady' laço, 'kid' boné)
 var EATER_SKIN = (() => { try { return localStorage.getItem('cv-skin') || ''; } catch (e) { return ''; } })();
 function setEaterSkin(v) { EATER_SKIN = v === 'lady' || v === 'kid' ? v : ''; try { localStorage.setItem('cv-skin', EATER_SKIN); } catch (e) {} }
+// coloca o laço ou o boné em cima de um sprite de fantasma (acha a cabeça pelos pixels)
+function hatOverlay(base, item, dir, back) {
+  const W = base.width, H = base.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.drawImage(base, 0, 0);
+  const img = g.getImageData(0, 0, W, H), d = img.data;
+  const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 0;
+  let top = 0, x0 = 0, x1 = W - 1;
+  for (let y = 0; y < H; y++) {
+    let a = -1, b = -1;
+    for (let x = 0; x < W; x++) if (op(x, y)) { if (a < 0) a = x; b = x; }
+    if (a >= 0 && b - a + 1 >= W * 0.45) { top = y; x0 = a; x1 = b; break; }
+  }
+  const cx = (x0 + x1) / 2, hw = (x1 - x0) / 2, u = W / 17;
+  const out = [];
+  const set = (x, y, col) => out.push([x, y, col]);
+  if (item === 'kid') {
+    const capH = Math.max(2, Math.round(2.6 * u)), y0 = top - Math.max(1, Math.round(u));
+    for (let y = y0; y <= top + capH; y++) for (let x = 0; x < W; x++) {
+      const inC = y < top ? Math.abs(x + 0.5 - cx) <= hw * 0.62 : op(x, y);
+      if (!inC) continue;
+      const edge = y === y0 || y === top + capH || (y < top ? Math.abs(x + 0.5 - cx) > hw * 0.62 - 1 : !op(x - 1, y) || !op(x + 1, y));
+      set(x, y, edge ? '#9a3a00' : (x < cx - hw * 0.3 && y <= top ? '#ffc07a' : '#ff8a1f'));
+    }
+    const by = top + capH;
+    let a = cx - hw - u, b = cx + hw + u;
+    if (back) { a = b = -99; }
+    else if (dir === 4) { a = cx; b = cx + hw + 3 * u; }
+    else if (dir === 3) { a = cx - hw - 3 * u; b = cx; }
+    for (let x = Math.floor(a); x <= b; x++) { set(x, by, '#e06a10'); set(x, by + 1, '#9a3a00'); }
+  } else if (item === 'lady') {
+    const bx = cx - hw * 0.42, by = top + 0.6 * u;
+    for (let y = Math.floor(by - 3 * u); y <= by + 3 * u; y++) for (let x = Math.floor(bx - 4 * u); x <= bx + 4 * u; x++) {
+      const dx = Math.abs(x + 0.5 - bx), dy = Math.abs(y + 0.5 - by);
+      if (dx <= 0.8 * u && dy <= 0.8 * u) { set(x, y, '#efe0ff'); continue; }
+      if (dx >= 0.8 * u && dx <= 3 * u && dy <= 0.7 * u + (dx - 0.8 * u) * 0.55) set(x, y, dx > 2.2 * u || dy > 0.4 * u + (dx - 0.8 * u) * 0.55 ? '#4a1a8a' : (y < by ? '#c9a0ff' : '#9b4dff'));
+    }
+  }
+  for (const [x, y, col] of out) {
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    const i = (y * W + x) * 4, n = parseInt(col.slice(1), 16);
+    d[i] = n >> 16; d[i + 1] = (n >> 8) & 255; d[i + 2] = n & 255; d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
 const Pix = (() => {
   const cache = new Map();
   const T8 = 8; // pixels por casa
@@ -92,7 +136,7 @@ const Pix = (() => {
     let dq = null;
     if (death != null) { dq = Math.round(Math.min(1, death) * 16) / 16; half = Math.min(Math.PI + 0.1, 0.25 + dq * 3.5); }
     if (death == null && dir === 0) dir = 4;
-    if (variant === undefined) variant = EATER_SKIN;
+    if (variant === undefined) variant = itemFor(color);
     const key = `e|${color}|${dir}|${death == null ? frame % 4 : 'd' + dq}|${variant || ''}`;
     return cached(key, () => make(17, 17, (x, y) => {
       let dx = x - 8, dy = y - 8, bx = dx, by = dy;
@@ -108,7 +152,7 @@ const Pix = (() => {
   const FB_MOUTH = [null, [1.7, 1.1], [2.7, 1.9], [1.7, 1.1]];
   function eaterFB(color, view, frame, variant) {
     frame %= 4;
-    if (variant === undefined) variant = EATER_SKIN;
+    if (variant === undefined) variant = itemFor(color);
     return cached(`efb|${color}|${view}|${frame}|${variant || ''}`, () => make(17, 17, (x, y) => {
       const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy);
       const dark = tone(color, -0.35);
@@ -187,6 +231,11 @@ const Pix = (() => {
   // mode: 'n' normal, 'f' assustado, 'w' piscando branco, 'e' só olhos
   // back: visto de costas (câmera inclinada do Remix): sem rosto
   function ghost(color, dir, frame, mode, back) {
+    const it = mode === 'e' ? '' : itemFor(color);
+    if (it) return cached(`gh|${it}|${color}|${dir}|${frame & 1}|${mode}|${back ? 1 : 0}`, () => hatOverlay(ghost0(color, dir, frame, mode, back), it, dir, back));
+    return ghost0(color, dir, frame, mode, back);
+  }
+  function ghost0(color, dir, frame, mode, back) {
     frame &= 1;
     const key = `g|${color}|${dir}|${frame}|${mode}|${back ? 1 : 0}`;
     return cached(key, () => {

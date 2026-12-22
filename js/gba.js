@@ -89,7 +89,7 @@ const Gba = (() => {
     let dq = null;
     if (death != null) { dq = Math.round(Math.min(1, death) * 16) / 16; half = Math.min(Math.PI + 0.1, 0.25 + dq * 3.5); }
     if (death == null && dir === 0) dir = 4;
-    if (variant === undefined) variant = EATER_SKIN;
+    if (variant === undefined) variant = itemFor(color);
     const key = `e|${color}|${dir}|${death == null ? frame % 4 : 'd' + dq}|${variant || ''}`;
     return cached(key, () => make(S_E, S_E, (x, y) => {
       const dx = x - C_E, dy = y - C_E;
@@ -108,7 +108,7 @@ const Gba = (() => {
   // a cabeça aponta para a direita (canto da boca e um olho aparecem na borda direita)
   function eaterFB(color, view, frame, turn, variant) {
     frame %= 4; turn = turn ? 1 : 0;
-    if (variant === undefined) variant = EATER_SKIN;
+    if (variant === undefined) variant = itemFor(color);
     return cached(`efb|${color}|${view}|${frame}|${turn}|${variant || ''}`, () => make(S_E, S_E, (x, y) => {
       const dx = x - C_E, dy = y - C_E, d = Math.hypot(dx, dy);
       const sh = turn ? (view === 'front' ? -1.2 : 1.2) : 0;
@@ -217,6 +217,11 @@ const Gba = (() => {
   // back: visto de costas (câmera inclinada do Remix): sem rosto
   // turn = 1: três-quartos (Mania): de frente o rosto vira para a esquerda; de costas, um olho espia na borda direita
   function ghost(color, dir, frame, mode, back, turn) {
+    const it = mode === 'e' ? '' : itemFor(color);
+    if (it) return cached(`gh|${it}|${color}|${dir}|${frame & 1}|${mode}|${back ? 1 : 0}|${turn ? 1 : 0}`, () => hatOverlay(ghost0(color, dir, frame, mode, back, turn), it, dir, back));
+    return ghost0(color, dir, frame, mode, back, turn);
+  }
+  function ghost0(color, dir, frame, mode, back, turn) {
     frame &= 1; turn = turn ? 1 : 0;
     return cached(`g|${color}|${dir}|${frame}|${mode}|${back ? 1 : 0}|${turn}`, () => {
       const ex = dir === 3 ? -1.6 : dir === 4 ? 1.6 : turn && !back ? -1.4 : 0, ey = dir === 1 ? -1.6 : dir === 2 ? 1.6 : 0;

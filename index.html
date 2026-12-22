@@ -106,6 +106,9 @@ input[type=text] { text-transform: uppercase; font-size: 22px; text-align: cente
 .colorPick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 75%; }
 .colorPick button { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #0000; cursor: pointer; padding: 0; position: relative; }
 .colorPick button.sel { border-color: #fff; box-shadow: 0 0 0 2px #000; }
+.colorPick button.itemBtn { width: 42px; height: 42px; border-radius: 10px; background: #0b0726; border: 3px solid #3a2a7a; }
+.colorPick button.itemBtn canvas { width: 34px; height: 34px; image-rendering: pixelated; display: block; margin: auto; }
+.colorPick button.itemBtn.sel { border-color: #fff; }
 .colorPick button.taken::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #000a; }
 .pubH { font-size: 12px; margin: 18px 0 6px; color: #9fd; }
 #pubList .row { font-size: 10px; }
@@ -300,6 +303,7 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
     <h2>ONLINE</h2>
     <div class="row"><span class="tag" data-i18n="name">NOME</span><input type="text" id="myName" class="nameIn" maxlength="10" autocomplete="off" spellcheck="false"></div>
     <div class="row colrow"><span class="tag" data-i18n="color">COR</span><div class="colorPick" data-pick></div></div>
+    <div class="row colrow"><span class="tag" data-i18n="item">ITEM</span><div class="colorPick" data-item></div></div>
     <button class="btn warm" id="btnRandom" data-i18n="random">🎲 PARTIDA ALEATÓRIA</button>
     <button class="btn alt" id="btnCreateRoom" data-i18n="createRoom">CRIAR SALA</button>
     <p style="margin-top:16px" data-i18n="onlineOr">Ou entre numa sala:</p>
@@ -323,6 +327,7 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
     <div class="status" id="lobbyStatus">Criando sala...</div>
     <div id="lobbySlots"></div>
     <div class="row colrow"><span class="tag" data-i18n="color">COR</span><div class="colorPick" data-pick></div></div>
+    <div class="row colrow"><span class="tag" data-i18n="item">ITEM</span><div class="colorPick" data-item></div></div>
     <div class="grid2">
       <div class="row"><span class="tag" data-i18n="room">SALA</span>
         <select id="lobbyVis"><option value="private" data-i18n="visPrivate">🔒 PRIVADA (CÓDIGO)</option><option value="public" data-i18n="visPublic">🌐 PÚBLICA</option></select></div>
@@ -348,6 +353,7 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
     <div class="status" id="waitStatus"></div>
     <div id="waitSlots"></div>
     <div class="row colrow" id="waitColor"><span class="tag" data-i18n="color">COR</span><div class="colorPick" data-pick></div></div>
+    <div class="row colrow" id="waitItem"><span class="tag" data-i18n="item">ITEM</span><div class="colorPick" data-item></div></div>
     <div id="waitVoteBox" style="display:none"><h3 class="voteH" data-i18n="stageVote">VOTAÇÃO DA FASE</h3>
     <div class="stageVote" id="waitVotes"></div>
     <p class="voteHint" data-i18n="voteHint">Clique numa fase para votar. Bots não votam. A fase é sorteada entre os votos.</p></div>
@@ -365,8 +371,8 @@ details.row summary { cursor: pointer; font-size: 11px; text-align: left; }
       <select id="setLang"><option value="en">English</option><option value="pt">Português</option></select></div>
     <div class="row"><span class="tag" data-i18n="gfx">GRÁFICOS</span>
       <select id="setGfx"><option value="normal" data-i18n="gfxNormal">Normal</option><option value="pixel" data-i18n="gfxPixel">Sprites 8-bit</option><option value="gba" data-i18n="gfxGba">Sprites 32 bits</option><option value="gba3d" data-i18n="gfxGba3d">32 bits 3D</option></select></div>
-    <div class="row"><span class="tag" data-i18n="skinSet">VISUAL DO COMILÃO</span>
-      <select id="setSkin"><option value="" data-i18n="skinNone">Comilão (topete)</option><option value="lady" data-i18n="skinLady">Comilona (laço)</option><option value="kid" data-i18n="skinKid">Comilãozinho (boné)</option></select></div>
+    <div class="row"><span class="tag" data-i18n="skinSet">MEU ITEM (VERSUS)</span>
+      <select id="setSkin"><option value="" data-i18n="skinNone">Topete (Comilão)</option><option value="lady" data-i18n="skinLady">Laço (Comilona)</option><option value="kid" data-i18n="skinKid">Boné (Comilãozinho)</option></select></div>
     <div class="row"><span class="tag" data-i18n="eater3d">COMILÃO 3D (ONLINE)</span>
       <select id="setEater3d"><option value="1" data-i18n="e3dOn">Mapa + 3D</option><option value="0" data-i18n="e3dOff">Só o mapa</option></select></div>
     <div class="row"><span class="tag" data-i18n="device">APARELHO</span>

@@ -102,7 +102,7 @@
   $('#btnFsTitle').onclick = fullscreen;
   $('#btnFsHub').onclick = fullscreen;
   $('#setGfx').onchange = () => Render.setGfx($('#setGfx').value);
-  $('#setSkin').onchange = () => { setEaterSkin($('#setSkin').value); Sfx.click(); };
+  $('#setSkin').onchange = () => pickItem($('#setSkin').value);
   $('#setEater3d').onchange = () => Render.setEater3D($('#setEater3d').value === '1');
   $('#btn3dPause').onclick = () => { Render.setEater3D(!Render.eater3D); $('#btn3dPause').textContent = tr('eater3dBtn', Render.eater3D); };
   window.addEventListener('keydown', (e) => {
@@ -472,6 +472,23 @@
         box.appendChild(b);
       });
     });
+    // item: topete, laço ou boné (aparece no Comilão e como chapéu no fantasma)
+    document.querySelectorAll('[data-item]').forEach(box => {
+      box.innerHTML = '';
+      ['', 'lady', 'kid'].forEach(v => {
+        const b = document.createElement('button'); b.className = 'itemBtn' + (v === EATER_SKIN ? ' sel' : ''); b.title = tr('itemName', v);
+        const cv = document.createElement('canvas'); cv.width = 34; cv.height = 34;
+        const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+        g.drawImage(Pix.eater(myColor || DEFAULT_COLORS[Math.max(0, mine)], 4, 1, null, v), 0, 0, 34, 34);
+        b.appendChild(cv); b.onclick = () => pickItem(v); box.appendChild(b);
+      });
+    });
+  }
+  function pickItem(v) {
+    setEaterSkin(v); Sfx.click();
+    if (hostNet && slots && !phoneMode && !game) { slots[0].item = EATER_SKIN; }
+    else if (clientNet && myRole === 'player') clientNet.send({ t: 'pick', item: EATER_SKIN });
+    renderPickers();
   }
   function pickColor(c) {
     myColor = c; store.set('cv-color', c);
@@ -527,7 +544,7 @@
           if (game) { hostNet.send(conn, { t: 'full', why: 'started' }); return; }
           const i = slots.findIndex((s, k) => k > 0 && s.type === 'bot');
           if (i < 0) { hostNet.send(conn, { t: 'full', why: 'room' }); return; }
-          slots[i] = { type: 'remote', conn, dir: 0, touch: !!m.touch, name: cleanName(m.name), color: null, vote: -1 };
+          slots[i] = { type: 'remote', conn, dir: 0, touch: !!m.touch, name: cleanName(m.name), color: null, vote: -1, item: (m.item === 'lady' || m.item === 'kid' ? m.item : '') };
           const got = requestColor(i, COLOR_PALETTE.includes(m.color) ? m.color : null);
           hostNet.send(conn, { t: 'welcome', role: 'player', slot: i, colorOk: got || !m.color });
           renderLobby(); broadcastLobby();
@@ -537,6 +554,7 @@
           if (i > 0) hostChat(i, m.text);
         } else if (m.t === 'pick') {
           const i = slots && slots.findIndex(s => s.conn === conn);
+          if (i > 0 && !game && m.item != null) slots[i].item = (m.item === 'lady' || m.item === 'kid' ? m.item : '');
           if (i > 0 && !game && COLOR_PALETTE.includes(m.color)) {
             const ok = requestColor(i, m.color);
             if (!ok) hostNet.send(conn, { t: 'colorTaken' });
@@ -598,6 +616,7 @@
       noBotPac: bots && $('#lobbyNoBot').checked && humanCount() >= 2,
       players: slots.map(s => ({ kind: s.type === 'bot' ? (bots ? 'bot' : 'none') : 'human', label: s.name || '' })),
       colors: slots.map((s, i) => s.color || DEFAULT_COLORS[i]),
+      items: slots.map((s, i) => i === 0 ? EATER_SKIN : s.type === 'bot' ? '' : (s.item || '')),
       mazeOrder: drawStage(slots.filter(s => s.type !== 'bot').map(s => validVote(s.vote))),
     };
   }
@@ -609,7 +628,7 @@
 
   function startMsg(slot, role) {
     const c = cfgLast;
-    return { t: 'start', role, slot, cfg: { mode: c.mode, target: c.target, phoneMode: !!c.phoneMode, colors: c.colors || null, players: game.players.map(p => ({ kind: p.kind, label: p.label || '' })) } };
+    return { t: 'start', role, slot, cfg: { mode: c.mode, target: c.target, phoneMode: !!c.phoneMode, colors: c.colors || null, items: c.items || null, players: game.players.map(p => ({ kind: p.kind, label: p.label || '' })) } };
   }
 
   // ------------------------------------------------------------ online: convidado
@@ -626,10 +645,10 @@
     myRole = null; mySlot = -1; lobbyColors = null;
     $('#waitTitle').textContent = tr('connecting');
     $('#waitStatus').textContent = tr('looking', code); $('#waitStatus').className = 'status';
-    $('#waitSlots').innerHTML = ''; $('#waitColor').style.display = 'none'; $('#waitVoteBox').style.display = 'none'; lastLobby = null;
+    $('#waitSlots').innerHTML = ''; $('#waitColor').style.display = 'none'; $('#waitItem').style.display = 'none'; $('#waitVoteBox').style.display = 'none'; lastLobby = null;
     show('scr-wait');
     clientNet = Net.join(code, {
-      onOpen: () => { clientNet.send({ t: 'hello', touch: Input.isTouch, name: myName(), color: myColor }); $('#waitStatus').textContent = tr('gotConn'); },
+      onOpen: () => { clientNet.send({ t: 'hello', touch: Input.isTouch, name: myName(), color: myColor, item: EATER_SKIN }); $('#waitStatus').textContent = tr('gotConn'); },
       onData: onClientMsg,
       onClose: () => { if (mode === 'client' || clientNet) { cleanupAll(); show('scr-title'); toast(tr('connClosed'), 4000); } },
       onError: (msg) => { $('#waitStatus').textContent = msg; $('#waitStatus').className = 'status err'; },
@@ -745,7 +764,7 @@
         } else {
           $('#waitTitle').innerHTML = `<span id="waitMe" style="color:${DEFAULT_COLORS[mySlot]}">${esc(tr('youAre', mySlot + 1, myName()))}</span>`;
           $('#waitStatus').textContent = tr('waitHost');
-          $('#waitColor').style.display = '';
+          $('#waitColor').style.display = ''; $('#waitItem').style.display = '';
           if (m.colorOk === false) toast(tr('colorTaken'), 3500);
           renderPickers();
         }
@@ -778,7 +797,7 @@
     const c = m.cfg;
     if (m.role) myRole = m.role;
     if (m.slot != null && m.slot >= 0) mySlot = m.slot;
-    setPlayerColors(c.colors);
+    setPlayerColors(c.colors); setPlayerItems(c.items);
     S = {
       mode: c.mode, target: c.target, phoneMode: c.phoneMode,
       players: c.players.map(p => ({ kind: p.kind, label: p.label || '', score: 0 })),
@@ -842,6 +861,7 @@
     cfgLast = cfg;
     mode = kind;
     setPlayerColors(kind === 'host' ? cfg.colors : null);
+    setPlayerItems(cfg.items || [EATER_SKIN]); // fora do online, o meu item vai para o J1
     game = new Game(cfg);
     S = game;
     lastRev = -1; pendingEv = []; paused = false; resultsShown = false; phoneDir = 0;
@@ -1160,7 +1180,7 @@
     if (clientNet) { const c = clientNet; clientNet = null; c.close(); }
     game = null; S = null; mode = 'menu'; paused = false; resultsShown = false;
     if (publisher) { publisher.close(); publisher = null; }
-    setPlayerColors(null); lobbyColors = null;
+    setPlayerColors(null); setPlayerItems(null); lobbyColors = null;
     if (Arcade.active) Arcade.stop();
     if (mode === 'arcade') mode = 'menu';
     clearChat();

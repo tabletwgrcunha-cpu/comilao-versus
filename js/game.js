@@ -4,6 +4,11 @@ const PLAYER_NAMES = ['Vermelho', 'Azul', 'Rosa', 'Laranja'];
 // cores padrão por número de jogador; no online cada um pode escolher outra da paleta
 const DEFAULT_COLORS = PLAYER_COLORS.slice();
 const COLOR_PALETTE = ['#ff3b3b', '#3b8bff', '#ff79d6', '#ff9f1c', '#ffe23b', '#3bd16f', '#2fe0e0', '#9b5cff', '#f2f2f2', '#b6ff3b', '#b5733b', '#9aa0b4'];
+// item de cada jogador no Versus ('' topete, 'lady' laço, 'kid' boné): aparece no Comilão e como chapéu no fantasma
+const PLAYER_ITEMS = ['', '', '', ''];
+var ITEMS_ON = false; // só ligado enquanto desenha o Versus
+function setPlayerItems(a) { for (let i = 0; i < 4; i++) PLAYER_ITEMS[i] = a && (a[i] === 'lady' || a[i] === 'kid') ? a[i] : ''; }
+function itemFor(color) { if (!ITEMS_ON) return ''; const i = PLAYER_COLORS.indexOf(color); return i >= 0 ? PLAYER_ITEMS[i] : ''; }
 function setPlayerColors(cols) { for (let i = 0; i < 4; i++) PLAYER_COLORS[i] = (cols && cols[i]) || DEFAULT_COLORS[i]; }
 // nome do jogador para mostrar (apelido do online, ou J1/P1)
 function whoOf(S, i) { const l = S && S.players && S.players[i] && S.players[i].label; return l || (tr('P') + (i + 1)); }

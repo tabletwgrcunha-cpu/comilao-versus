@@ -39,7 +39,9 @@ O jogo abre num menu para escolher entre (nesta ordem): Clássico, Comilona, Man
   - Sirene contínua, como no Clássico. Recorde salvo no aparelho.
 - **Skins de laço e boné:** o visual da Comilona e do Comilãozinho também pode ser usado nos outros jogos.
   - No Clássico, Comilona, Mania e Remix: cada jogador escolhe o visual (Comilão, Comilona ou Comilãozinho) na tela de configuração do jogo.
-  - No Versus: ⚙️ CONFIGURAÇÕES → VISUAL DO COMILÃO (vale para o aparelho onde foi escolhido).
+  - No Versus cada jogador tem o seu **item**: topete, laço ou boné. Quando vira o Comilão, aparece como Comilão, Comilona ou Comilãozinho; quando é fantasma, o fantasma usa o laço ou o boné como chapéu.
+    - Escolha em ⚙️ CONFIGURAÇÕES → MEU ITEM, ou na tela do online / sala de espera (ao lado da cor).
+    - No online o item vai junto com a cor, então todo mundo vê o item de cada um. Fora do online, o item escolhido vai para o J1.
   - Funciona em todos os gráficos: normal, 3D, 8-bit, 32 bits e 32 bits 3D, de lado, de frente e de costas.
 - **Comilão Mania**: 3D em tela cheia, com câmera na diagonal que segue o Comilão. Você só enxerga em volta de você, não o mapa inteiro.
   - **Pulo:** pule por cima dos fantasmas para escapar. Teclas: Espaço/Shift esquerdo/Q/E (WASD), Enter/Shift direito/Ctrl direito (setas), botão A do controle, ou toque rápido na tela no celular. No ar o Comilão não come bolinhas.
